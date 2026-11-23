@@ -1,0 +1,229 @@
+// src: lib/environment/__tests__/unit/default_notification_environment.unit.spec.dart
+// @(#) : unit tests for DefaultNotificationEnvironment
+//
+// Copyright (c) 2026 atsushifx <http://github.com/atsushifx>
+//
+// Released under the MIT License.
+// https://opensource.org/licenses/MIT
+
+// test framework
+import 'package:test/test.dart';
+
+// test target
+import 'package:w1_w7_verify/environment/default_notification_environment.dart';
+import 'package:w1_w7_verify/environment/notification_environment.dart';
+import 'package:w1_w7_verify/errors.dart';
+
+// helpers
+import '../fakes.dart';
+
+// internal helpers
+
+/// DisplayName of the seeded registration; passed to `register` in the cases
+/// that do not check the written value.
+const _displayName = '名前';
+
+/// DisplayName differing from the seeded one; used to check the written value.
+const _newDisplayName = '新しい名前';
+
+/// Matches a call rejected as a usage error.
+final _throwsUsageException = throwsA(isA<UsageException>());
+
+void main() {
+  group('DefaultNotificationEnvironment', () {
+    /// Normalizes and checks the AUMID before reaching the lower layer.
+    group('T-WDV-NEV: DefaultNotificationEnvironment', () {
+      late FakeAumidRegistry registry;
+      late RecordingNotificationSettingSource settings;
+      late DefaultNotificationEnvironment environment;
+
+      setUp(() {
+        registry = FakeAumidRegistry({'app.x': _displayName});
+        settings = RecordingNotificationSettingSource(
+          NotificationSetting.enabled,
+        );
+        environment = DefaultNotificationEnvironment(registry, settings);
+      });
+
+      group('Given: aumid の前後に空白がある', () {
+        group('When: register を呼ぶ', () {
+          group('Then: [T-13-01] - 削除後の aumid で書き込む', () {
+            test('[Normal] T-WDV-NEV-01: 前後の空白を削除した aumid で書き込む', () {
+              environment.register(' app.x ', _newDisplayName);
+
+              expect(registry.writeArgs, ['app.x']);
+              expect(registry.readDisplayName('app.x'), _newDisplayName);
+            });
+          });
+        });
+
+        group('When: unregister を呼ぶ', () {
+          group('Then: [T-13-02] - 削除後の aumid で削除する', () {
+            test('[Normal] T-WDV-NEV-02: 前後の空白を削除した aumid で削除する', () {
+              environment.unregister(' app.x ');
+
+              expect(registry.deleteArgs, ['app.x']);
+            });
+          });
+        });
+
+        group('When: isRegistered を呼ぶ', () {
+          group('Then: [T-13-03] - 削除後の aumid で調べて真を返す', () {
+            test('[Normal] T-WDV-NEV-03: 前後の空白を削除した aumid で調べて真を返す', () {
+              final result = environment.isRegistered(' app.x ');
+
+              expect(registry.existsArgs, ['app.x']);
+              expect(result, isTrue);
+            });
+          });
+        });
+
+        group('When: check を呼ぶ', () {
+          group('Then: [T-13-04] - 削除後の aumid で確認する', () {
+            test('[Normal] T-WDV-NEV-04: 前後の空白を削除した aumid で確認する', () {
+              final result = environment.check(' app.x ');
+
+              expect(registry.existsArgs, ['app.x']);
+              expect(result.ok, isTrue);
+            });
+          });
+        });
+      });
+
+      group('Given: aumid が空白だけ', () {
+        group('When: register を呼ぶ', () {
+          group('Then: [T-13-05] - UsageException を投げ下層を呼ばない', () {
+            test('[Error] T-WDV-NEV-05: UsageException を投げる', () {
+              expect(
+                () => environment.register('   ', _displayName),
+                _throwsUsageException,
+              );
+            });
+
+            test('[Error] T-WDV-NEV-06: 下層を呼ばない', () {
+              expect(
+                () => environment.register('   ', _displayName),
+                _throwsUsageException,
+              );
+
+              expect(registry.writeArgs, isEmpty);
+            });
+          });
+        });
+
+        group('When: unregister を呼ぶ', () {
+          group('Then: [T-13-07] - UsageException を投げ下層を呼ばない', () {
+            test('[Error] T-WDV-NEV-08: UsageException を投げる', () {
+              expect(
+                () => environment.unregister('   '),
+                _throwsUsageException,
+              );
+            });
+
+            test('[Error] T-WDV-NEV-09: 下層を呼ばない', () {
+              expect(
+                () => environment.unregister('   '),
+                _throwsUsageException,
+              );
+
+              expect(registry.deleteArgs, isEmpty);
+            });
+          });
+        });
+
+        group('When: isRegistered を呼ぶ', () {
+          group('Then: [T-13-08] - UsageException を投げ下層を呼ばない', () {
+            test(
+              '[Error] T-WDV-NEV-10: UsageException を投げ registry.exists を呼ばない',
+              () {
+                expect(
+                  () => environment.isRegistered('   '),
+                  _throwsUsageException,
+                );
+                expect(registry.existsArgs, isEmpty);
+              },
+            );
+          });
+        });
+
+        group('When: check を呼ぶ', () {
+          group('Then: [T-13-09] - UsageException を投げ下層を呼ばない', () {
+            test('[Error] T-WDV-NEV-11: UsageException を投げる', () {
+              expect(() => environment.check('   '), _throwsUsageException);
+            });
+
+            test('[Error] T-WDV-NEV-12: 下層を呼ばない', () {
+              expect(() => environment.check('   '), _throwsUsageException);
+
+              expect(registry.existsArgs, isEmpty);
+              expect(registry.readDisplayNameArgs, isEmpty);
+              expect(registry.writeArgs, isEmpty);
+              expect(registry.deleteArgs, isEmpty);
+              expect(settings.readArgs, isEmpty);
+            });
+          });
+        });
+      });
+
+      group('Given: aumid が空文字', () {
+        group('When: register を呼ぶ', () {
+          group('Then: [T-13-06] - UsageException を投げる', () {
+            test('[Error] T-WDV-NEV-07: UsageException を投げる', () {
+              expect(
+                () => environment.register('', _displayName),
+                _throwsUsageException,
+              );
+            });
+          });
+        });
+      });
+
+      group('Given: displayName が空白だけ', () {
+        group('When: register を呼ぶ', () {
+          group('Then: [T-22-01] - UsageException を投げ書き込まない', () {
+            test('[Error] T-WDV-NEV-14: UsageException を投げる', () {
+              expect(
+                () => environment.register('app.x', ' '),
+                _throwsUsageException,
+              );
+            });
+
+            test('[Error] T-WDV-NEV-15: 書き込まない', () {
+              expect(
+                () => environment.register('app.x', ' '),
+                _throwsUsageException,
+              );
+
+              expect(registry.writeArgs, isEmpty);
+            });
+          });
+        });
+      });
+
+      group('Given: aumid が登録されていない', () {
+        group('When: unregister を呼ぶ', () {
+          group('Then: [T-22-01] - NotFoundException を投げる', () {
+            test('[Error] T-WDV-NEV-16: NotFoundException を投げる', () {
+              expect(
+                () => environment.unregister('app.none'),
+                throwsA(isA<NotFoundException>()),
+              );
+            });
+          });
+        });
+      });
+
+      group('Given: aumid の内側に空白がある', () {
+        group('When: register を呼ぶ', () {
+          group('Then: [T-13-10] - 内側の空白は変えずに書き込む', () {
+            test('[Edge] T-WDV-NEV-13: 内側の空白は変えずに書き込む', () {
+              environment.register(' app x ', _displayName);
+
+              expect(registry.writeArgs, ['app x']);
+            });
+          });
+        });
+      });
+    });
+  });
+}

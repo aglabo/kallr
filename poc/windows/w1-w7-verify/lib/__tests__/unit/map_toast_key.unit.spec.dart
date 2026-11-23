@@ -1,4 +1,4 @@
-// src: test/map_toast_key.unit.spec.dart
+// src: lib/__tests__/unit/map_toast_key.unit.spec.dart
 // @(#) : unit tests for mapToastKey
 //
 // Copyright (c) 2026 atsushifx <http://github.com/atsushifx>
@@ -39,46 +39,54 @@ String _referenceFnv1a64Hex(String text) {
   return hash.toRadixString(16).padLeft(16, '0');
 }
 
-/// One mapToastKey call and its test identity (case id and name).
-typedef _Case = ({String caseId, String name, String id, int maxLength});
+/// One mapToastKey call with its ID branch and its condition (title).
+typedef _Case = ({String branch, String name, String id, int maxLength});
+
+/// An invalid call and the ArgumentError message that names the violated rule.
+typedef _ErrorCase = ({
+  String branch,
+  String name,
+  String id,
+  int maxLength,
+  String message,
+});
 
 /// Invalid arguments that must raise ArgumentError (no fallback value).
-const List<_Case> _invalidArgumentCases = [
+const List<_ErrorCase> _invalidArgumentCases = [
   (
-    caseId: 'T-WDV-MTK-05',
+    branch: '01',
     name: 'maxLength が 0',
     id: 'batch-001',
     maxLength: 0,
+    message: 'must be positive',
   ),
   (
-    caseId: 'T-WDV-MTK-06',
+    branch: '02',
     name: 'maxLength が負数',
     id: 'batch-001',
     maxLength: -1,
+    message: 'must be positive',
   ),
-  (caseId: 'T-WDV-MTK-07', name: '空文字の ID', id: '', maxLength: 64),
   (
-    caseId: 'T-WDV-MTK-08',
+    branch: '03',
+    name: '空文字の ID',
+    id: '',
+    maxLength: 64,
+    message: 'must not be empty',
+  ),
+  (
+    branch: '04',
     name: '短縮が必要で maxLength が 16 未満',
     id: 'aaaaaaaaaaaaaaaaaaaa',
     maxLength: 15,
+    message: 'must be at least 16 to shorten',
   ),
 ];
 
 /// Ids that fit in maxLength and must come back unchanged (boundary cases).
 final List<_Case> _unchangedCases = [
-  (
-    caseId: 'T-WDV-MTK-09',
-    name: '長さが maxLength ちょうどなら無変更',
-    id: 'a' * 64,
-    maxLength: 64,
-  ),
-  (
-    caseId: 'T-WDV-MTK-12',
-    name: '極小の maxLength でも ID が収まれば無変更',
-    id: 'a',
-    maxLength: 1,
-  ),
+  (branch: '01', name: '長さが maxLength ちょうどなら無変更', id: 'a' * 64, maxLength: 64),
+  (branch: '02', name: '極小の maxLength でも ID が収まれば無変更', id: 'a', maxLength: 1),
 ];
 
 /// True when [text] contains a UTF-16 surrogate that is not part of a valid pair.
@@ -121,23 +129,27 @@ void main() {
         });
 
         for (final (index, id) in _hashSampleIds.indexed) {
-          final caseId =
-              'T-WDV-MTK-15-${(index + 1).toString().padLeft(2, '0')}';
-          test(
-            '[Normal] $caseId: 短縮結果は FNV-1a 64bit の 16 桁小文字 16 進 (${id.length} units)',
-            () {
-              expect(mapToastKey(id, maxLength: 16), _referenceFnv1a64Hex(id));
-            },
-          );
+          final branch = '${index + 1}'.padLeft(2, '0');
+          test('[Normal] T-WDV-MTK-15-$branch: 短縮結果は FNV-1a 64bit の '
+              '16 桁小文字 16 進 (${id.length} units)', () {
+            expect(mapToastKey(id, maxLength: 16), _referenceFnv1a64Hex(id));
+          });
         }
       });
 
       group('When: 異常系', () {
         for (final c in _invalidArgumentCases) {
-          test('[Error] ${c.caseId}: ${c.name} -> ArgumentError', () {
+          test('[Error] T-WDV-MTK-05-${c.branch}: ${c.name} '
+              '-> ArgumentError', () {
             expect(
               () => mapToastKey(c.id, maxLength: c.maxLength),
-              throwsArgumentError,
+              throwsA(
+                isA<ArgumentError>().having(
+                  (e) => e.message,
+                  'message',
+                  c.message,
+                ),
+              ),
             );
           });
         }
@@ -145,7 +157,7 @@ void main() {
 
       group('When: エッジケース', () {
         for (final c in _unchangedCases) {
-          test('[Edge] ${c.caseId}: ${c.name}', () {
+          test('[Edge] T-WDV-MTK-09-${c.branch}: ${c.name}', () {
             expect(mapToastKey(c.id, maxLength: c.maxLength), c.id);
           });
         }
@@ -157,14 +169,16 @@ void main() {
           expect(result, isNot(id));
         });
 
-        test('[Edge] T-WDV-MTK-11: maxLength がハッシュ長ちょうどなら長さ 16 に短縮される', () {
-          expect(mapToastKey('a' * 17, maxLength: 16).length, 16);
-        });
-
         test('[Edge] T-WDV-MTK-13: サロゲートペアを含む ID は孤立サロゲートを作らず上限以内に収まる', () {
           final result = mapToastKey('😀' * 20, maxLength: 32);
           expect(result.length, lessThanOrEqualTo(32));
           expect(_hasLoneSurrogate(result), isFalse);
+        });
+
+        test('[Edge] T-WDV-MTK-16: 先頭が 0 のハッシュはゼロ埋めして 16 桁で返す', () {
+          final id = 'sample-15-' + 'y' * 20;
+          // Literal computed outside Dart; the hex without zero padding has only 15 digits.
+          expect(mapToastKey(id, maxLength: 16), '0a1e73668ad27d33');
         });
       });
     });

@@ -2,7 +2,7 @@
 title: "Implementation Tasks (Index): Windows Distribution Verify"
 module: kallr/windows-dist-verify
 status: Active
-version: 1.12.0
+version: 1.13.0
 created: "2026-11-22 00:00:00"
 source: specifications-index.md
 ---
@@ -23,7 +23,7 @@ source: specifications-index.md
 | T-07        | SVA      | tasks-service.md     |        17 |    54 |
 | T-08        | AVL, MNE | tasks-environment.md |        15 |    43 |
 | T-09        | W5C      | tasks-environment.md |        16 |    45 |
-| T-10        | ARG      | tasks-cli.md         |        37 |    76 |
+| T-10        | ARG      | tasks-cli.md         |        38 |    82 |
 | T-11        | CLI      | tasks-cli.md         |        24 |    88 |
 | T-12        | NID      | tasks-cli.md         |         6 |     6 |
 | T-13        | NEV      | tasks-environment.md |        10 |    13 |
@@ -35,7 +35,7 @@ source: specifications-index.md
 | T-19        | SQA      | tasks-schedule.md    |        12 |    17 |
 | T-20        | NSV      | tasks-environment.md |         3 |     8 |
 | T-21        | ERR      | tasks-environment.md |         2 |     2 |
-| 合計        |          |                      |           |   648 |
+| 合計        |          |                      |           |   654 |
 
 テスト ID (`T-WDV-<略語>-NN`) は、bdd-coder が実装するときに採番する。
 
@@ -85,6 +85,7 @@ source: specifications-index.md
   - specifications-schedule v1.7.0
   - implementation-index v1.7.0
 - `--name=value` 形式の値でも前後の空白を削除することを確かめる T-10-37 を追加した。
+- T-10-15 のレビューを受け、`--alarm`、`--aumid`、`--display-name` の空文字と `=` 形式の空の値を確かめる T-10-38 を追加した。
 
 ## T-07 の分割 (2026-11-24)
 
@@ -166,3 +167,4 @@ source: specifications-index.md
 | 2026-11-29 | 1.10.0  | Add T-10-28-04 and T-10-32 to T-10-34 (6 cases): option acceptance and rejection rules that no test or task covered                                                          |
 | 2026-11-29 | 1.11.0  | Add T-10-35 and T-10-36 (9 cases): every option value is trimmed and a blank `--db` is rejected (specifications-index v1.4.0)                                                |
 | 2026-11-30 | 1.12.0  | Add T-10-37 (1 case): a value in the `--name=value` form is trimmed too                                                                                                      |
+| 2026-11-30 | 1.13.0  | Add T-10-38 (6 cases): an empty string and an empty `--name=` value for `--alarm`, `--aumid` and `--display-name` count as missing                                           |

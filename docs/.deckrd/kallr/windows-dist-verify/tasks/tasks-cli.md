@@ -22,7 +22,7 @@ version: 1.0.0
 
 | Test Target           | Scenarios | Cases | Status      |
 | --------------------- | --------: | ----: | ----------- |
-| T-10: ARG parseArgs   |        37 |    76 | in progress |
+| T-10: ARG parseArgs   |        38 |    82 | in progress |
 | T-11: CLI run()       |        24 |    88 | pending     |
 | T-12: NID normalizeId |         6 |     6 | pending     |
 
@@ -315,33 +315,33 @@ version: 1.0.0
 
 #### T-10-11: show の必須オプションの欠落
 
-- [ ] **T-10-11-01**: `--aumid` が無い
+- [x] **T-10-11-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `show` (オプションなし), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-12: register-reg の必須オプションの欠落
 
-- [ ] **T-10-12-01**: `--aumid` が無い
+- [x] **T-10-12-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `register-reg --display-name Kallr`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-12-02**: `--display-name` が無い
+- [x] **T-10-12-02**: `--display-name` が無い
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (ENV-R-017、IDX-DD-10)
 
 #### T-10-13: unregister-reg の必須オプションの欠落
 
-- [ ] **T-10-13-01**: `--aumid` が無い
+- [x] **T-10-13-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `unregister-reg` (オプションなし), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-14: w5-check の必須オプションの欠落
 
-- [ ] **T-10-14-01**: `--aumid` が無い
+- [x] **T-10-14-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `w5-check --recorded-aumid app.x` (`--aumid` なし), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
@@ -362,60 +362,60 @@ version: 1.0.0
 
 #### T-10-15: 識別子と表示名の空文字・空白だけの値
 
-- [ ] **T-10-15-01**: add の `--batch ""` (空文字)
+- [x] **T-10-15-01**: add の `--batch ""` (空文字)
   - Target: `parseArgs`
   - Scenario: Given `add --batch "" --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-001)
 
-- [ ] **T-10-15-02**: add の `--batch "   "` (空白だけ)
+- [x] **T-10-15-02**: add の `--batch "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `add --batch "   " --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `trim()` 後に空として `UsageException` を投げる
 
-- [ ] **T-10-15-03**: cancel の `--alarm "   "` (空白だけ)
+- [x] **T-10-15-03**: cancel の `--alarm "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --alarm "   " --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (SCH-R-012)
 
-- [ ] **T-10-15-04**: list の `--aumid "   "` (空白だけ)
+- [x] **T-10-15-04**: list の `--aumid "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `list --aumid "   "`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (SCH-R-028、ENV-E-08)
 
-- [ ] **T-10-15-05**: register-reg の `--display-name "   "` (空白だけ)
+- [x] **T-10-15-05**: register-reg の `--display-name "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x --display-name "   "`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (ENV-E-21、IDX-DD-10)
 
-- [ ] **T-10-15-06**: `=` 形式の空の値 `--batch=`
+- [x] **T-10-15-06**: `=` 形式の空の値 `--batch=`
   - Target: `parseArgs`
   - Scenario: Given `add --batch= --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 空の値として `UsageException` を投げる
 
 #### T-10-16: 非 ASCII の文字列を変換しない
 
-- [ ] **T-10-16-01**: `--title` の日本語と絵文字がそのまま保持される
+- [x] **T-10-16-01**: `--title` の日本語と絵文字がそのまま保持される
   - Target: `parseArgs`
   - Scenario: Given `add ... --title "会議🔔"` (他は有効な必須オプション), When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `会議🔔` と一致する (REQ-NF-004)
 
 #### T-10-17: 空白を含む値の保持
 
-- [ ] **T-10-17-01**: `--title "a b"` の内部の空白が保持される
+- [x] **T-10-17-01**: `--title "a b"` の内部の空白が保持される
   - Target: `parseArgs`
   - Scenario: Given `add ... --title "a b"` (他は有効な必須オプション), When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `a b` である
 
 #### T-10-18: 任意オプションの空白だけの値は解析で拒否しない
 
-- [ ] **T-10-18-01**: w5-check の `--recorded-aumid "   "`
+- [x] **T-10-18-01**: w5-check の `--recorded-aumid "   "`
   - Target: `parseArgs`
   - Scenario: Given `w5-check --aumid app.x --recorded-aumid "   "`, When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options['recorded-aumid']` は空文字になり、判定 (未明確) は `w5Check` に委ねる (ENV-R-019、IDX-DD-14)
 
 #### T-10-19: オプションの並び順
 
-- [ ] **T-10-19-01**: 並びを逆にしても同じ結果
+- [x] **T-10-19-01**: 並びを逆にしても同じ結果
   - Target: `parseArgs`
   - Scenario: Given `cancel --aumid app.x --alarm a1 --batch b1` (T-10-02-01 と逆順), When `parseArgs` を呼ぶ
   - Expected: Then `options` が T-10-02-01 と同じ内容になる
@@ -491,6 +491,38 @@ version: 1.0.0
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --db "   "`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (IDX-DD-14、SCH-E-34)
+
+#### T-10-38: `--batch` 以外の識別子と表示名の空文字と `=` 形式の空の値
+
+- [ ] **T-10-38-01**: cancel の `--alarm ""` (空文字)
+  - Target: `parseArgs`
+  - Scenario: Given `cancel --batch b1 --alarm "" --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-E-02)
+
+- [ ] **T-10-38-02**: `=` 形式の空の値 `--alarm=`
+  - Target: `parseArgs`
+  - Scenario: Given `cancel --batch b1 --alarm= --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-012)
+
+- [ ] **T-10-38-03**: list の `--aumid ""` (空文字)
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid ""`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-028、ENV-E-08)
+
+- [ ] **T-10-38-04**: `=` 形式の空の値 `--aumid=`
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid=`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-028、ENV-E-08)
+
+- [ ] **T-10-38-05**: register-reg の `--display-name ""` (空文字)
+  - Target: `parseArgs`
+  - Scenario: Given `register-reg --aumid app.x --display-name ""`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (ENV-R-017、IDX-DD-10)
+
+- [ ] **T-10-38-06**: `=` 形式の空の値 `--display-name=`
+  - Target: `parseArgs`
+  - Scenario: Given `register-reg --aumid app.x --display-name=`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (ENV-R-017、IDX-DD-10)
 
 ---
 
@@ -1050,7 +1082,7 @@ version: 1.0.0
 | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | impl §4.2 先頭の引数がコマンド名 (無い / 未知)                                                                | T-10-05-01, T-10-05-02, T-10-05-03                                                                                                           |
 | impl §4.2 `--name value` の組と ParsedArgs (options のキー)                                                   | T-10-01-01, T-10-01-02, T-10-02-01〜T-10-02-07, T-10-19-01                                                                                   |
-| impl §4.2 `--name=value`                                                                                      | T-10-03-01, T-10-15-06, T-10-34-01, T-10-34-02                                                                                               |
+| impl §4.2 `--name=value`                                                                                      | T-10-03-01, T-10-15-06, T-10-34-01, T-10-34-02, T-10-38-02, T-10-38-04, T-10-38-06                                                           |
 | impl §4.2 未知のオプション / 値の欠落 / 重複 / 余分な引数                                                     | T-10-06-01, T-10-06-02, T-10-06-03, T-10-06-04                                                                                               |
 | impl §4.1 add の必須 5 オプション (IDX-DD-02, SCH-R-001, SCH-E-01)                                            | T-10-07-01〜T-10-07-05                                                                                                                       |
 | impl §4.1 cancel の必須 3 オプション (SCH-R-012)                                                              | T-10-08-01〜T-10-08-03                                                                                                                       |
@@ -1059,7 +1091,7 @@ version: 1.0.0
 | impl §4.1 register-reg の `--aumid` / `--display-name` (IDX-DD-10, ENV-E-20)                                  | T-10-12-01, T-10-12-02, T-11-13-06                                                                                                           |
 | impl §4.1 任意オプション (`--db`, `--recorded-*`) の省略                                                      | T-10-04-01, T-10-04-02                                                                                                                       |
 | impl §4.1 任意オプション (`--db`, `--recorded-*`) の受け付け                                                  | T-10-32-01, T-10-32-02, T-10-33-01                                                                                                           |
-| impl §4.2 空・空白だけの値 (batch/alarm/aumid/display-name; SCH-R-001, SCH-E-02, ENV-E-08, ENV-E-21)          | T-10-15-01〜T-10-15-06, T-11-13-07                                                                                                           |
+| impl §4.2 空・空白だけの値 (batch/alarm/aumid/display-name; SCH-R-001, SCH-E-02, ENV-E-08, ENV-E-21)          | T-10-15-01〜T-10-15-06, T-10-38-01〜T-10-38-06, T-11-13-07                                                                                   |
 | impl §4.2 前後の空白を削除した値を使う (batch/alarm/aumid。仕様 3.3, specifications-index 3.1)                | T-10-20-01, T-10-21-01, T-10-22-01, T-11-24-01                                                                                               |
 | impl §4.2 すべての値の前後の空白を削除する (IDX-DD-14)                                                        | T-10-35-01〜T-10-35-07, T-10-37-01                                                                                                           |
 | impl §4.2 空・空白だけの `--db` (IDX-DD-14, SCH-R-029, SCH-E-34)                                              | T-10-36-01, T-10-36-02                                                                                                                       |
@@ -1107,7 +1139,7 @@ version: 1.0.0
 
 | Test Target           | Normal | Error | Edge | Result |
 | --------------------- | -----: | ----: | ---: | ------ |
-| T-10: ARG parseArgs   |     30 |    26 |   20 | [OK]   |
+| T-10: ARG parseArgs   |     30 |    26 |   26 | [OK]   |
 | T-11: CLI run()       |     31 |    42 |   15 | [OK]   |
 | T-12: NID normalizeId |      2 |     1 |    3 | [OK]   |
 

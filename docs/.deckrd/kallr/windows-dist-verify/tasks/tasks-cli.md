@@ -146,7 +146,7 @@ version: 1.0.0
 
 #### T-10-26: 識別子の値が `--` で始まる
 
-- [ ] **T-10-26-01**: `--batch --foo` は識別子 `--foo` として扱う
+- [x] **T-10-26-01**: `--batch --foo` は識別子 `--foo` として扱う
   - Target: `parseArgs`
   - Scenario: Given `add --batch --foo --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options['batch']` が `--foo` である (欠落とは扱わない)
@@ -422,7 +422,7 @@ version: 1.0.0
 
 #### T-10-27: 値として取った語の後に余分な引数が残る
 
-- [ ] **T-10-27-01**: `--title` の直後の `--at` は値になり、続く語が余分な引数でエラーになる
+- [x] **T-10-27-01**: `--title` の直後の `--at` は値になり、続く語が余分な引数でエラーになる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --title --at 2026-12-01T09:00:00+09:00 --aumid app.x` (`--title` の値を省略し、`--at` を続ける), When `parseArgs` を呼ぶ
   - Expected: Then `--at` を title の値として取り、続く `2026-12-01T09:00:00+09:00` が `--` で始まらない余分な引数のため `UsageException` を投げる (T-10-06-04)
@@ -451,31 +451,31 @@ version: 1.0.0
 
 #### T-10-29: 他のコマンド用の必須オプションを渡す
 
-- [ ] **T-10-29-01**: list に `--batch` を渡す
+- [x] **T-10-29-01**: list に `--batch` を渡す
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --batch b1`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-29-02**: cancel に `--title` を渡す
+- [x] **T-10-29-02**: cancel に `--title` を渡す
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --alarm a1 --aumid app.x --title t`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-29-03**: show に `--alarm` を渡す
+- [x] **T-10-29-03**: show に `--alarm` を渡す
   - Target: `parseArgs`
   - Scenario: Given `show --aumid app.x --alarm a1`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-30: `--recorded-*` を w5-check 以外に渡す
 
-- [ ] **T-10-30-01**: list に `--recorded-aumid` を渡す
+- [x] **T-10-30-01**: list に `--recorded-aumid` を渡す
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --recorded-aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-31: `--display-name` を register-reg 以外に渡す
 
-- [ ] **T-10-31-01**: show に `--display-name` を渡す
+- [x] **T-10-31-01**: show に `--display-name` を渡す
   - Target: `parseArgs`
   - Scenario: Given `show --aumid app.x --display-name N`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる

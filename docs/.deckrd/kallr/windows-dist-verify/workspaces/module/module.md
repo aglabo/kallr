@@ -34,3 +34,4 @@ Issue #19 の PoC-W (W1〜W5、W7) を、未パッケージ + HKCU 登録の配�
 | `AVO` | `Availability`                                                                      |
 | `STO` | `ScheduledToast`                                                                    |
 | `W5C` | `w5Check`                                                                           |
+| `ARG` | `parseArgs`                                                                         |

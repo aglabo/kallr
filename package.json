@@ -15,12 +15,10 @@
   "type": "module",
   "scripts": {
     "prepare": "bash ./scripts/setup-dev-env.sh",
-    "scan:secrets": "concurrently --raw --group \"bash runners/run-betterleaks.sh\" \"bash runners/run-secretlint.sh\"",
+    "scan:secrets": "concurrently --raw --group \"bash runners/run-betterleaks.sh\" \"secretlint\"",
     "check:dprint": "dprint check --list-different",
     "check:dprint:diff": "dprint check",
     "format:dprint": "dprint fmt",
-    "check:sh": "cross-env MSYS=NOGLOB bash runners/run-shfmt.sh --list ",
-    "format:sh": "cross-env MSYS=NOGLOB bash runners/run-shfmt.sh --format ",
     "lint:sh": "cross-env MSYS=NOGLOB bash runners/run-shellcheck.sh ",
     "test:sh": "bash runners/run-shellspec.sh ",
     "test:sh:all": "bash runners/run-shellspec.sh all",
@@ -37,7 +35,7 @@
   "devDependencies": {
     "@commitlint/config-conventional": "^21.2.4"
   },
-  "packageManager": "pnpm@12.15.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "pnpm": ">=12"
   },

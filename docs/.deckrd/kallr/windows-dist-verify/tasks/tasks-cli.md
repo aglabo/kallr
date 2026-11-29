@@ -22,7 +22,7 @@ version: 1.0.0
 
 | Test Target           | Scenarios | Cases | Status  |
 | --------------------- | --------: | ----: | ------- |
-| T-10: ARG parseArgs   |        31 |    60 | pending |
+| T-10: ARG parseArgs   |        38 |    82 | done    |
 | T-11: CLI run()       |        24 |    88 | pending |
 | T-12: NID normalizeId |         6 |     6 | pending |
 
@@ -36,369 +36,493 @@ version: 1.0.0
 
 #### T-10-01: add を全オプション (必須と `--db`) で解析する
 
-- [ ] **T-10-01-01**: command が `add` になる
+- [x] **T-10-01-01**: command が `add` になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x --db d.sqlite3`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `add` である
 
-- [ ] **T-10-01-02**: options のキーが `--` を除いた名前になり値が対応する
+- [x] **T-10-01-02**: options のキーが `--` を除いた名前になり値が対応する
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x --db d.sqlite3`, When `parseArgs` を呼ぶ
   - Expected: Then `options` が `batch`、`alarm`、`at`、`title`、`aumid`、`db` の 6 キーを持ち、値がそれぞれ指定した値と一致する
 
 #### T-10-02: add 以外の各コマンドを必須オプションだけで解析する
 
-- [ ] **T-10-02-01**: `cancel` を解析する
+- [x] **T-10-02-01**: `cancel` を解析する
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --alarm a1 --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `cancel` で、`options` の `batch`、`alarm`、`aumid` が指定した値である
 
-- [ ] **T-10-02-02**: `list` を解析する
+- [x] **T-10-02-02**: `list` を解析する
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `list` で、`options['aumid']` が `app.x` である
 
-- [ ] **T-10-02-03**: `re-register-all` を解析する
+- [x] **T-10-02-03**: `re-register-all` を解析する
   - Target: `parseArgs`
   - Scenario: Given `re-register-all --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `re-register-all` で、`options['aumid']` が `app.x` である
 
-- [ ] **T-10-02-04**: `show` を解析する
+- [x] **T-10-02-04**: `show` を解析する
   - Target: `parseArgs`
   - Scenario: Given `show --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `show` で、`options['aumid']` が `app.x` である
 
-- [ ] **T-10-02-05**: `register-reg` を解析する
+- [x] **T-10-02-05**: `register-reg` を解析する
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x --display-name Kallr`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `register-reg` で、`options` の `aumid` と `display-name` が指定した値である
 
-- [ ] **T-10-02-06**: `unregister-reg` を解析する
+- [x] **T-10-02-06**: `unregister-reg` を解析する
   - Target: `parseArgs`
   - Scenario: Given `unregister-reg --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `unregister-reg` で、`options['aumid']` が `app.x` である
 
-- [ ] **T-10-02-07**: `w5-check` を `--aumid` だけで解析する
+- [x] **T-10-02-07**: `w5-check` を `--aumid` だけで解析する
   - Target: `parseArgs`
   - Scenario: Given `w5-check --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `w5-check` で、`options['aumid']` が `app.x` である
 
 #### T-10-03: `--name=value` 形式を解析する
 
-- [ ] **T-10-03-01**: `--aumid=app.x` が `--aumid app.x` と同じ結果になる
+- [x] **T-10-03-01**: `--aumid=app.x` が `--aumid app.x` と同じ結果になる
   - Target: `parseArgs`
   - Scenario: Given `list --aumid=app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['aumid']` が `app.x` である
 
 #### T-10-04: 任意オプションの省略を既定値で補わない
 
-- [ ] **T-10-04-01**: add で `--db` を省略しても `db` キーを作らない
+- [x] **T-10-04-01**: add で `--db` を省略しても `db` キーを作らない
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x` (`--db` なし), When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options` に `db` キーが含まれない
 
-- [ ] **T-10-04-02**: w5-check で `--recorded-*` を省略しても `recorded-*` キーを作らない
+- [x] **T-10-04-02**: w5-check で `--recorded-*` を省略しても `recorded-*` キーを作らない
   - Target: `parseArgs`
   - Scenario: Given `w5-check --aumid app.x` (`--recorded-aumid`、`--recorded-permission`、`--recorded-install-method` なし), When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options` に `recorded-aumid`、`recorded-permission`、`recorded-install-method` のキーが含まれない
 
 #### T-10-20: `--batch` の値の前後に空白がある
 
-- [ ] **T-10-20-01**: `--batch " b1 "` は前後の空白を削除した値になる
+- [x] **T-10-20-01**: `--batch " b1 "` は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch " b1 " --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['batch']` が `b1` である
 
 #### T-10-21: `--alarm` の値の前後に空白がある
 
-- [ ] **T-10-21-01**: `--alarm " a1 "` は前後の空白を削除した値になる
+- [x] **T-10-21-01**: `--alarm " a1 "` は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm " a1 " --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['alarm']` が `a1` である
 
 #### T-10-22: `--aumid` の値の前後に空白がある
 
-- [ ] **T-10-22-01**: `--aumid " app.x "` は前後の空白を削除した値になる
+- [x] **T-10-22-01**: `--aumid " app.x "` は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid " app.x "`, When `parseArgs` を呼ぶ
   - Expected: Then `options['aumid']` が `app.x` である
 
 #### T-10-23: `--` で始まる値
 
-- [ ] **T-10-23-01**: `--name` の直後の語が `--` で始まっても、値として取る
+- [x] **T-10-23-01**: `--name` の直後の語が `--` で始まっても、値として取る
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title --foo --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options['title']` が `--foo` である
 
 #### T-10-24: `=` を含む値 (`--name=value` 形式)
 
-- [ ] **T-10-24-01**: `--title=a=b` は最初の `=` だけで分割する
+- [x] **T-10-24-01**: `--title=a=b` は最初の `=` だけで分割する
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title=a=b --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `a=b` である
 
 #### T-10-25: `=` を含む値 (`--name value` 形式)
 
-- [ ] **T-10-25-01**: `--title a=b` の値は `a=b` のまま保持する
+- [x] **T-10-25-01**: `--title a=b` の値は `a=b` のまま保持する
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title a=b --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `a=b` である
 
 #### T-10-26: 識別子の値が `--` で始まる
 
-- [ ] **T-10-26-01**: `--batch --foo` は識別子 `--foo` として扱う
+- [x] **T-10-26-01**: `--batch --foo` は識別子 `--foo` として扱う
   - Target: `parseArgs`
   - Scenario: Given `add --batch --foo --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options['batch']` が `--foo` である (欠落とは扱わない)
+
+#### T-10-32: `--db` を受け付けるコマンドに `--db` を渡す
+
+- [x] **T-10-32-01**: cancel に `--db` を渡す
+  - Target: `parseArgs`
+  - Scenario: Given `cancel --batch b1 --alarm a1 --aumid app.x --db d.sqlite3`, When `parseArgs` を呼ぶ
+  - Expected: Then 例外を投げず、`options['db']` が `d.sqlite3` である
+
+- [x] **T-10-32-02**: re-register-all に `--db` を渡す
+  - Target: `parseArgs`
+  - Scenario: Given `re-register-all --aumid app.x --db d.sqlite3`, When `parseArgs` を呼ぶ
+  - Expected: Then 例外を投げず、`options['db']` が `d.sqlite3` である
+
+#### T-10-33: w5-check の `--recorded-*` をすべて指定する
+
+- [x] **T-10-33-01**: 3 つの `--recorded-*` が指定した値で `options` に入る
+  - Target: `parseArgs`
+  - Scenario: Given `w5-check --aumid app.x --recorded-aumid app.x --recorded-permission user --recorded-install-method unpackaged`, When `parseArgs` を呼ぶ
+  - Expected: Then `options` の `recorded-aumid`、`recorded-permission`、`recorded-install-method` が指定した値である
+
+#### T-10-35: 識別子以外のオプションの値の前後に空白がある
+
+- [x] **T-10-35-01**: `--title` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title " t " --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['title']` が `t` である (IDX-DD-14)
+
+- [x] **T-10-35-02**: `--at` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `add --batch b1 --alarm a1 --at " 2026-12-01T09:00:00+09:00 " --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['at']` が `2026-12-01T09:00:00+09:00` である (IDX-DD-14)
+
+- [x] **T-10-35-03**: `--db` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid app.x --db " d.sqlite3 "`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['db']` が `d.sqlite3` である (IDX-DD-14)
+
+- [x] **T-10-35-04**: `--display-name` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `register-reg --aumid app.x --display-name " Kallr "`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['display-name']` が `Kallr` である (IDX-DD-14)
+
+- [x] **T-10-35-05**: `--recorded-aumid` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `w5-check --aumid app.x --recorded-aumid " app.x "`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['recorded-aumid']` が `app.x` である (IDX-DD-14)
+
+- [x] **T-10-35-06**: `--recorded-permission` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `w5-check --aumid app.x --recorded-permission " user "`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['recorded-permission']` が `user` である (IDX-DD-14)
+
+- [x] **T-10-35-07**: `--recorded-install-method` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `w5-check --aumid app.x --recorded-install-method " unpackaged "`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['recorded-install-method']` が `unpackaged` である (IDX-DD-14)
+
+#### T-10-37: `--name=value` 形式の値の前後に空白がある
+
+- [x] **T-10-37-01**: `"--title= t "` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 "--title= t " --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['title']` が `t` である (IDX-DD-14)
 
 ### [異常] Error Cases
 
 #### T-10-05: コマンド名が不正な引数列
 
-- [ ] **T-10-05-01**: 引数が空
+- [x] **T-10-05-01**: 引数が空
   - Target: `parseArgs`
   - Scenario: Given 空の引数列 `[]`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-05-02**: 未知のコマンド
+- [x] **T-10-05-02**: 未知のコマンド
   - Target: `parseArgs`
   - Scenario: Given `frobnicate --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-05-03**: 先頭がオプションでコマンドが無い
+- [x] **T-10-05-03**: 先頭がオプションでコマンドが無い
   - Target: `parseArgs`
   - Scenario: Given `--aumid app.x` (先頭がコマンド名でない), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-06: オプションの形式が不正
 
-- [ ] **T-10-06-01**: 未知のオプション
+- [x] **T-10-06-01**: 未知のオプション
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --unknown x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-06-02**: 最後のオプションの値が無い
+- [x] **T-10-06-02**: 最後のオプションの値が無い
   - Target: `parseArgs`
   - Scenario: Given `list --aumid` (値なしで終わる), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-06-03**: 同じオプションの重複
+- [x] **T-10-06-03**: 同じオプションの重複
   - Target: `parseArgs`
   - Scenario: Given `list --aumid a --aumid b`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-06-04**: `--` で始まらない余分な引数
+- [x] **T-10-06-04**: `--` で始まらない余分な引数
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x extra` (`--name value` の組にならない `extra`), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-07: add の必須オプションの欠落
 
-- [ ] **T-10-07-01**: `--batch` が無い
+- [x] **T-10-07-01**: `--batch` が無い
   - Target: `parseArgs`
   - Scenario: Given `add --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (既定値で補わない。IDX-DD-02)
 
-- [ ] **T-10-07-02**: `--alarm` が無い
+- [x] **T-10-07-02**: `--alarm` が無い
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-07-03**: `--at` が無い
+- [x] **T-10-07-03**: `--at` が無い
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-07-04**: `--title` が無い
+- [x] **T-10-07-04**: `--title` が無い
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-07-05**: `--aumid` が無い
+- [x] **T-10-07-05**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (IDX-DD-10)
 
 #### T-10-08: cancel の必須オプションの欠落
 
-- [ ] **T-10-08-01**: `--batch` が無い
+- [x] **T-10-08-01**: `--batch` が無い
   - Target: `parseArgs`
   - Scenario: Given `cancel --alarm a1 --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-08-02**: `--alarm` が無い
+- [x] **T-10-08-02**: `--alarm` が無い
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-08-03**: `--aumid` が無い
+- [x] **T-10-08-03**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --alarm a1`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-09: list の必須オプションの欠落
 
-- [ ] **T-10-09-01**: `--aumid` が無い
+- [x] **T-10-09-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `list` (オプションなし), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-10: re-register-all の必須オプションの欠落
 
-- [ ] **T-10-10-01**: `--aumid` が無い
+- [x] **T-10-10-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `re-register-all` (オプションなし), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-11: show の必須オプションの欠落
 
-- [ ] **T-10-11-01**: `--aumid` が無い
+- [x] **T-10-11-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `show` (オプションなし), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-12: register-reg の必須オプションの欠落
 
-- [ ] **T-10-12-01**: `--aumid` が無い
+- [x] **T-10-12-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `register-reg --display-name Kallr`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-12-02**: `--display-name` が無い
+- [x] **T-10-12-02**: `--display-name` が無い
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (ENV-R-017、IDX-DD-10)
 
 #### T-10-13: unregister-reg の必須オプションの欠落
 
-- [ ] **T-10-13-01**: `--aumid` が無い
+- [x] **T-10-13-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `unregister-reg` (オプションなし), When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-14: w5-check の必須オプションの欠落
 
-- [ ] **T-10-14-01**: `--aumid` が無い
+- [x] **T-10-14-01**: `--aumid` が無い
   - Target: `parseArgs`
   - Scenario: Given `w5-check --recorded-aumid app.x` (`--aumid` なし), When `parseArgs` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+#### T-10-34: `--name=value` 形式の未知と重複
+
+- [x] **T-10-34-01**: `=` 形式の未知のオプション
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid app.x --unknown=x`, When `parseArgs` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-10-34-02**: `=` 形式を含む同じオプションの重複
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid a --aumid=b`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 ### [エッジケース] Edge Cases
 
 #### T-10-15: 識別子と表示名の空文字・空白だけの値
 
-- [ ] **T-10-15-01**: add の `--batch ""` (空文字)
+- [x] **T-10-15-01**: add の `--batch ""` (空文字)
   - Target: `parseArgs`
   - Scenario: Given `add --batch "" --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-001)
 
-- [ ] **T-10-15-02**: add の `--batch "   "` (空白だけ)
+- [x] **T-10-15-02**: add の `--batch "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `add --batch "   " --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `trim()` 後に空として `UsageException` を投げる
 
-- [ ] **T-10-15-03**: cancel の `--alarm "   "` (空白だけ)
+- [x] **T-10-15-03**: cancel の `--alarm "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --alarm "   " --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (SCH-R-012)
 
-- [ ] **T-10-15-04**: list の `--aumid "   "` (空白だけ)
+- [x] **T-10-15-04**: list の `--aumid "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `list --aumid "   "`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (SCH-R-028、ENV-E-08)
 
-- [ ] **T-10-15-05**: register-reg の `--display-name "   "` (空白だけ)
+- [x] **T-10-15-05**: register-reg の `--display-name "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x --display-name "   "`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (ENV-E-21、IDX-DD-10)
 
-- [ ] **T-10-15-06**: `=` 形式の空の値 `--batch=`
+- [x] **T-10-15-06**: `=` 形式の空の値 `--batch=`
   - Target: `parseArgs`
   - Scenario: Given `add --batch= --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 空の値として `UsageException` を投げる
 
 #### T-10-16: 非 ASCII の文字列を変換しない
 
-- [ ] **T-10-16-01**: `--title` の日本語と絵文字がそのまま保持される
+- [x] **T-10-16-01**: `--title` の日本語と絵文字がそのまま保持される
   - Target: `parseArgs`
   - Scenario: Given `add ... --title "会議🔔"` (他は有効な必須オプション), When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `会議🔔` と一致する (REQ-NF-004)
 
 #### T-10-17: 空白を含む値の保持
 
-- [ ] **T-10-17-01**: `--title "a b"` の内部の空白が保持される
+- [x] **T-10-17-01**: `--title "a b"` の内部の空白が保持される
   - Target: `parseArgs`
   - Scenario: Given `add ... --title "a b"` (他は有効な必須オプション), When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `a b` である
 
 #### T-10-18: 任意オプションの空白だけの値は解析で拒否しない
 
-- [ ] **T-10-18-01**: w5-check の `--recorded-aumid "   "`
+- [x] **T-10-18-01**: w5-check の `--recorded-aumid "   "`
   - Target: `parseArgs`
   - Scenario: Given `w5-check --aumid app.x --recorded-aumid "   "`, When `parseArgs` を呼ぶ
-  - Expected: Then 例外を投げず、判定 (未明確) は `w5Check` に委ねる (ENV-R-019)
+  - Expected: Then 例外を投げず、`options['recorded-aumid']` は空文字になり、判定 (未明確) は `w5Check` に委ねる (ENV-R-019、IDX-DD-14)
 
 #### T-10-19: オプションの並び順
 
-- [ ] **T-10-19-01**: 並びを逆にしても同じ結果
+- [x] **T-10-19-01**: 並びを逆にしても同じ結果
   - Target: `parseArgs`
   - Scenario: Given `cancel --aumid app.x --alarm a1 --batch b1` (T-10-02-01 と逆順), When `parseArgs` を呼ぶ
   - Expected: Then `options` が T-10-02-01 と同じ内容になる
 
 #### T-10-27: 値として取った語の後に余分な引数が残る
 
-- [ ] **T-10-27-01**: `--title` の直後の `--at` は値になり、続く語が余分な引数でエラーになる
+- [x] **T-10-27-01**: `--title` の直後の `--at` は値になり、続く語が余分な引数でエラーになる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --title --at 2026-12-01T09:00:00+09:00 --aumid app.x` (`--title` の値を省略し、`--at` を続ける), When `parseArgs` を呼ぶ
   - Expected: Then `--at` を title の値として取り、続く `2026-12-01T09:00:00+09:00` が `--` で始まらない余分な引数のため `UsageException` を投げる (T-10-06-04)
 
 #### T-10-28: `--db` を受け付けないコマンドに `--db` を渡す
 
-- [ ] **T-10-28-01**: show に `--db` を渡す
+- [x] **T-10-28-01**: show に `--db` を渡す
   - Target: `parseArgs`
   - Scenario: Given `show --aumid app.x --db x.db`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (T-10-06-01)
 
-- [ ] **T-10-28-02**: register-reg に `--db` を渡す
+- [x] **T-10-28-02**: register-reg に `--db` を渡す
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x --display-name N --db x.db`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-28-03**: unregister-reg に `--db` を渡す
+- [x] **T-10-28-03**: unregister-reg に `--db` を渡す
   - Target: `parseArgs`
   - Scenario: Given `unregister-reg --aumid app.x --db x.db`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
+- [x] **T-10-28-04**: w5-check に `--db` を渡す
+  - Target: `parseArgs`
+  - Scenario: Given `w5-check --aumid app.x --db x.db`, When `parseArgs` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
 #### T-10-29: 他のコマンド用の必須オプションを渡す
 
-- [ ] **T-10-29-01**: list に `--batch` を渡す
+- [x] **T-10-29-01**: list に `--batch` を渡す
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --batch b1`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-29-02**: cancel に `--title` を渡す
+- [x] **T-10-29-02**: cancel に `--title` を渡す
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --alarm a1 --aumid app.x --title t`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-10-29-03**: show に `--alarm` を渡す
+- [x] **T-10-29-03**: show に `--alarm` を渡す
   - Target: `parseArgs`
   - Scenario: Given `show --aumid app.x --alarm a1`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-30: `--recorded-*` を w5-check 以外に渡す
 
-- [ ] **T-10-30-01**: list に `--recorded-aumid` を渡す
+- [x] **T-10-30-01**: list に `--recorded-aumid` を渡す
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --recorded-aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-10-31: `--display-name` を register-reg 以外に渡す
 
-- [ ] **T-10-31-01**: show に `--display-name` を渡す
+- [x] **T-10-31-01**: show に `--display-name` を渡す
   - Target: `parseArgs`
   - Scenario: Given `show --aumid app.x --display-name N`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
+
+#### T-10-36: `--db` の値が空または空白だけ
+
+- [x] **T-10-36-01**: `--db ""` (空文字)
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid app.x --db ""`, When `parseArgs` を呼ぶ
+  - Expected: Then `UsageException` を投げる (IDX-DD-14、SCH-E-34)
+
+- [x] **T-10-36-02**: `--db "   "` (空白だけ)
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid app.x --db "   "`, When `parseArgs` を呼ぶ
+  - Expected: Then `UsageException` を投げる (IDX-DD-14、SCH-E-34)
+
+#### T-10-38: `--batch` 以外の識別子と表示名の空文字と `=` 形式の空の値
+
+- [x] **T-10-38-01**: cancel の `--alarm ""` (空文字)
+  - Target: `parseArgs`
+  - Scenario: Given `cancel --batch b1 --alarm "" --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-E-02)
+
+- [x] **T-10-38-02**: `=` 形式の空の値 `--alarm=`
+  - Target: `parseArgs`
+  - Scenario: Given `cancel --batch b1 --alarm= --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-012)
+
+- [x] **T-10-38-03**: list の `--aumid ""` (空文字)
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid ""`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-028、ENV-E-08)
+
+- [x] **T-10-38-04**: `=` 形式の空の値 `--aumid=`
+  - Target: `parseArgs`
+  - Scenario: Given `list --aumid=`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-028、ENV-E-08)
+
+- [x] **T-10-38-05**: register-reg の `--display-name ""` (空文字)
+  - Target: `parseArgs`
+  - Scenario: Given `register-reg --aumid app.x --display-name ""`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (ENV-R-017、IDX-DD-10)
+
+- [x] **T-10-38-06**: `=` 形式の空の値 `--display-name=`
+  - Target: `parseArgs`
+  - Scenario: Given `register-reg --aumid app.x --display-name=`, When `parseArgs` を呼ぶ
+  - Expected: Then 欠落と同じく `UsageException` を投げる (ENV-R-017、IDX-DD-10)
 
 ---
 
@@ -958,7 +1082,7 @@ version: 1.0.0
 | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | impl §4.2 先頭の引数がコマンド名 (無い / 未知)                                                                | T-10-05-01, T-10-05-02, T-10-05-03                                                                                                           |
 | impl §4.2 `--name value` の組と ParsedArgs (options のキー)                                                   | T-10-01-01, T-10-01-02, T-10-02-01〜T-10-02-07, T-10-19-01                                                                                   |
-| impl §4.2 `--name=value`                                                                                      | T-10-03-01, T-10-15-06                                                                                                                       |
+| impl §4.2 `--name=value`                                                                                      | T-10-03-01, T-10-15-06, T-10-34-01, T-10-34-02, T-10-38-02, T-10-38-04, T-10-38-06                                                           |
 | impl §4.2 未知のオプション / 値の欠落 / 重複 / 余分な引数                                                     | T-10-06-01, T-10-06-02, T-10-06-03, T-10-06-04                                                                                               |
 | impl §4.1 add の必須 5 オプション (IDX-DD-02, SCH-R-001, SCH-E-01)                                            | T-10-07-01〜T-10-07-05                                                                                                                       |
 | impl §4.1 cancel の必須 3 オプション (SCH-R-012)                                                              | T-10-08-01〜T-10-08-03                                                                                                                       |
@@ -966,12 +1090,15 @@ version: 1.0.0
 | impl §4.1 show / unregister-reg / w5-check の `--aumid` (ENV-R-017, ENV-E-22)                                 | T-10-11-01, T-10-13-01, T-10-14-01, T-11-13-05                                                                                               |
 | impl §4.1 register-reg の `--aumid` / `--display-name` (IDX-DD-10, ENV-E-20)                                  | T-10-12-01, T-10-12-02, T-11-13-06                                                                                                           |
 | impl §4.1 任意オプション (`--db`, `--recorded-*`) の省略                                                      | T-10-04-01, T-10-04-02                                                                                                                       |
-| impl §4.2 空・空白だけの値 (batch/alarm/aumid/display-name; SCH-R-001, SCH-E-02, ENV-E-08, ENV-E-21)          | T-10-15-01〜T-10-15-06, T-11-13-07                                                                                                           |
+| impl §4.1 任意オプション (`--db`, `--recorded-*`) の受け付け                                                  | T-10-32-01, T-10-32-02, T-10-33-01                                                                                                           |
+| impl §4.2 空・空白だけの値 (batch/alarm/aumid/display-name; SCH-R-001, SCH-E-02, ENV-E-08, ENV-E-21)          | T-10-15-01〜T-10-15-06, T-10-38-01〜T-10-38-06, T-11-13-07                                                                                   |
 | impl §4.2 前後の空白を削除した値を使う (batch/alarm/aumid。仕様 3.3, specifications-index 3.1)                | T-10-20-01, T-10-21-01, T-10-22-01, T-11-24-01                                                                                               |
+| impl §4.2 すべての値の前後の空白を削除する (IDX-DD-14)                                                        | T-10-35-01〜T-10-35-07, T-10-37-01                                                                                                           |
+| impl §4.2 空・空白だけの `--db` (IDX-DD-14, SCH-R-029, SCH-E-34)                                              | T-10-36-01, T-10-36-02                                                                                                                       |
 | 識別子の正規化 (specifications-index 3.1。implementation-index §3.3)                                          | T-12-01-01〜T-12-06-01                                                                                                                       |
 | impl §4.2 UTF-8 のまま扱う (REQ-NF-004)                                                                       | T-10-16-01, T-10-17-01                                                                                                                       |
 | impl §4.2 `--` で始まる値・`=` を含む値 (直後の語は常に値、`=` は最初の 1 つで分割。specifications-index 3.1) | T-10-23-01, T-10-24-01, T-10-25-01, T-10-26-01, T-10-27-01                                                                                   |
-| impl §4.2 コマンドの表に無いオプションは、他のコマンド用でも未知 (specifications-index 3.1)                   | T-10-28-01〜T-10-28-03, T-10-29-01〜T-10-29-03, T-10-30-01, T-10-31-01                                                                       |
+| impl §4.2 コマンドの表に無いオプションは、他のコマンド用でも未知 (specifications-index 3.1)                   | T-10-28-01〜T-10-28-04, T-10-29-01〜T-10-29-03, T-10-30-01, T-10-31-01                                                                       |
 | ENV-R-019 `--recorded-*` の空白は ARG で拒否しない                                                            | T-10-18-01                                                                                                                                   |
 | impl §4.3 正常終了 → 終了コード 0                                                                             | T-11-01-01〜T-11-01-08                                                                                                                       |
 | impl §4.3 `UsageException` / `ArgumentError` → 1                                                              | T-11-10-01, T-11-10-02, T-11-13-03, T-11-15-06                                                                                               |
@@ -1012,7 +1139,7 @@ version: 1.0.0
 
 | Test Target           | Normal | Error | Edge | Result |
 | --------------------- | -----: | ----: | ---: | ------ |
-| T-10: ARG parseArgs   |     19 |    22 |   19 | [OK]   |
+| T-10: ARG parseArgs   |     30 |    26 |   26 | [OK]   |
 | T-11: CLI run()       |     31 |    42 |   15 | [OK]   |
 | T-12: NID normalizeId |      2 |     1 |    3 | [OK]   |
 

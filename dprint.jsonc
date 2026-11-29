@@ -36,7 +36,6 @@
     // Node.js modules and build artifacts
     "**/node_modules/**",
     "**/lib/**",
-    "**/module/**",
     "**/dist/**",
     // ShellSpec files (shfmt flattens Describe/It/End block indentation)
     "**/*.spec.sh",

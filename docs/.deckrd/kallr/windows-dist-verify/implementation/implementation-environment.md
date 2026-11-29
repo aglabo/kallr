@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Environment)"
 based-on: specifications-environment.md v1.1.0
 status: Draft
-version: 1.4.0
+version: 1.4.1
 created: "2026-11-22"
 ---
 
@@ -198,7 +198,8 @@ advapi32 の関数を FFI で呼ぶ。外部コマンドには頼らない。使
   - `ERROR_SUCCESS`: true
   - `ERROR_FILE_NOT_FOUND` (2): false
   - それ以外: `RegistryException(message, win32Code: code)`
-- `readDisplayName`: キーが無ければ null。キーはあるが値が無い (`ERROR_FILE_NOT_FOUND`) なら `''`。値は UTF-16 で読む。それ以外のエラーは `RegistryException(message, win32Code: code)`。
+- `readDisplayName`: キーが無ければ null。キーはあるが値が無い (`ERROR_FILE_NOT_FOUND`) なら `''`。
+  - 値は UTF-16 で読む。それ以外のエラーは `RegistryException(message, win32Code: code)`。
 - `write`: `RegCreateKeyExW` → `RegSetValueExW` (既存なら値を置換)。失敗は `RegistryException(message, win32Code: code)`。
 - `delete`: `RegDeleteKeyW`。`ERROR_FILE_NOT_FOUND` なら false。他の AUMID のキーには触れない。
 - 文字列は UTF-16 (`Utf16`) で渡す。非 ASCII 文字が登録の前後で変わらないこと (ENV-E-14) を手動検証で確認する。
@@ -215,7 +216,9 @@ advapi32 の関数を FFI で呼ぶ。外部コマンドには頼らない。使
   - 3: `disabledByGroupPolicy`
   - 4: `disabledByManifest`
   - これ以外の値は `RegistryException` (未知の値。ENV-R-005)。OS のエラーではないので `win32Code` は null とし、`message` に値を含める。
-- 数値から `NotificationSetting` への変換は、FFI を含まない関数 `notificationSettingFromValue(int value)` (`environment/notification_setting_value.dart`) に置き、自動テスト (`NSV`) で確かめる。`win_notification_setting.dart` はこの関数を呼ぶ。
+- 数値から `NotificationSetting` への変換は、FFI を含まない関数 `notificationSettingFromValue(int value)` に置く。
+  - 関数は `environment/notification_setting_value.dart` に定義し、自動テスト (`NSV`) で確かめる。
+  - `win_notification_setting.dart` はこの関数を呼ぶ。
 - 登録済みの構成で `enabled` が返るかどうかは未確認。無効化した場合の値も未確認。手動検証で測定し、結果を記録する (specifications-environment.md §7 #1)。
 
 ### 4.3 `win_permission_probe.dart` (`PermissionProbe`)
@@ -269,3 +272,4 @@ advapi32 の関数を FFI で呼ぶ。外部コマンドには頼らない。使
 | 2026-11-25 | 1.2.0   | The Mock also implements `isRegistered`: it returns `Availability.registered` and records the call (2.3, MNE)                                                                                                                         |
 | 2026-11-26 | 1.3.0   | Compare the trimmed value with 記載なし; an AUMID mismatch holds the normalized value in `recorded` (2.4; specifications-environment v1.1.0)                                                                                          |
 | 2026-11-28 | 1.4.0   | A rejected permission value throws without calling `probe.current()` (2.4)                                                                                                                                                            |
+| 2026-11-30 | 1.4.1   | Wrap two over-length list items in §4 (clarification)                                                                                                                                                                                 |

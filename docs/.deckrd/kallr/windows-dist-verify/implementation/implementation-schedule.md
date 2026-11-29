@@ -1,8 +1,8 @@
 ---
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
-based-on: specifications-schedule.md v1.6.0
+based-on: specifications-schedule.md v1.7.0
 status: Draft
-version: 1.5.0
+version: 1.5.1
 created: "2026-11-22"
 ---
 
@@ -387,3 +387,4 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | 2026-11-24 | 1.3.0   | `replace` with no current row throws StorageException and changes nothing                                                      |
 | 2026-11-24 | 1.4.0   | `replace` on a pending current row cancels the earlier replacement and keeps only the latest                                   |
 | 2026-11-24 | 1.5.0   | Split `SqliteStore` into the base layer `SqliteAccess` and the application layer by composition (2.5); add the test target SQA |
+| 2026-11-29 | 1.5.1   | Follow specifications-schedule v1.7.0 (the check of option values is in implementation-index 4.2)                              |

@@ -50,12 +50,18 @@ String _gen({
   random: random,
 );
 
-/// Datetime-part cases: (title, local input, expected 14-digit part).
-final List<(String, DateTime, String)> _datetimePartCases = [
-  ('月日時分秒が 1 桁でもゼロ埋めの 2 桁にする', DateTime(2026, 1, 2, 3, 4, 5), '20260102030405'),
+/// Datetime-part cases: (ID branch, title, local input, expected 14-digit part).
+final List<(String, String, DateTime, String)> _datetimePartCases = [
+  (
+    '01',
+    '月日時分秒が 1 桁でもゼロ埋めの 2 桁にする',
+    DateTime(2026, 1, 2, 3, 4, 5),
+    '20260102030405',
+  ),
   // The date tests (the datetime part and the boundary dates) detect a toUtc() regression only
   // when the runner's time zone is not UTC.
   (
+    '02',
     'ローカル日時を UTC へ変換せず、そのまま使う',
     DateTime(2026, 12, 31, 23, 59, 59),
     '20261231235959',
@@ -63,80 +69,87 @@ final List<(String, DateTime, String)> _datetimePartCases = [
 ];
 
 /// Valid boundary-input cases:
-/// (title, registeredAt, machineId, random, expected whole Tag).
+/// (ID branch, title, registeredAt, machineId, random, expected whole Tag).
 ///
 /// Year 0 is accepted and padded to `0000` (Dart's DateTime allows it and the
 /// 4-digit year field is zero-padded); year 9999 is the upper bound.
-final List<(String, DateTime, String, String, String)> _validTagCases = [
-  (
-    '999 ミリ秒は切り上げずに切り捨てる',
-    DateTime(2026, 11, 22, 9, 5, 3, 999),
-    _machineId,
-    _random,
-    '20261122090503-a1b2c3d4-0123456789abcdef',
-  ),
-  (
-    '年 0 は 0000 として受け入れる (0000-01-01 00:00:00)',
-    DateTime(0, 1, 1),
-    _machineId,
-    _random,
-    '00000101000000-a1b2c3d4-0123456789abcdef',
-  ),
-  (
-    '年 9999 は 9999 として受け入れる (9999-12-31 23:59:59)',
-    DateTime(9999, 12, 31, 23, 59, 59),
-    _machineId,
-    _random,
-    '99991231235959-a1b2c3d4-0123456789abcdef',
-  ),
-  (
-    'マシン ID 00000000 は有効な値として受け入れる',
-    DateTime(2026, 11, 22, 9, 5, 3),
-    '00000000',
-    _random,
-    '20261122090503-00000000-0123456789abcdef',
-  ),
-  (
-    '乱数 ffffffffffffffff は有効な値として受け入れる',
-    DateTime(2026, 11, 22, 9, 5, 3),
-    _machineId,
-    'ffffffffffffffff',
-    '20261122090503-a1b2c3d4-ffffffffffffffff',
-  ),
-  (
-    'マシン ID ffffffff は有効な値として受け入れる',
-    DateTime(2026, 11, 22, 9, 5, 3),
-    'ffffffff',
-    _random,
-    '20261122090503-ffffffff-0123456789abcdef',
-  ),
+final List<(String, String, DateTime, String, String, String)> _validTagCases =
+    [
+      (
+        '01',
+        '999 ミリ秒は切り上げずに切り捨てる',
+        DateTime(2026, 11, 22, 9, 5, 3, 999),
+        _machineId,
+        _random,
+        '20261122090503-a1b2c3d4-0123456789abcdef',
+      ),
+      (
+        '02',
+        '年 0 は 0000 として受け入れる (0000-01-01 00:00:00)',
+        DateTime(0, 1, 1),
+        _machineId,
+        _random,
+        '00000101000000-a1b2c3d4-0123456789abcdef',
+      ),
+      (
+        '03',
+        '年 9999 は 9999 として受け入れる (9999-12-31 23:59:59)',
+        DateTime(9999, 12, 31, 23, 59, 59),
+        _machineId,
+        _random,
+        '99991231235959-a1b2c3d4-0123456789abcdef',
+      ),
+      (
+        '04',
+        'マシン ID 00000000 は有効な値として受け入れる',
+        DateTime(2026, 11, 22, 9, 5, 3),
+        '00000000',
+        _random,
+        '20261122090503-00000000-0123456789abcdef',
+      ),
+      (
+        '05',
+        '乱数 ffffffffffffffff は有効な値として受け入れる',
+        DateTime(2026, 11, 22, 9, 5, 3),
+        _machineId,
+        'ffffffffffffffff',
+        '20261122090503-a1b2c3d4-ffffffffffffffff',
+      ),
+      (
+        '06',
+        'マシン ID ffffffff は有効な値として受け入れる',
+        DateTime(2026, 11, 22, 9, 5, 3),
+        'ffffffff',
+        _random,
+        '20261122090503-ffffffff-0123456789abcdef',
+      ),
+    ];
+
+/// Out-of-range year cases: (ID branch, title, input whose year is outside 0..9999).
+final List<(String, String, DateTime)> _outOfRangeYearCases = [
+  ('01', '年が -1 なら ArgumentError を投げる', DateTime(-1, 11, 22, 9, 5, 3)),
+  ('02', '年が 10000 なら ArgumentError を投げる', DateTime(10000, 11, 22, 9, 5, 3)),
 ];
 
-/// Out-of-range year cases: (title, input whose year is outside 0..9999).
-final List<(String, DateTime)> _outOfRangeYearCases = [
-  ('年が -1 なら ArgumentError を投げる', DateTime(-1, 11, 22, 9, 5, 3)),
-  ('年が 10000 なら ArgumentError を投げる', DateTime(10000, 11, 22, 9, 5, 3)),
+/// Invalid machine id cases: (ID branch, title, machineId not matching 8 lowercase hex digits).
+final List<(String, String, String)> _invalidMachineIdCases = [
+  ('01', 'マシン ID が 7 桁なら ArgumentError を投げる', 'a1b2c3d'),
+  ('02', 'マシン ID が 9 桁なら ArgumentError を投げる', 'a1b2c3d4e'),
+  ('03', 'マシン ID が大文字なら ArgumentError を投げる', 'A1B2C3D4'),
+  ('04', 'マシン ID に 16 進以外の文字があれば ArgumentError を投げる', 'g1b2c3d4'),
+  ('05', 'マシン ID が空文字なら ArgumentError を投げる', ''),
 ];
 
-/// Invalid machine id cases: (title, machineId not matching 8 lowercase hex digits).
-final List<(String, String)> _invalidMachineIdCases = [
-  ('マシン ID が 7 桁なら ArgumentError を投げる', 'a1b2c3d'),
-  ('マシン ID が 9 桁なら ArgumentError を投げる', 'a1b2c3d4e'),
-  ('マシン ID が大文字なら ArgumentError を投げる', 'A1B2C3D4'),
-  ('マシン ID に 16 進以外の文字があれば ArgumentError を投げる', 'g1b2c3d4'),
-  ('マシン ID が空文字なら ArgumentError を投げる', ''),
-];
-
-/// Invalid random cases: (title, random not matching 16 lowercase hex digits).
-final List<(String, String)> _invalidRandomCases = [
-  ('乱数が 15 桁なら ArgumentError を投げる', '0123456789abcde'),
-  ('乱数が 17 桁なら ArgumentError を投げる', '0123456789abcdef0'),
-  ('乱数が大文字なら ArgumentError を投げる', '0123456789ABCDEF'),
-  ('乱数に 16 進以外の文字があれば ArgumentError を投げる', '0123456789abcdeg'),
-  ('乱数の末尾に改行があれば ArgumentError を投げる', '0123456789abcdef\n'),
-  ('乱数に `/` (`0` の直前の文字) があれば ArgumentError を投げる', '0123456789abcde/'),
-  ('乱数に `:` (`9` の直後の文字) があれば ArgumentError を投げる', '0123456789abcde:'),
-  ('乱数にバッククォート (`a` の直前の文字) があれば ArgumentError を投げる', '0123456789abcde`'),
+/// Invalid random cases: (ID branch, title, random not matching 16 lowercase hex digits).
+final List<(String, String, String)> _invalidRandomCases = [
+  ('01', '乱数が 15 桁なら ArgumentError を投げる', '0123456789abcde'),
+  ('02', '乱数が 17 桁なら ArgumentError を投げる', '0123456789abcdef0'),
+  ('03', '乱数が大文字なら ArgumentError を投げる', '0123456789ABCDEF'),
+  ('04', '乱数に 16 進以外の文字があれば ArgumentError を投げる', '0123456789abcdeg'),
+  ('05', '乱数の末尾に改行があれば ArgumentError を投げる', '0123456789abcdef\n'),
+  ('06', '乱数に `/` (`0` の直前の文字) があれば ArgumentError を投げる', '0123456789abcde/'),
+  ('07', '乱数に `:` (`9` の直後の文字) があれば ArgumentError を投げる', '0123456789abcde:'),
+  ('08', '乱数にバッククォート (`a` の直前の文字) があれば ArgumentError を投げる', '0123456789abcde`'),
 ];
 
 /// Tests for generateTag: format, length, zero padding and local-time use.
@@ -156,8 +169,8 @@ void main() {
           expect(tag.length, lessThanOrEqualTo(64));
         });
 
-        for (final (title, input, expected) in _datetimePartCases) {
-          test('[Normal] T-WDV-TAG-03: $title ($expected)', () {
+        for (final (branch, title, input, expected) in _datetimePartCases) {
+          test('[Normal] T-WDV-TAG-03-$branch: $title ($expected)', () {
             expect(_gen(registeredAt: input).substring(0, 14), expected);
           });
         }
@@ -172,9 +185,9 @@ void main() {
       });
 
       group('When: エッジケース (有効な境界値)', () {
-        for (final (title, registeredAt, machineId, random, expected)
+        for (final (branch, title, registeredAt, machineId, random, expected)
             in _validTagCases) {
-          test('[Edge] T-WDV-TAG-17: $title ($expected)', () {
+          test('[Edge] T-WDV-TAG-17-$branch: $title ($expected)', () {
             expect(
               _gen(
                 registeredAt: registeredAt,
@@ -206,25 +219,26 @@ void main() {
       });
 
       group('When: 異常系 (年が範囲外)', () {
-        for (final (title, input) in _outOfRangeYearCases) {
-          test('[Error] T-WDV-TAG-06: $title', () {
+        for (final (branch, title, input) in _outOfRangeYearCases) {
+          test('[Error] T-WDV-TAG-06-$branch: $title', () {
             expect(() => _gen(registeredAt: input), throwsArgumentError);
           });
         }
       });
 
       group('When: 異常系 (マシン ID の書式が不正)', () {
-        for (final (title, machineId) in _invalidMachineIdCases) {
-          test('[Error] T-WDV-TAG-08: $title ("$machineId")', () {
+        for (final (branch, title, machineId) in _invalidMachineIdCases) {
+          test('[Error] T-WDV-TAG-08-$branch: $title ("$machineId")', () {
             expect(() => _gen(machineId: machineId), throwsArgumentError);
           });
         }
       });
 
       group('When: 異常系 (乱数の書式が不正)', () {
-        for (final (title, random) in _invalidRandomCases) {
+        for (final (branch, title, random) in _invalidRandomCases) {
           // Escape the value so a control character (the trailing-newline case) cannot split the test name.
-          test('[Error] T-WDV-TAG-13: $title ("${_escaped(random)}")', () {
+          test('[Error] T-WDV-TAG-13-$branch: $title '
+              '("${_escaped(random)}")', () {
             expect(() => _gen(random: random), throwsArgumentError);
           });
         }

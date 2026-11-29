@@ -27,32 +27,33 @@ const int _sqliteConstraintUnique = 2067;
 /// Pattern of a machine id: 8 lowercase hex digits.
 final RegExp _machineIdPattern = RegExp(r'^[0-9a-f]{8}$');
 
-/// Invalid stored machine_id cases: (title, stored value not matching 8 lowercase hex digits).
-final List<(String, String)> _invalidStoredValueCases = [
-  ('16 進以外の文字なら StorageException を投げる', 'zzzzzzzz'),
-  ('7 桁なら StorageException を投げる', 'a1b2c3d'),
-  ('大文字なら StorageException を投げる', 'A1B2C3D4'),
-  ('9 桁なら StorageException を投げる', 'a1b2c3d4e'),
-  ('空文字なら StorageException を投げる', ''),
-  ('`/` を含む値 (`0` の直前の文字) なら StorageException を投げる', '0123456/'),
-  ('`:` を含む値 (`9` の直後の文字) なら StorageException を投げる', '0123456:'),
-  ('バッククォートを含む値 (`a` の直前の文字) なら StorageException を投げる', '0123456`'),
-  ('`g` を含む値 (`f` の直後の文字) なら StorageException を投げる', '0123456g'),
-  ('末尾に改行がある値なら StorageException を投げる', 'a1b2c3d4\n'),
+/// Invalid stored machine_id cases: (ID branch, title, stored value not matching 8 lowercase hex digits).
+final List<(String, String, String)> _invalidStoredValueCases = [
+  ('01', '16 進以外の文字なら StorageException を投げる', 'zzzzzzzz'),
+  ('02', '7 桁なら StorageException を投げる', 'a1b2c3d'),
+  ('03', '大文字なら StorageException を投げる', 'A1B2C3D4'),
+  ('04', '9 桁なら StorageException を投げる', 'a1b2c3d4e'),
+  ('05', '空文字なら StorageException を投げる', ''),
+  ('06', '`/` を含む値 (`0` の直前の文字) なら StorageException を投げる', '0123456/'),
+  ('07', '`:` を含む値 (`9` の直後の文字) なら StorageException を投げる', '0123456:'),
+  ('08', 'バッククォートを含む値 (`a` の直前の文字) なら StorageException を投げる', '0123456`'),
+  ('09', '`g` を含む値 (`f` の直後の文字) なら StorageException を投げる', '0123456g'),
+  ('10', '末尾に改行がある値なら StorageException を投げる', 'a1b2c3d4\n'),
 ];
 
-/// Boundary stored machine_id cases that are valid: (title, stored value).
-final List<(String, String)> _boundaryStoredValueCases = [
-  ('全ゼロ `00000000` は有効な値として返す', '00000000'),
-  ('最大値 `ffffffff` は有効な値として返す', 'ffffffff'),
-  ('digit/letter seam `89abcdef` は有効な値として返す', '89abcdef'),
+/// Boundary stored machine_id cases that are valid: (ID branch, title, stored value).
+final List<(String, String, String)> _boundaryStoredValueCases = [
+  ('01', '全ゼロ `00000000` は有効な値として返す', '00000000'),
+  ('02', '最大値 `ffffffff` は有効な値として返す', 'ffffffff'),
+  ('03', 'digit/letter seam `89abcdef` は有効な値として返す', '89abcdef'),
 ];
 
-/// Save-failure cases (fake Database): (title, SQL prefix -> failure
+/// Save-failure cases (fake Database): (ID branch, title, SQL prefix -> failure
 /// thrown, expected write path after the first call, matcher of the thrown error).
-final List<(String, Map<String, Object>, List<String>, Matcher)>
+final List<(String, String, Map<String, Object>, List<String>, Matcher)>
 _saveFailureCases = [
   (
+    '01',
     'INSERT throws StateError: rolls back and rethrows it unchanged, returns no value and caches nothing (TAG-R-009, IDX-DD-01)',
     {'INSERT': StateError('insert bug')},
     ['BEGIN', 'INSERT', 'ROLLBACK'],
@@ -63,6 +64,7 @@ _saveFailureCases = [
     ),
   ),
   (
+    '02',
     'INSERT throws SqliteException while ROLLBACK also fails: throws the INSERT failure as StorageException, not the ROLLBACK failure, returns no value and caches nothing (TAG-R-009, IDX-DD-01)',
     {
       'INSERT': _blocked('insert blocked'),
@@ -80,6 +82,7 @@ _saveFailureCases = [
     ),
   ),
   (
+    '03',
     'BEGIN throws SqliteException: throws StorageException without INSERT, ROLLBACK or COMMIT, returns no value and caches nothing (TAG-R-009, IDX-DD-01)',
     {'BEGIN': _blocked('begin blocked')},
     // The transaction never started: nothing to roll back, since a ROLLBACK
@@ -92,6 +95,7 @@ _saveFailureCases = [
     ),
   ),
   (
+    '04',
     'INSERT throws StateError while ROLLBACK also fails: rethrows the StateError unchanged, not the ROLLBACK failure, returns no value and caches nothing (TAG-R-009, IDX-DD-01)',
     {
       'INSERT': StateError('insert bug'),
@@ -105,6 +109,7 @@ _saveFailureCases = [
     ),
   ),
   (
+    '05',
     'COMMIT throws SqliteException: rolls back and throws StorageException with the SQLite message, returns no value and caches nothing (TAG-R-009, IDX-DD-01)',
     {'COMMIT': _blocked('commit blocked')},
     ['BEGIN', 'INSERT', 'COMMIT', 'ROLLBACK'],
@@ -115,6 +120,7 @@ _saveFailureCases = [
     ),
   ),
   (
+    '06',
     'COMMIT throws StateError: rolls back and rethrows it unchanged, returns no value and caches nothing (TAG-R-009, IDX-DD-01)',
     {'COMMIT': StateError('commit bug')},
     ['BEGIN', 'INSERT', 'COMMIT', 'ROLLBACK'],
@@ -1228,21 +1234,19 @@ void main() {
 
     group('Given: DB whose settings holds a boundary machine_id value', () {
       group('When: 正常系 (machineId is called)', () {
-        for (final (title, stored) in _boundaryStoredValueCases) {
-          test(
-            '[Normal] T-WDV-MID-23: $title ("${_escaped(stored)}", TAG-R-010)',
-            () async {
-              await _withDbPath((String path) async {
-                final String id = await _withStore(
-                  path,
-                  (SqliteStore store) => store.machineId(),
-                  open: (String p) => _openWithStoredRow(p, 1, stored),
-                );
+        for (final (branch, title, stored) in _boundaryStoredValueCases) {
+          test('[Normal] T-WDV-MID-23-$branch: $title '
+              '("${_escaped(stored)}", TAG-R-010)', () async {
+            await _withDbPath((String path) async {
+              final String id = await _withStore(
+                path,
+                (SqliteStore store) => store.machineId(),
+                open: (String p) => _openWithStoredRow(p, 1, stored),
+              );
 
-                expect(id, stored);
-              });
-            },
-          );
+              expect(id, stored);
+            });
+          });
         }
       });
     });
@@ -1343,20 +1347,18 @@ void main() {
 
     group('Given: DB whose settings holds an invalid machine_id value', () {
       group('When: 異常系 (machineId is called)', () {
-        for (final (title, stored) in _invalidStoredValueCases) {
-          test(
-            '[Error] T-WDV-MID-09: $title ("${_escaped(stored)}", TAG-R-010)',
-            () async {
-              await _withDbPath((String path) async {
-                await _withStore(path, (SqliteStore store) {
-                  expect(
-                    () => store.machineId(),
-                    throwsA(isA<StorageException>()),
-                  );
-                }, open: (String p) => _openWithStoredRow(p, 1, stored));
-              });
-            },
-          );
+        for (final (branch, title, stored) in _invalidStoredValueCases) {
+          test('[Error] T-WDV-MID-09-$branch: $title '
+              '("${_escaped(stored)}", TAG-R-010)', () async {
+            await _withDbPath((String path) async {
+              await _withStore(path, (SqliteStore store) {
+                expect(
+                  () => store.machineId(),
+                  throwsA(isA<StorageException>()),
+                );
+              }, open: (String p) => _openWithStoredRow(p, 1, stored));
+            });
+          });
         }
       });
     });
@@ -1530,8 +1532,8 @@ void main() {
 
     group('Given: settings has no machine_id row and a write step fails (fake Database)', () {
       group('When: 異常系 (machineId is called)', () {
-        for (final (title, fails, path, thrown) in _saveFailureCases) {
-          test('[Error] T-WDV-MID-33: $title', () {
+        for (final (branch, title, fails, path, thrown) in _saveFailureCases) {
+          test('[Error] T-WDV-MID-33-$branch: $title', () {
             final _FakeDatabase fake = _FakeDatabase(failOn: _failOn(fails));
             final SqliteStore store = SqliteStore.fromDatabase(fake);
 

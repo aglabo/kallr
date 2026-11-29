@@ -1,8 +1,8 @@
 ---
 title: "Implementation Specification: Windows Distribution Verify (Index)"
-based-on: specifications-index.md v1.3.0
+based-on: specifications-index.md v1.4.0
 status: Draft
-version: 1.6.0
+version: 1.7.0
 created: "2026-11-22"
 ---
 
@@ -198,7 +198,7 @@ String normalizeId(String raw);   // raw.trim()
   以降は正規化後の値だけを使い、呼び出し側の値を直接使わない。
 - 対象の上層のメソッドは、`SchedulingService` の `add`、`cancel`、`reRegisterAll`、`NotificationEnvironment` の 4 メソッドである。
   `evaluateAvailability` は、`NotificationEnvironment.check` の実体であり、同じ手順で正規化と検査をする。
-- CLI の `parseArgs` も同じ関数を使う。二重に正規化しても結果は変わらない。
+- CLI の `parseArgs` は、識別子を含むすべての値を `trim()` する (§4.2)。上層で二重に正規化しても結果は変わらない。
 - `w5Check` の記録の aumid は、空を「未明確」として扱うため、`normalizeId` だけを呼ぶ (例外にしない)。
 - 下層 (`ToastScheduler`、`MappingTable`、`AumidRegistry` など) は正規化済みの値を受け取る。
   対応表の DB の `CHECK` は、最後の防御として残す (SCH-R-025、db-migration.md §2.2)。
@@ -238,9 +238,10 @@ ParsedArgs parseArgs(List<String> args);
   `--name` の直後の 1 語は、`--` で始まっていても常に値とする。値の欠落は、直後の語が無いときだけである。
   `--name=value` は最初の `=` だけで分割し、残りを値とする (`--title=a=b` の値は `a=b`)。
   値として取った後に `--` で始まらない語が残れば、余分な引数として `UsageException` とする (`--title --at 2026-..` は、`--at` が値になり、`2026-..` が余分な引数になる)。
-- 必須オプションの検査はコマンドごとに行う。欠落は `UsageException` (既定値で補わない)。`--batch`、`--alarm`、`--aumid` は `trim()` して空なら欠落と同じ扱い。
-  `--batch`、`--alarm`、`--aumid` は、`trim()` した値を `options` に入れる。`run()` は、その値を `env` と `schedulerFor` に渡す。
-  `--display-name` も同様に空白だけは欠落と同じ。
+- すべてのオプションの値は、取得した時点で `trim()` し、その値を `options` に入れる (IDX-DD-14)。`--name value` と `--name=value` の両方に、同じ 1 箇所で適用する。
+  内側の空白は変えない。`trim()` は全角空白も削除する。識別子の結果は `normalizeId` と同じになる。`run()` は、`options` の値を各依存に渡す。
+- 必須オプションの検査はコマンドごとに行う。欠落は `UsageException` (既定値で補わない)。`--batch`、`--alarm`、`--aumid`、`--display-name` は、`trim()` 後に空なら欠落と同じ扱い。
+  任意の `--db` は、指定があって `trim()` 後に空なら `UsageException`。`--recorded-*` の空の値は拒否せず、判定は `w5Check` に委ねる。
 - 文字列は `String` のまま扱い、エンコーディングを変換しない (UTF-8 のまま保存する。REQ-NF-004)。コンソールの出力側のコードページは、手動検証で確認する
   (implementation-verification.md §4)。
 
@@ -336,10 +337,10 @@ Future<int> run(
 
 機能別の観点は各分割ファイルの Tests に置く。ここには、複数の機能にまたがる CLI の観点だけを置く。
 
-| 対象 | 確認する値                                                                                                           |
-| ---- | -------------------------------------------------------------------------------------------------------------------- |
-| ARG  | 各コマンドの必須オプションの欠落、空/空白だけの識別子、未知のオプション、`--name=value` 形式                         |
-| CLI  | 例外型ごとの終了コード (0/1/2/3)、show の ok 偽で 3、w5-check の 0/2、`openStore` を呼ばないコマンド、標準出力の書式 |
+| 対象 | 確認する値                                                                                                                  |
+| ---- | --------------------------------------------------------------------------------------------------------------------------- |
+| ARG  | 各コマンドの必須オプションの欠落、空/空白だけの識別子と `--db`、値の前後の空白の削除、未知のオプション、`--name=value` 形式 |
+| CLI  | 例外型ごとの終了コード (0/1/2/3)、show の ok 偽で 3、w5-check の 0/2、`openStore` を呼ばないコマンド、標準出力の書式        |
 
 ---
 
@@ -416,3 +417,4 @@ Future<int> run(
 | 2026-11-25 | 1.4.1   | Split the test target MNE (`MockNotificationEnvironment`) out of AVL (5.2; follows implementation-environment v1.0.7)                                                                                   |
 | 2026-11-25 | 1.5.0   | `RegistryException.win32Code` is `int?` and `run()` prints its `toString()` (3.1, 4.3); add the test target NSV (5.2); rename `env/` to the actual `environment/` and list its interface files (1.4, 2) |
 | 2026-11-25 | 1.6.0   | MNE also covers `isRegistered` (5.2; follows implementation-environment v1.2.0)                                                                                                                         |
+| 2026-11-29 | 1.7.0   | parseArgs trims every option value and rejects a blank `--db` (3.3, 4.2, 5.3); follow specifications-index v1.4.0                                                                                       |

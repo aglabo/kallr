@@ -209,7 +209,7 @@ version: 1.0.0
 
 #### T-10-37: `--name=value` 形式の値の前後に空白がある
 
-- [x] **T-10-37-01**: `--title= t ` の値は前後の空白を削除した値になる
+- [x] **T-10-37-01**: `"--title= t "` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 "--title= t " --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `t` である (IDX-DD-14)

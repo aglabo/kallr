@@ -59,7 +59,9 @@ const String _schemaDdl = '''
 
 /// Opens (creating if needed) the database at [path] and ensures the schema.
 ///
-/// Missing parent directories of [path] are created first (SCH-R-029).
+/// Missing parent directories of [path] are created first (SCH-R-029); a failure
+/// to create them is thrown as a [StorageException]
+/// ([_createParentDirectories]).
 ///
 /// Before any write, `PRAGMA quick_check` and the version gate
 /// ([_requireKnownVersion]) run, so a corrupt file, a file with an undefined
@@ -71,7 +73,7 @@ const String _schemaDdl = '''
 Database openDatabase(String path) {
   Database? db;
   try {
-    File(path).parent.createSync(recursive: true);
+    _createParentDirectories(path);
     final Database opened = sqlite3.open(path);
     db = opened;
     // Per connection, and a no-op inside a transaction: set it before any DDL.
@@ -93,6 +95,21 @@ Database openDatabase(String path) {
   } catch (_) {
     db?.close();
     rethrow;
+  }
+}
+
+/// Creates the missing parent directories of the database file at [path].
+///
+/// Throws a [StorageException] naming [path] and the OS error when they cannot
+/// be created (e.g. a parent is an existing regular file).
+void _createParentDirectories(String path) {
+  try {
+    File(path).parent.createSync(recursive: true);
+  } on FileSystemException catch (e) {
+    throw StorageException(
+      'Failed to create the parent directory of the database at "$path": '
+      '${e.osError?.message ?? e.message}',
+    );
   }
 }
 

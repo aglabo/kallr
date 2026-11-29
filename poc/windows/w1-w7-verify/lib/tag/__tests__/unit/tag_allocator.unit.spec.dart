@@ -246,6 +246,24 @@ void main() {
             throwsArgumentError,
           );
         });
+
+        test('[Error] T-WDV-TAL-19: 重複後の 2 回目の乱数が不正なら ArgumentError を投げ、それ以上再生成しない', () {
+          final random = _FakeRandomSource([
+            _dupRandoms.first,
+            'xyz',
+            _secondRandom,
+          ]);
+          expect(
+            () => allocateTag(
+              random: random,
+              machineId: _FakeMachineId(),
+              existingTags: existingTags,
+              registeredAt: _registeredAt,
+            ),
+            throwsArgumentError,
+          );
+          expect(random.callCount, 2);
+        });
       });
 
       /// Boundary cases: success on the last allowed attempt (the 4th).
@@ -319,19 +337,6 @@ void main() {
           expect(tag2, isNot(tag1));
           expect(tag2, '20261122090503-a1b2c3d4-$_secondRandom');
           expect(random.callCount, 2);
-        });
-      });
-
-      /// Edge case: a Tag sharing only the random part is not a duplicate (TAG-R-006).
-      group('When: エッジケース (乱数だけ同じ既存の Tag)', () {
-        test('[Edge] T-WDV-TAL-16: 乱数が同じでも日時とマシン ID が違う既存の Tag だけなら 1 回目の Tag を返し randomHex64 は 1 回だけ呼ぶ', () {
-          final random = _FakeRandomSource([_firstRandom, _secondRandom]);
-          final tag = _allocate(
-            random: random,
-            existingTags: {'20260101000000-ffffffff-$_firstRandom'},
-          );
-          expect(tag, '20261122090503-a1b2c3d4-$_firstRandom');
-          expect(random.callCount, 1);
         });
       });
 

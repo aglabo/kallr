@@ -15,6 +15,139 @@ import 'package:w1_w7_verify/schedule/parse_at.dart';
 
 // internal helpers
 
+// constants
+
+/// Inputs with an explicit offset whose date or time fields are out of range, keyed by branch (T-WDV-ATP-29).
+const _outOfRangeOffsetInputs = [
+  ('01', '2026-02-30T09:00+09:00'),
+  ('02', '2026-13-45T09:30:00Z'),
+  ('03', '2026-11-22T24:00:00+09:00'),
+  ('04', '2026-11-22T09:60:00Z'),
+  ('05', '2026-11-22T09:30:60Z'),
+  ('06', '2026-02-29T09:00Z'),
+  ('07', '2026-11-22T24Z'),
+];
+
+/// Valid inputs with an explicit offset and the UTC instant each denotes, keyed by branch (T-WDV-ATP-30).
+final _validOffsetInputs = [
+  ('01', '2024-02-29T09:00+09:00', DateTime.utc(2024, 2, 29)),
+  ('02', '2026-11-22T09:30:00+0900', DateTime.utc(2026, 11, 22, 0, 30)),
+  ('03', '2026-11-22T09:30:00z', DateTime.utc(2026, 11, 22, 9, 30)),
+  ('04', '20261122T093000Z', DateTime.utc(2026, 11, 22, 9, 30)),
+  ('05', '2026-11-22T09:30:00.500Z', DateTime.utc(2026, 11, 22, 9, 30, 0, 500)),
+  ('06', '2026-11-22T09:30 Z', DateTime.utc(2026, 11, 22, 9, 30)),
+  ('07', '2026-11-22T09Z', DateTime.utc(2026, 11, 22, 9)),
+  ('08', '2026-11-22 09 +09:00', DateTime.utc(2026, 11, 22)),
+  ('09', '2026-11-22T09:30:00+05:30', DateTime.utc(2026, 11, 22, 4)),
+];
+
+/// Inputs without an offset with an out-of-range field, keyed by branch (T-WDV-ATP-32).
+const _outOfRangeLocalInputs = [
+  ('01', '2026-00-15T09:30:00'),
+  ('02', '2026-13-15T09:30:00'),
+  ('03', '2026-11-00T09:30:00'),
+  ('04', '2026-12-32T09:30:00'),
+  ('05', '2026-11-22T24:00:00'),
+  ('06', '2026-11-22T09:60:00'),
+  ('07', '2026-11-22T09:30:60'),
+];
+
+/// Inputs without an offset at the valid field limits and their instant at +00:00, keyed by branch (T-WDV-ATP-33).
+final _boundaryLocalInputs = [
+  ('01', '2026-01-15T09:30:00', DateTime.utc(2026, 1, 15, 9, 30)),
+  ('02', '2026-12-15T09:30:00', DateTime.utc(2026, 12, 15, 9, 30)),
+  ('03', '2026-11-01T09:30:00', DateTime.utc(2026, 11, 1, 9, 30)),
+  ('04', '2026-12-31T09:30:00', DateTime.utc(2026, 12, 31, 9, 30)),
+  ('05', '2026-11-22T23:00:00', DateTime.utc(2026, 11, 22, 23)),
+  ('06', '2026-11-22T09:59:00', DateTime.utc(2026, 11, 22, 9, 59)),
+  ('07', '2026-11-22T09:30:59', DateTime.utc(2026, 11, 22, 9, 30, 59)),
+];
+
+/// Leap days of leap years without an offset and their instant at +00:00, keyed by branch (T-WDV-ATP-34).
+final _leapDayInputs = [
+  ('01', '2024-02-29T09:30:00', DateTime.utc(2024, 2, 29, 9, 30)),
+  ('02', '2000-02-29T09:30:00', DateTime.utc(2000, 2, 29, 9, 30)),
+];
+
+/// February 29 of non-leap years without an offset, keyed by branch (T-WDV-ATP-35).
+const _nonLeapDayInputs = [
+  ('01', '2026-02-29T09:30:00'),
+  ('02', '2100-02-29T09:30:00'),
+];
+
+/// Time formats without an offset and their instant at +00:00, keyed by branch (T-WDV-ATP-36).
+final _localTimeFormatInputs = [
+  ('01', '2026-11-22T09:30', DateTime.utc(2026, 11, 22, 9, 30)),
+  ('02', '2026-11-22T09:30:00.500', DateTime.utc(2026, 11, 22, 9, 30, 0, 500)),
+  (
+    '03',
+    '2026-11-22T09:30:00.123456',
+    DateTime.utc(2026, 11, 22, 9, 30, 0, 123, 456),
+  ),
+];
+
+/// Date-times with surrounding whitespace that parseAt rejects, keyed by branch (T-WDV-ATP-37).
+const _rejectedWhitespaceInputs = [
+  ('01', ' 2026-11-22T09:30:00'),
+  ('02', '2026-11-22T09:30:00  '),
+  ('03', '2026-11-22T09:30:00\n'),
+  ('04', ' 2026-11-22T09:30:00Z'),
+  ('05', '2026-11-22T09:30:00Z '),
+  ('06', '2026-11-22T09:30:00+09:00 '),
+];
+
+/// Wall-clock times away from DST transitions and the same time in the system zone, keyed by branch (T-WDV-ATP-39).
+final _systemLocalInputs = [
+  ('01', '2026-01-15T12:00:00', DateTime(2026, 1, 15, 12)),
+  ('02', '2026-07-15T12:00:00', DateTime(2026, 7, 15, 12)),
+];
+
+/// Local times skipped by the Central European DST start, keyed by branch (T-WDV-ATP-40).
+const _cetGapInputs = [
+  ('01', '2026-03-29T02:00:00'),
+  ('02', '2026-03-29T02:30:00'),
+  ('03', '2026-03-29T02:59:59'),
+];
+
+/// Valid local times next to the Central European DST start and their instant, keyed by branch (T-WDV-ATP-41).
+final _cetGapNeighbourInputs = [
+  ('01', '2026-03-29T01:59:59', DateTime.utc(2026, 3, 29, 0, 59, 59)),
+  ('02', '2026-03-29T03:00:00', DateTime.utc(2026, 3, 29, 1)),
+];
+
+/// Local times repeated by the Central European DST end and their earlier instant, keyed by branch (T-WDV-ATP-42).
+final _cetOverlapInputs = [
+  ('01', '2026-10-25T02:00:00', DateTime.utc(2026, 10, 25)),
+  ('02', '2026-10-25T02:30:00', DateTime.utc(2026, 10, 25, 0, 30)),
+  ('03', '2026-10-25T02:59:59', DateTime.utc(2026, 10, 25, 0, 59, 59)),
+];
+
+/// Inputs with a signed or 5-6 digit year and an out-of-range field, keyed by branch (T-WDV-ATP-43).
+const _outOfRangeLongYearInputs = [
+  ('01', '+002026-13-01T00:00Z'),
+  ('02', '12026-13-01T00:00Z'),
+  ('03', '-2026-02-30T00:00Z'),
+  ('04', '+002026-13-01T00:00'),
+  ('05', '12026-13-01T00:00'),
+  ('06', '-2026-02-30T00:00'),
+  ('07', '+0020261301T0000+09:00'),
+  ('08', '+002026-11-22T24Z'),
+  ('09', '+002026-11-22T24'),
+];
+
+/// In-range inputs with a signed or 5 digit year and their instant at +00:00, keyed by branch (T-WDV-ATP-44).
+final _inRangeLongYearInputs = [
+  ('01', '+002026-11-22T09:30Z', DateTime.utc(2026, 11, 22, 9, 30)),
+  ('02', '12026-11-22T09:30Z', DateTime.utc(12026, 11, 22, 9, 30)),
+  ('03', '-2026-02-28T09:30Z', DateTime.utc(-2026, 2, 28, 9, 30)),
+  ('04', '+002026-11-22T09:30', DateTime.utc(2026, 11, 22, 9, 30)),
+  ('05', '12026-11-22T09:30', DateTime.utc(12026, 11, 22, 9, 30)),
+  ('06', '+0020261122T0930', DateTime.utc(2026, 11, 22, 9, 30)),
+  ('07', '+002026-11-22T09Z', DateTime.utc(2026, 11, 22, 9)),
+  ('08', '+002026-11-22T09', DateTime.utc(2026, 11, 22, 9)),
+  ('09', '12026-11-22 09 ', DateTime.utc(12026, 11, 22, 9)),
+];
+
 // functions
 
 /// Builds a fixed UTC offset provider so the test does not depend on the machine's time zone.
@@ -40,6 +173,22 @@ Duration _nyOffsetAt(DateTime utc) =>
     !utc.isBefore(_nyDstStart) && utc.isBefore(_nyDstEnd)
     ? const Duration(hours: -4)
     : const Duration(hours: -5);
+
+/// The instant Central European time switches to summer time (2026-03-29 02:00 CET = 01:00Z).
+final _cetDstStart = DateTime.utc(2026, 3, 29, 1);
+
+/// The instant Central European time switches back to standard time (2026-10-25 03:00 CEST = 01:00Z).
+final _cetDstEnd = DateTime.utc(2026, 10, 25, 1);
+
+/// Central European UTC offset provider (a positive-offset DST zone) covering the 2026 transitions.
+///
+/// - [utc]: the instant to look up.
+///
+/// Returns +02:00 from [_cetDstStart] up to (not including) [_cetDstEnd], otherwise +01:00.
+Duration _cetOffsetAt(DateTime utc) =>
+    !utc.isBefore(_cetDstStart) && utc.isBefore(_cetDstEnd)
+    ? const Duration(hours: 2)
+    : const Duration(hours: 1);
 
 /// Tests for parseAt.
 void main() {
@@ -116,6 +265,48 @@ void main() {
           final at = parseAt('2026-11-01', offsetAt: _nyOffsetAt);
           expect(at, DateTime.utc(2026, 11, 1, 4));
         });
+
+        for (final (branch, input, expected) in _validOffsetInputs) {
+          test(
+            '[Normal] T-WDV-ATP-30-$branch: parseAt($input) -> $expected',
+            () {
+              expect(parseAt(input), expected);
+            },
+          );
+        }
+
+        for (final (branch, input, expected) in _localTimeFormatInputs) {
+          test(
+            '[Normal] T-WDV-ATP-36-$branch: parseAt($input) -> $expected',
+            () {
+              expect(
+                parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
+                expected,
+              );
+            },
+          );
+        }
+
+        for (final (branch, input, expected) in _inRangeLongYearInputs) {
+          test(
+            '[Normal] T-WDV-ATP-44-$branch: parseAt($input) -> $expected',
+            () {
+              expect(
+                parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
+                expected,
+              );
+            },
+          );
+        }
+
+        for (final (branch, input, local) in _systemLocalInputs) {
+          test(
+            '[Normal] T-WDV-ATP-39-$branch: offsetAt の省略時は $input をシステムのローカル時刻として解決する',
+            () {
+              expect(parseAt(input), local.toUtc());
+            },
+          );
+        }
       });
 
       group('When: 異常系', () {
@@ -186,6 +377,82 @@ void main() {
             );
           },
         );
+
+        for (final (branch, input) in _outOfRangeOffsetInputs) {
+          test(
+            '[Error] T-WDV-ATP-29-$branch: parseAt($input) -> UsageException',
+            () {
+              expect(() => parseAt(input), throwsA(isA<UsageException>()));
+            },
+          );
+        }
+
+        test(
+          '[Error] T-WDV-ATP-31: 末尾がオフセットに見える 2026-1122 は UsageException を投げる',
+          () {
+            expect(() => parseAt('2026-1122'), throwsA(isA<UsageException>()));
+          },
+        );
+
+        for (final (branch, input) in _outOfRangeLocalInputs) {
+          test(
+            '[Error] T-WDV-ATP-32-$branch: parseAt($input) -> UsageException',
+            () {
+              expect(
+                () => parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
+                throwsA(isA<UsageException>()),
+              );
+            },
+          );
+        }
+
+        for (final (branch, input) in _nonLeapDayInputs) {
+          test(
+            '[Error] T-WDV-ATP-35-$branch: parseAt($input) -> UsageException',
+            () {
+              expect(
+                () => parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
+                throwsA(isA<UsageException>()),
+              );
+            },
+          );
+        }
+
+        for (final (branch, input) in _rejectedWhitespaceInputs) {
+          test(
+            '[Error] T-WDV-ATP-37-$branch: parseAt(${Uri.encodeComponent(input)}) -> UsageException',
+            () {
+              expect(
+                () => parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
+                throwsA(isA<UsageException>()),
+              );
+            },
+          );
+        }
+
+        for (final (branch, input) in _outOfRangeLongYearInputs) {
+          test(
+            '[Error] T-WDV-ATP-43-$branch: parseAt($input) -> UsageException',
+            () {
+              expect(
+                () => parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
+                throwsA(isA<UsageException>()),
+              );
+            },
+          );
+        }
+
+        for (final (branch, input) in _cetGapInputs) {
+          test(
+            '[Error] T-WDV-ATP-40-$branch: parseAt($input) -> UsageException',
+            () {
+              expect(
+                () => parseAt(input, offsetAt: _cetOffsetAt),
+                throwsA(isA<UsageException>()),
+              );
+            },
+          );
+        }
       });
 
       group('When: エッジケース', () {
@@ -236,6 +503,36 @@ void main() {
           final at = parseAt('2026-03-08T03:00:00', offsetAt: _nyOffsetAt);
           expect(at, DateTime.utc(2026, 3, 8, 7));
         });
+
+        for (final (branch, input, expected) in _boundaryLocalInputs) {
+          test('[Edge] T-WDV-ATP-33-$branch: parseAt($input) -> $expected', () {
+            expect(
+              parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
+              expected,
+            );
+          });
+        }
+
+        for (final (branch, input, expected) in _leapDayInputs) {
+          test('[Edge] T-WDV-ATP-34-$branch: parseAt($input) -> $expected', () {
+            expect(
+              parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
+              expected,
+            );
+          });
+        }
+
+        for (final (branch, input, expected) in _cetGapNeighbourInputs) {
+          test('[Edge] T-WDV-ATP-41-$branch: parseAt($input) -> $expected', () {
+            expect(parseAt(input, offsetAt: _cetOffsetAt), expected);
+          });
+        }
+
+        for (final (branch, input, expected) in _cetOverlapInputs) {
+          test('[Edge] T-WDV-ATP-42-$branch: parseAt($input) -> $expected', () {
+            expect(parseAt(input, offsetAt: _cetOffsetAt), expected);
+          });
+        }
       });
     });
   });

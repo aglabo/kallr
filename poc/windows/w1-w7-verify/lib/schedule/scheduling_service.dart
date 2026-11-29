@@ -93,6 +93,23 @@ final class SchedulingService {
     return record;
   }
 
+  /// Cancels the notification of ([batchId], [alarmId]).
+  ///
+  /// Provisional stub: does nothing. The real implementation is task T-14 / T-15.
+  void cancel({required String batchId, required String alarmId}) {}
+
+  /// Registers the records of the mapping table again for [aumid] and reports the result.
+  ///
+  /// Provisional stub: registers nothing and returns a report whose lists are all empty.
+  /// The real implementation is task T-14 / T-17.
+  ReRegisterReport reRegisterAll({required String aumid}) =>
+      const ReRegisterReport(
+        registered: [],
+        failed: [],
+        skippedPast: [],
+        alreadyPresent: [],
+      );
+
   /// Returns the merged view of the mapping table and the OS schedule.
   ///
   /// A toast the table does not know at all is an orphan (an earlier add stopped after the

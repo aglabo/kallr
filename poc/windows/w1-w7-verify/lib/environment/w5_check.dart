@@ -64,7 +64,7 @@ final class W5FieldResult {
   /// Verdict on the field.
   final W5FieldStatus status;
 
-  /// Recorded value: set for a `mismatch` and a `notChecked` field.
+  /// Recorded value: set for every field except an `unclear` one.
   final String? recorded;
 
   /// Observed value: set for a `mismatch` field only.
@@ -98,15 +98,15 @@ final class W5Report {
 /// compared: the AUMID is not looked up and [probe] is not asked.
 /// A clear install method is never compared: it is reported as `notChecked`
 /// with the recorded value.
-/// A clear AUMID is looked up with the value normalized by [normalizeId]. One
-/// that [env] does not know as registered is a `mismatch` with that normalized
-/// value as the recorded value, observed as `登録なし`; otherwise the AUMID is
-/// reported as `match`.
+/// A clear AUMID is looked up with the value normalized by [normalizeId], and
+/// that normalized value is its recorded value. One that [env] does not know as
+/// registered is a `mismatch`, observed as `登録なし`; otherwise the AUMID is
+/// reported as `match` without an observed value.
 /// A clear permission other than exactly `user` or `administrator`
 /// (case-sensitive) throws a [UsageException], so no report is returned.
 /// An allowed permission that differs from the one [probe] observes is a
-/// `mismatch` with both values; otherwise the permission is reported as
-/// `match`.
+/// `mismatch` with both values; otherwise the permission is reported as `match`
+/// with the recorded value and without an observed value.
 W5Report w5Check(
   W5Input input,
   NotificationEnvironment env,
@@ -141,21 +141,20 @@ W5FieldResult _checkField(
       : judge(value);
 }
 
-/// Reports the comparison of the field [field]: a `match` without values when
-/// [matches] is true, otherwise a `mismatch` with [recorded] and [observed].
+/// Reports the comparison of the field [field] with [recorded] as its recorded
+/// value: a `match` without an observed value when [matches] is true, otherwise
+/// a `mismatch` with [observed].
 W5FieldResult _compared(
   String field, {
   required bool matches,
   required String recorded,
   required String observed,
-}) => matches
-    ? W5FieldResult(field: field, status: W5FieldStatus.match)
-    : W5FieldResult(
-        field: field,
-        status: W5FieldStatus.mismatch,
-        recorded: recorded,
-        observed: observed,
-      );
+}) => W5FieldResult(
+  field: field,
+  status: matches ? W5FieldStatus.match : W5FieldStatus.mismatch,
+  recorded: recorded,
+  observed: matches ? null : observed,
+);
 
 /// Checks the [recorded] AUMID against the registrations of [env].
 W5FieldResult _checkAumid(String? recorded, NotificationEnvironment env) =>

@@ -1,0 +1,606 @@
+// src: lib/cli/__tests__/unit/run.unit.spec.dart
+// @(#) : unit tests for run
+//
+// Copyright (c) 2026 atsushifx <http://github.com/atsushifx>
+//
+// Released under the MIT License.
+// https://opensource.org/licenses/MIT
+
+// test framework
+import 'dart:io';
+
+import 'package:test/test.dart';
+
+// test target
+import 'package:w1_w7_verify/cli/run.dart';
+
+// helpers
+import 'package:w1_w7_verify/environment/notification_environment.dart';
+import 'package:w1_w7_verify/models.dart';
+import 'package:w1_w7_verify/schedule/parse_at.dart';
+import 'package:w1_w7_verify/schedule/toast_scheduler.dart';
+import 'package:w1_w7_verify/store/default_db_path.dart';
+
+import '../../../environment/__tests__/fakes.dart';
+import '../../../environment/__tests__/mock_notification_environment.dart';
+import '../../../schedule/__tests__/fakes.dart';
+
+// internal helpers
+
+/// `add` command line with every required option and no `--db`.
+const _addWithoutDb = <String>[
+  'add',
+  '--batch',
+  'b1',
+  '--alarm',
+  'a1',
+  '--at',
+  '2026-12-01T09:00:00',
+  '--title',
+  't',
+  '--aumid',
+  'app.x',
+];
+
+/// `add` command line with every required option and `--db`.
+const _add = <String>[..._addWithoutDb, '--db', 'd1.sqlite3'];
+
+/// `list` command line with every required option and `--db`.
+const _list = <String>['list', '--aumid', 'app.x', '--db', 'd3.sqlite3'];
+
+/// Tag built from the clock, machine id and random of [_run]: that of
+/// [_storedRecord] and the one `add` is expected to print.
+const _tag = '20261130120000-0a1b2c3d-0123456789abcdef';
+
+/// One mapping record, due after the clock of [_run], already stored when
+/// `list`, `cancel` or `re-register-all` runs.
+final _storedRecord = MappingRecord(
+  batchId: 'b1',
+  alarmId: 'a1',
+  tag: _tag,
+  at: DateTime.utc(2026, 12, 1, 9),
+  title: 't',
+  registeredAt: DateTime(2026, 11, 30, 12),
+);
+
+/// `cancel` command line for the key of [_storedRecord], with `--db`.
+const _cancel = <String>[
+  'cancel',
+  '--batch',
+  'b1',
+  '--alarm',
+  'a1',
+  '--aumid',
+  'app.x',
+  '--db',
+  'd2.sqlite3',
+];
+
+/// `re-register-all` command line with every required option and `--db`.
+const _reRegisterAll = <String>[
+  're-register-all',
+  '--aumid',
+  'app.x',
+  '--db',
+  'd4.sqlite3',
+];
+
+/// `show` command line.
+const _show = <String>['show', '--aumid', 'app.x'];
+
+/// `register-reg` command line.
+const _registerReg = <String>[
+  'register-reg',
+  '--aumid',
+  'app.x',
+  '--display-name',
+  'Kallr',
+];
+
+/// `unregister-reg` command line.
+const _unregisterReg = <String>['unregister-reg', '--aumid', 'app.x'];
+
+/// `w5-check` command line whose recorded values all match the fakes.
+const _w5Check = <String>[
+  'w5-check',
+  '--aumid',
+  'app.x',
+  '--recorded-aumid',
+  'app.x',
+  '--recorded-permission',
+  'user',
+  '--recorded-install-method',
+  'unpackaged',
+];
+
+/// `w5-check` command line of [_w5Check] without `--recorded-aumid`.
+const _w5CheckWithoutRecordedAumid = <String>[
+  'w5-check',
+  '--aumid',
+  'app.x',
+  '--recorded-permission',
+  'user',
+  '--recorded-install-method',
+  'unpackaged',
+];
+
+/// Builds a mapping table that holds [_storedRecord] only.
+///
+/// Returns a new table on every call.
+FakeMappingTable _storedTable() => FakeMappingTable([])..put(_storedRecord);
+
+/// Notification time of the `list` cases: 09:00 local time.
+final _localNine = DateTime(2026, 12, 1, 9);
+
+/// Mapping record due at [_localNine], stored for the `list` cases.
+final _listRecord = MappingRecord(
+  batchId: 'b1',
+  alarmId: 'a1',
+  tag: 'T1',
+  at: _localNine.toUtc(),
+  title: 't',
+  registeredAt: DateTime(2026, 11, 30, 12),
+);
+
+/// Scheduled toast of [_listRecord].
+final _listToast = ScheduledToast(
+  tag: _listRecord.tag,
+  group: kGroup,
+  at: _listRecord.at,
+);
+
+/// [_listRecord] with a table time one hour before that of [_listToast], for
+/// the `ok` entry whose two times differ.
+final _earlierRecord = MappingRecord(
+  batchId: _listRecord.batchId,
+  alarmId: _listRecord.alarmId,
+  tag: _listRecord.tag,
+  at: _listRecord.at.subtract(const Duration(hours: 1)),
+  title: _listRecord.title,
+  registeredAt: _listRecord.registeredAt,
+);
+
+/// [_localNine] as `list` writes it: ISO 8601 followed by the local offset of
+/// that time, whatever the time zone of the host is.
+String _localNineText() {
+  final offset = _localNine.timeZoneOffset;
+  final hhmm = offset.abs().toString().padLeft(15, '0').substring(0, 5);
+  return '2026-12-01T09:00:00.000${offset.isNegative ? '-' : '+'}$hhmm';
+}
+
+/// `add` command line of the stored record cases: every value differs from the
+/// others, and `--at` has an explicit offset.
+const _addDistinct = <String>[
+  'add',
+  '--batch',
+  'batch-7',
+  '--alarm',
+  'alarm-3',
+  '--at',
+  '2026-12-02T18:45:00+09:00',
+  '--title',
+  'Wake up',
+  '--aumid',
+  'app.x',
+  '--db',
+  'd1.sqlite3',
+];
+
+/// Fields of the record `add` stores for [_addDistinct], one row per field that
+/// comes from an option: ID branch, field name, how to read it, expected value.
+final _storedFields =
+    <(String, String, Object Function(MappingRecord), Object)>[
+      ('01', 'batchId', (r) => r.batchId, 'batch-7'),
+      ('02', 'alarmId', (r) => r.alarmId, 'alarm-3'),
+      ('03', 'title', (r) => r.title, 'Wake up'),
+      ('04', 'at', (r) => r.at, parseAt('2026-12-02T18:45:00+09:00')),
+    ];
+
+/// Command lines that write to standard output, one row per command: ID branch,
+/// command line, records the table holds before the run. `list` needs a record
+/// to have a line to write.
+final _writingCommands = <(String, List<String>, List<MappingRecord>)>[
+  ('01', _add, const []),
+  ('02', _list, [_storedRecord]),
+  ('03', _show, const []),
+  ('04', _w5Check, const []),
+];
+
+/// Runs the CLI with [args] against fakes only: the environment [env] (one that
+/// can show notifications when omitted), a `user` permission, a scheduler that
+/// holds [toasts] (none when omitted), and a store backed by [table] (an empty
+/// table when omitted). Standard output goes to [out] (a discarded buffer when
+/// omitted); [withoutOut] passes a null `out` to `run` instead. Each path
+/// `openStore` receives is appended to [openedPaths], and each AUMID
+/// `schedulerFor` receives to [schedulerAumids], both in call order.
+///
+/// Returns the exit code.
+Future<int> _run(
+  List<String> args, {
+  NotificationEnvironment? env,
+  FakeMappingTable? table,
+  List<ScheduledToast> toasts = const [],
+  StringBuffer? out,
+  bool withoutOut = false,
+  List<String>? openedPaths,
+  List<String>? schedulerAumids,
+}) {
+  final log = <String>[];
+  final mappingTable = table ?? FakeMappingTable(log);
+  return run(
+    args,
+    env: env ?? MockNotificationEnvironment.ok(),
+    schedulerFor: (aumid) {
+      schedulerAumids?.add(aumid);
+      final scheduler = MockToastScheduler(log);
+      toasts.forEach(scheduler.seed);
+      return scheduler;
+    },
+    permissionProbe: const FakePermissionProbe('user'),
+    clock: FixedClock(DateTime(2026, 11, 30, 12)),
+    random: FixedRandom('0123456789abcdef'),
+    openStore: (path) {
+      openedPaths?.add(path);
+      return (table: mappingTable, machineId: FixedMachineId('0a1b2c3d'));
+    },
+    out: withoutOut ? null : out ?? StringBuffer(),
+    err: StringBuffer(),
+  );
+}
+
+/// Runs the CLI with [args] through [_run] and returns the paths `openStore`
+/// received, in call order. [table] backs the store (an empty table when
+/// omitted).
+Future<List<String>> _openedPaths(
+  List<String> args, {
+  FakeMappingTable? table,
+}) async {
+  final openedPaths = <String>[];
+  await _run(args, table: table, openedPaths: openedPaths);
+  return openedPaths;
+}
+
+/// Runs the CLI with [args] through [_run]. [env], [table] and [toasts] are
+/// passed on to it, with the same defaults.
+///
+/// Returns everything written to standard output.
+Future<String> _output(
+  List<String> args, {
+  NotificationEnvironment? env,
+  FakeMappingTable? table,
+  List<ScheduledToast> toasts = const [],
+}) async {
+  final out = StringBuffer();
+  await _run(args, env: env, table: table, toasts: toasts, out: out);
+  return out.toString();
+}
+
+/// Runs the CLI with [args] and the environment [env] through [_output].
+///
+/// Returns standard output split at newlines.
+Future<List<String>> _outputLines(
+  List<String> args, {
+  NotificationEnvironment? env,
+}) async => (await _output(args, env: env)).split('\n');
+
+/// Runs `list` through [_output] with a table that holds [records] and a
+/// scheduler that holds [toasts] (both empty when omitted).
+///
+/// Returns everything written to standard output.
+Future<String> _listOutput({
+  List<MappingRecord> records = const [],
+  List<ScheduledToast> toasts = const [],
+}) {
+  final table = FakeMappingTable([]);
+  records.forEach(table.put);
+  return _output(_list, table: table, toasts: toasts);
+}
+
+/// Splits the first line of [output] into its tab separated fields.
+List<String> _fields(String output) => output.split('\n').first.split('\t');
+
+// test body
+
+/// `run` executes one CLI command line and returns its exit code.
+void main() {
+  /// Each command that succeeds returns exit code 0.
+  group('T-WDV-CLI: run', () {
+    test('[Normal] T-WDV-CLI-01: add -> exit code 0', () async {
+      expect(await _run(_add), 0);
+    });
+
+    test('[Normal] T-WDV-CLI-02: list -> exit code 0', () async {
+      expect(await _run(_list, table: _storedTable()), 0);
+    });
+
+    test('[Normal] T-WDV-CLI-03: show with ok true -> exit code 0', () async {
+      expect(await _run(_show), 0);
+    });
+
+    test('[Normal] T-WDV-CLI-04: register-reg -> exit code 0', () async {
+      expect(await _run(_registerReg), 0);
+    });
+
+    test('[Normal] T-WDV-CLI-05: unregister-reg -> exit code 0', () async {
+      expect(await _run(_unregisterReg), 0);
+    });
+
+    test('[Normal] T-WDV-CLI-06: w5-check with every field matching -> exit code 0', () async {
+      expect(await _run(_w5Check), 0);
+    });
+
+    test(
+      '[Normal] T-WDV-CLI-07: add -> out has only the new Tag line',
+      () async {
+        expect(await _output(_add), '$_tag\n');
+      },
+    );
+
+    test('[Normal] T-WDV-CLI-08: cancel -> exit code 0', () async {
+      expect(await _run(_cancel, table: _storedTable()), 0);
+    });
+
+    test(
+      '[Normal] T-WDV-CLI-09: re-register-all with no failure -> exit code 0',
+      () async {
+        expect(await _run(_reRegisterAll, table: _storedTable()), 0);
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-10: add with --db -> opens the store at it',
+      () async {
+        expect(await _openedPaths(_add), ['d1.sqlite3']);
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-11: add without --db -> opens the default path',
+      () async {
+        expect(await _openedPaths(_addWithoutDb), [
+          defaultDbPath(Platform.environment),
+        ]);
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-12: cancel with --db -> opens the store at it',
+      () async {
+        expect(await _openedPaths(_cancel, table: _storedTable()), [
+          'd2.sqlite3',
+        ]);
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-13: list with --db -> opens the store at it',
+      () async {
+        expect(await _openedPaths(_list, table: _storedTable()), [
+          'd3.sqlite3',
+        ]);
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-14: re-register-all with --db -> opens it',
+      () async {
+        expect(await _openedPaths(_reRegisterAll, table: _storedTable()), [
+          'd4.sqlite3',
+        ]);
+      },
+    );
+
+    test('[Normal] T-WDV-CLI-15: show -> only checks --aumid, once', () async {
+      // FakeEnvironment throws UnimplementedError on register / unregister.
+      final env = FakeEnvironment(<String>[]);
+      await _run(_show, env: env);
+      expect(env.checked, ['app.x']);
+    });
+
+    test(
+      '[Normal] T-WDV-CLI-16: register-reg -> only registers the arguments',
+      () async {
+        final env = MockNotificationEnvironment.ok();
+        await _run(_registerReg, env: env);
+        expect(env.registerCalls, [(aumid: 'app.x', displayName: 'Kallr')]);
+        expect(env.unregisterCalls, isEmpty);
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-17: unregister-reg -> only unregisters --aumid',
+      () async {
+        final env = MockNotificationEnvironment.ok();
+        await _run(_unregisterReg, env: env);
+        expect(env.unregisterCalls, ['app.x']);
+        expect(env.registerCalls, isEmpty);
+      },
+    );
+
+    test('[Normal] T-WDV-CLI-18: add -> calls env.check once', () async {
+      // check reports ok by default, so add runs to completion (IDX-R-001).
+      final env = FakeEnvironment(<String>[]);
+      await _run(_add, env: env);
+      expect(env.checked, hasLength(1));
+    });
+
+    test(
+      '[Normal] T-WDV-CLI-19: add -> calls schedulerFor with --aumid',
+      () async {
+        final schedulerAumids = <String>[];
+        await _run(_add, schedulerAumids: schedulerAumids);
+        expect(schedulerAumids, ['app.x']);
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-20: list with an ok entry -> one line of 6 fields',
+      () async {
+        final output = await _listOutput(
+          records: [_listRecord],
+          toasts: [_listToast],
+        );
+        expect(output.split('\n'), [isNotEmpty, isEmpty]);
+        // The 4th field, the notification time, is that of T-WDV-CLI-21.
+        expect(_fields(output), ['b1', 'a1', 'T1', anything, 't', 'ok']);
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-21: list -> time is local ISO 8601 with offset',
+      () async {
+        final output = await _listOutput(
+          records: [_listRecord],
+          toasts: [_listToast],
+        );
+        expect(_fields(output)[3], _localNineText());
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-22: list with an orphan -> no table values, orphan',
+      () async {
+        final output = await _listOutput(toasts: [_listToast]);
+        expect(output.split('\n'), [isNotEmpty, isEmpty]);
+        expect(_fields(output), [
+          '-',
+          '-',
+          'T1',
+          _localNineText(),
+          '-',
+          'orphan',
+        ]);
+      },
+    );
+
+    test(
+      '[Edge] T-WDV-CLI-23: list with a stale entry -> time of the table',
+      () async {
+        final output = await _listOutput(records: [_listRecord]);
+        expect(output.split('\n'), [isNotEmpty, isEmpty]);
+        expect(_fields(output), [
+          'b1',
+          'a1',
+          'T1',
+          _localNineText(),
+          't',
+          'stale',
+        ]);
+      },
+    );
+
+    test('[Normal] T-WDV-CLI-24: show -> writes 5 lines in order', () async {
+      expect(
+        await _output(_show),
+        'registered: true\n'
+        'displayNameSet: true\n'
+        'setting: enabled\n'
+        'ok: true\n'
+        'reason: -\n',
+      );
+    });
+
+    test(
+      '[Normal] T-WDV-CLI-25: show with disabledForUser -> 5 lines, ok false',
+      () async {
+        expect(
+          await _output(
+            _show,
+            env: MockNotificationEnvironment.disabledForUser(),
+          ),
+          'registered: true\n'
+          'displayNameSet: true\n'
+          'setting: disabledForUser\n'
+          'ok: false\n'
+          'reason: disabledForUser\n',
+        );
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-28: w5-check unregistered -> mismatch with values',
+      () async {
+        final lines = await _outputLines(
+          _w5Check,
+          env: MockNotificationEnvironment.unregistered(),
+        );
+        expect(
+          lines,
+          contains('aumid: mismatch (recorded=app.x, observed=登録なし)'),
+        );
+      },
+    );
+
+    test(
+      '[Edge] T-WDV-CLI-29: w5-check without a record -> unclear, - values',
+      () async {
+        expect(
+          await _outputLines(_w5CheckWithoutRecordedAumid),
+          contains('aumid: unclear (recorded=-, observed=-)'),
+        );
+      },
+    );
+
+    test(
+      '[Edge] T-WDV-CLI-30: show with empty DisplayName -> not evaluated',
+      () async {
+        expect(
+          await _output(
+            _show,
+            env: MockNotificationEnvironment.displayNameEmpty(),
+          ),
+          'registered: true\n'
+          'displayNameSet: false\n'
+          'setting: (not evaluated)\n'
+          'ok: false\n'
+          'reason: DisplayName が空\n',
+        );
+      },
+    );
+
+    test(
+      '[Normal] T-WDV-CLI-31: w5-check -> writes 3 lines in order',
+      () async {
+        expect(
+          await _output(_w5Check),
+          'aumid: match (recorded=app.x, observed=-)\n'
+          'permission: match (recorded=user, observed=-)\n'
+          'install-method: not checked (recorded=unpackaged, observed=-)\n',
+        );
+      },
+    );
+
+    for (final (branch, field, read, expected) in _storedFields) {
+      test(
+        '[Normal] T-WDV-CLI-32-$branch: add -> stored $field is that of the option',
+        () async {
+          final table = FakeMappingTable([]);
+          await _run(_addDistinct, table: table);
+          expect(read(table.all().single), expected);
+        },
+      );
+    }
+
+    for (final (branch, args, records) in _writingCommands) {
+      test(
+        '[Edge] T-WDV-CLI-33-$branch: ${args.first} with out null -> exit code 0',
+        () async {
+          final table = FakeMappingTable([]);
+          records.forEach(table.put);
+          expect(await _run(args, table: table, withoutOut: true), 0);
+        },
+      );
+    }
+
+    test(
+      '[Edge] T-WDV-CLI-34: list with an ok entry of two times -> toast time',
+      () async {
+        final output = await _listOutput(
+          records: [_earlierRecord],
+          toasts: [_listToast],
+        );
+        expect(_fields(output)[3], _localNineText());
+      },
+    );
+  });
+}

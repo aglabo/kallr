@@ -59,12 +59,19 @@ final List<(String, String, DateTime, String)> _datetimePartCases = [
     '20260102030405',
   ),
   // The date tests (the datetime part and the boundary dates) detect a toUtc() regression only
-  // when the runner's time zone is not UTC.
+  // when the runner's time zone is not UTC. The same applies to a toLocal() regression and the
+  // UTC input of branch 03: on a UTC runner both conversions leave every field unchanged.
   (
     '02',
     'ローカル日時を UTC へ変換せず、そのまま使う',
     DateTime(2026, 12, 31, 23, 59, 59),
     '20261231235959',
+  ),
+  (
+    '03',
+    'UTC の日時もローカルへ変換せず、各フィールドをそのまま使う',
+    DateTime.utc(2026, 12, 31, 23, 30, 45),
+    '20261231233045',
   ),
 ];
 
@@ -138,6 +145,12 @@ final List<(String, String, String)> _invalidMachineIdCases = [
   ('03', 'マシン ID が大文字なら ArgumentError を投げる', 'A1B2C3D4'),
   ('04', 'マシン ID に 16 進以外の文字があれば ArgumentError を投げる', 'g1b2c3d4'),
   ('05', 'マシン ID が空文字なら ArgumentError を投げる', ''),
+  ('06', 'マシン ID の末尾に改行があれば ArgumentError を投げる', 'a1b2c3d4\n'),
+  ('07', 'マシン ID の先頭に空白があれば ArgumentError を投げる', ' a1b2c3d4'),
+  ('08', 'マシン ID の末尾に空白があれば ArgumentError を投げる', 'a1b2c3d4 '),
+  ('09', 'マシン ID に `/` (`0` の直前の文字) があれば ArgumentError を投げる', 'a1b2c3d/'),
+  ('10', 'マシン ID に `:` (`9` の直後の文字) があれば ArgumentError を投げる', 'a1b2c3d:'),
+  ('11', 'マシン ID にバッククォート (`a` の直前の文字) があれば ArgumentError を投げる', 'a1b2c3d`'),
 ];
 
 /// Invalid random cases: (ID branch, title, random not matching 16 lowercase hex digits).
@@ -228,7 +241,9 @@ void main() {
 
       group('When: 異常系 (マシン ID の書式が不正)', () {
         for (final (branch, title, machineId) in _invalidMachineIdCases) {
-          test('[Error] T-WDV-TAG-08-$branch: $title ("$machineId")', () {
+          // Escape the value so a control character (the trailing-newline case) cannot split the test name.
+          test('[Error] T-WDV-TAG-08-$branch: $title '
+              '("${_escaped(machineId)}")', () {
             expect(() => _gen(machineId: machineId), throwsArgumentError);
           });
         }

@@ -19,13 +19,13 @@ const String _relativeDbPath = 'kallr/w1-w7-verify/mappings.sqlite3';
 /// [environment] is normally `Platform.environment`; it is passed in so the
 /// caller (and the tests) decide where `LOCALAPPDATA` comes from.
 ///
-/// Throws [StorageException] when `LOCALAPPDATA` is absent: no fallback path
-/// is invented (fail first).
+/// Throws [StorageException] when `LOCALAPPDATA` is absent or empty: no
+/// fallback path is invented (fail first).
 String defaultDbPath(Map<String, String> environment) {
   final String? localAppData = environment['LOCALAPPDATA'];
-  if (localAppData == null) {
+  if (localAppData == null || localAppData.isEmpty) {
     throw const StorageException(
-      'LOCALAPPDATA is not set; cannot resolve the default DB path',
+      'LOCALAPPDATA is not set or empty; cannot resolve the default DB path',
     );
   }
   return '$localAppData$_separator$_relativeDbPath';

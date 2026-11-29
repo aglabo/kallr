@@ -67,11 +67,11 @@ MappingRecord _recordB2(String tag, String at) => MappingRecord(
   registeredAt: DateTime.parse('2026-11-22T09:00:00'),
 );
 
-/// Record of the key (b9, a9) that already holds [_newTag] (PND).
-MappingRecord _recordB9WithNewTag() => MappingRecord(
+/// Record of the key (b9, a9) that already holds [tag], used by the collision cases.
+MappingRecord _recordB9(String tag) => MappingRecord(
   batchId: 'b9',
   alarmId: 'a9',
-  tag: _newTag,
+  tag: tag,
   at: DateTime.parse('2026-11-22T15:00:00+09:00'),
   title: 'b9',
   registeredAt: DateTime.parse('2026-11-22T09:00:00'),
@@ -213,7 +213,7 @@ void _expectSinglePending(
 /// whose Tag (PND) collides with the one of (b9, a9). The returned future fails.
 Future<int> _putCollidingThenReplace(String path) =>
     _withStore(path, (SqliteStore store) {
-      store.put(_recordB9WithNewTag());
+      store.put(_recordB9(_newTag));
       store.put(_oldRecord());
       return store.replace(_newRecord());
     });
@@ -245,6 +245,65 @@ Future<void> _putOldThenReplaceSameTagIgnoringFailure(String path) async {
     // expected: the tables are checked by the caller
   }
 }
+
+/// BLOB cases of the columns read from the old row: (ID branch, tag of the
+/// corrupted row, column, SQL literal).
+const List<(String, String, String, String)> _oldRowBlobCases = [
+  ('01', _oldTag, 'tag', 'zeroblob(40)'),
+  ('02', _oldTag, 'group_name', "x'6b'"),
+];
+
+/// Puts and replaces on a new DB, sets [column] of the row tagged [tag] to the
+/// SQL [literal] through a raw connection, then expects `pendingRemovals()` to
+/// throw a read failure naming [reason] without changing the DB file.
+///
+/// [tag], [column] and [literal] are trusted SQL fragments of the test.
+Future<void> _expectPendingRemovalsFailure(
+  String tag,
+  String column,
+  String literal,
+  String reason,
+) => _withDbPath((String path) async {
+  await _putOldThenReplace(path);
+  final Database db = sqlite3.open(path);
+  try {
+    db.execute('UPDATE notifications SET $column = $literal WHERE tag = ?', [
+      tag,
+    ]);
+  } finally {
+    db.close();
+  }
+  final List<int> bytesBefore = File(path).readAsBytesSync();
+
+  await _withStore(path, (SqliteStore store) {
+    expect(
+      store.pendingRemovals,
+      _throwsStorageFailure('Failed to read the mapping: ', reason),
+    );
+  });
+
+  expect(File(path).readAsBytesSync(), bytesBefore);
+});
+
+/// Corrupt cases of the columns read from the new row: (ID branch, tag of the
+/// corrupted row, column, SQL literal).
+const List<(String, String, String, String)> _newRowCorruptCases = [
+  ('01', _newTag, 'batch_id', "x'6231'"),
+  ('02', _newTag, 'alarm_id', "x'6131'"),
+  ('03', _newTag, 'tag', 'zeroblob(40)'),
+  ('04', _newTag, 'at', "x'78'"),
+  ('05', _newTag, 'title', "x'7431'"),
+  ('06', _newTag, 'registered_at', "x'78'"),
+  ('07', _newTag, 'at', "'x'"),
+  ('08', _newTag, 'registered_at', "'x'"),
+];
+
+/// Invalid UTF-8 cases: (ID branch, tag of the corrupted row, column, SQL literal).
+final List<(String, String, String, String)> _invalidUtf8Cases = [
+  ('01', _oldTag, 'tag', "CAST(x'${'ff' * 40}' AS TEXT)"),
+  ('02', _oldTag, 'group_name', "CAST(x'ff' AS TEXT)"),
+  ('03', _newTag, 'title', "CAST(x'ff' AS TEXT)"),
+];
 
 /// Reads `notify_status` of the `notifications` row whose tag is [tag].
 int _readStatus(String path, String tag) {
@@ -287,6 +346,39 @@ List<(int, int, int?)> _readQueue(String path) {
   }
 }
 
+/// Reads every `notifications` row as (id, tag, notify_status) triples.
+List<(int, String, int)> _readNotifications(String path) {
+  final Database db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    return db
+        .select('SELECT id, tag, notify_status FROM notifications ORDER BY id')
+        .map(
+          (Row r) =>
+              (r['id'] as int, r['tag'] as String, r['notify_status'] as int),
+        )
+        .toList();
+  } finally {
+    db.close();
+  }
+}
+
+/// Reads both tables, calls `completeRemoval(queueId)` on a store at [path] and
+/// expects `notifications` and `replacement_queue` to be unchanged.
+///
+/// The tables at [path] must already be set up and no store may be open on it.
+Future<void> _expectCompleteRemovalChangesNothing(
+  String path,
+  int queueId,
+) async {
+  final List<(int, String, int)> rowsBefore = _readNotifications(path);
+  final List<(int, int, int?)> queueBefore = _readQueue(path);
+
+  await _withStore(path, (SqliteStore store) => store.completeRemoval(queueId));
+
+  expect(_readNotifications(path), rowsBefore);
+  expect(_readQueue(path), queueBefore);
+}
+
 /// Counts the rows of [table] ([table] is a fixed table name, never user input).
 int _countRows(String path, String table) {
   final Database db = sqlite3.open(path, mode: OpenMode.readOnly);
@@ -311,6 +403,208 @@ int _countPendingRows(String path) {
     db.close();
   }
 }
+
+/// Colliding Tags of a replace on a pending key: (ID branch, Tag of the third
+/// record, owner of that Tag).
+const List<(String, String, String)> _pendingCollisionCases = [
+  ('01', _newTag2, 'b9/a9'),
+  ('02', _oldTag, '旧行 (OLD)'),
+];
+
+/// Both tables as (`notifications` rows, `replacement_queue` rows).
+typedef _Tables = (List<(int, String, int)>, List<(int, int, int?)>);
+
+/// Reads both tables of the DB at [path]; no store on it may hold an open
+/// transaction.
+///
+/// Returns the rows of [_readNotifications] and [_readQueue].
+_Tables _readTables(String path) =>
+    (_readNotifications(path), _readQueue(path));
+
+/// On a new DB at [path]: puts (b9, a9) with PN2's Tag, puts OLD and replaces it
+/// with PND, then replaces the pending key with a record tagged [tag], which
+/// collides. Expects that last call to throw a replace failure naming UNIQUE.
+///
+/// Returns the tables read before the failing call.
+Future<_Tables> _failReplaceOnPending(String path, String tag) async {
+  await _withStore(path, (SqliteStore store) {
+    store.put(_recordB9(_newTag2));
+    store.put(_oldRecord());
+    store.replace(_newRecord());
+  });
+  final _Tables before = _readTables(path);
+  await _withStore(path, (SqliteStore store) {
+    expect(
+      () => store.replace(_record(tag, '2026-11-22T14:00:00+09:00', '新2')),
+      _throwsStorageFailure('Failed to replace the mapping: ', 'UNIQUE'),
+    );
+  });
+  return before;
+}
+
+/// Matcher for a [StorageException] whose message starts with [prefix] and
+/// contains [reason].
+///
+/// Returns the matcher for a throwing closure.
+Matcher _throwsStorageFailure(String prefix, String reason) => throwsA(
+  isA<StorageException>().having(
+    (StorageException e) => e.message,
+    'message',
+    allOf(startsWith(prefix), contains(reason)),
+  ),
+);
+
+/// Ways to leave the pending row without a queued old row: (ID branch, label, SQL).
+const List<(String, String, String)> _noQueuedOldRowCases = [
+  ('01', 'キュー行が無い', 'DELETE FROM replacement_queue'),
+  ('02', 'old_id が NULL', 'UPDATE replacement_queue SET old_id = NULL'),
+];
+
+/// Runs the trusted [sql] on the DB at [path] through a raw connection.
+void _executeRaw(String path, String sql) {
+  final Database db = sqlite3.open(path);
+  try {
+    db.execute(sql);
+  } finally {
+    db.close();
+  }
+}
+
+/// On a new DB at [path]: puts OLD, replaces it with PND, breaks the queue with
+/// [sql], then replaces the pending key with PN2. Expects that last call to
+/// throw the "no queued old row" replace failure.
+///
+/// Returns the tables read before the failing call.
+Future<_Tables> _failReplaceWithoutQueuedOldRow(String path, String sql) async {
+  await _putOldThenReplace(path);
+  _executeRaw(path, sql);
+  final _Tables before = _readTables(path);
+  await _withStore(path, (SqliteStore store) {
+    expect(
+      () => store.replace(_newRecord2()),
+      _throwsStorageFailure(
+        'Failed to replace the mapping: ',
+        'pending row has no queued old row',
+      ),
+    );
+  });
+  return before;
+}
+
+/// Puts OLD, replaces it with PND and then PN2 on a new DB at [path], and aborts
+/// the second replacement.
+///
+/// Returns when the store is closed.
+Future<void> _replaceTwiceThenAbortSecond(String path) =>
+    _withStore(path, (SqliteStore store) {
+      store.put(_oldRecord());
+      store.replace(_newRecord());
+      store.abortReplacement(store.replace(_newRecord2()));
+    });
+
+/// Second-statement failure cases: (ID branch, method, event on `notifications`
+/// of its second statement, call, failure prefix).
+final List<(String, String, String, void Function(SqliteStore, int), String)>
+_secondStatementFailureCases = [
+  (
+    '01',
+    'completeRemoval',
+    'DELETE',
+    (SqliteStore store, int id) => store.completeRemoval(id),
+    'Failed to complete the removal: ',
+  ),
+  (
+    '02',
+    'abortReplacement',
+    'UPDATE',
+    (SqliteStore store, int id) => store.abortReplacement(id),
+    'Failed to abort the replacement: ',
+  ),
+];
+
+/// SQLite failure cases of the queue methods: (ID branch, method, call, failure
+/// prefix).
+final List<(String, String, void Function(SqliteStore), String)>
+_queueSqliteFailureCases = [
+  (
+    '01',
+    'replace',
+    (SqliteStore store) => store.replace(_newRecord()),
+    'Failed to replace the mapping: ',
+  ),
+  (
+    '02',
+    'completeRemoval',
+    (SqliteStore store) => store.completeRemoval(1),
+    'Failed to complete the removal: ',
+  ),
+  (
+    '03',
+    'abortReplacement',
+    (SqliteStore store) => store.abortReplacement(1),
+    'Failed to abort the replacement: ',
+  ),
+  (
+    '04',
+    'purgeCompletedQueue',
+    (SqliteStore store) => store.purgeCompletedQueue(),
+    'Failed to purge the replacement queue: ',
+  ),
+  (
+    '05',
+    'pendingRemovals',
+    (SqliteStore store) => store.pendingRemovals(),
+    'Failed to read the mapping: ',
+  ),
+];
+
+/// Non-integer `old_id` cases: (ID branch, method, SQL literal, reason in the
+/// message, call). The call receives the queueId of the pending replacement.
+final List<(String, String, String, String, void Function(SqliteStore, int))>
+_nonIntegerOldIdCases = [
+  (
+    '01',
+    'completeRemoval',
+    "'abc'",
+    'old_id',
+    (SqliteStore store, int id) => store.completeRemoval(id),
+  ),
+  (
+    '02',
+    'abortReplacement',
+    "'abc'",
+    'old_id',
+    (SqliteStore store, int id) => store.abortReplacement(id),
+  ),
+  (
+    '03',
+    'replace',
+    "'abc'",
+    'old_id',
+    (SqliteStore store, int _) => store.replace(_newRecord2()),
+  ),
+  (
+    '04',
+    'completeRemoval',
+    '1.5',
+    'old_id',
+    (SqliteStore store, int id) => store.completeRemoval(id),
+  ),
+  (
+    '05',
+    'abortReplacement',
+    "x'01'",
+    'old_id',
+    (SqliteStore store, int id) => store.abortReplacement(id),
+  ),
+  (
+    '06',
+    'completeRemoval',
+    "CAST(x'ff' AS TEXT)",
+    'not valid UTF-8',
+    (SqliteStore store, int id) => store.completeRemoval(id),
+  ),
+];
 
 void main() {
   // SqliteStore.replace: supersedes the current row and queues the removal of its OS notification.
@@ -924,23 +1218,31 @@ void main() {
       });
     });
 
-    group('Given: 完了後にもう一度 replace する (T-06-11, AUTOINCREMENT)', () {
-      group('When: 状態遷移 (同じキーを別の Tag で再度 replace する)', () {
-        // T-06-11-01
-        test('[Normal] T-WDV-RPQ-40: 2 回目の戻り値は 1 回目の queueId より大きい', () async {
-          await _withDbPath((String path) async {
-            final (int queueId1, int queueId2) = await _withStore(path, (
-              SqliteStore store,
-            ) {
-              final int first = _putReplaceComplete(store);
-              return (first, store.replace(_newRecord2()));
-            });
+    group(
+      'Given: 完了してキューを purge した後にもう一度 replace する (T-06-11, AUTOINCREMENT)',
+      () {
+        group('When: 状態遷移 (同じキーを別の Tag で再度 replace する)', () {
+          // T-06-11-01
+          test(
+            '[Normal] T-WDV-RPQ-40: 2 回目の戻り値は 1 回目の queueId より大きい',
+            () async {
+              await _withDbPath((String path) async {
+                final (int queueId1, int queueId2) = await _withStore(path, (
+                  SqliteStore store,
+                ) {
+                  final int first = _putReplaceComplete(store);
+                  // Empties the queue: without AUTOINCREMENT the id would be reused.
+                  store.purgeCompletedQueue();
+                  return (first, store.replace(_newRecord2()));
+                });
 
-            expect(queueId2, greaterThan(queueId1));
-          });
+                expect(queueId2, greaterThan(queueId1));
+              });
+            },
+          );
         });
-      });
-    });
+      },
+    );
 
     group('Given: 完了済みのキュー行が残っている状態で、同じキーをもう一度 replace する (T-06-12)', () {
       group('When: pendingRemovals() を呼ぶ', () {
@@ -958,6 +1260,358 @@ void main() {
             _expectSinglePending(pending, _newTag, _newRecord2());
           });
         });
+      });
+    });
+
+    // fix: complete guard
+    group('Given: completeRemoval を呼べない状態 (完了済み / 未知の queueId)', () {
+      group('When: エッジケース (未知の queueId で completeRemoval を呼ぶ)', () {
+        // fix: complete guard
+        test('[Edge] T-WDV-RPQ-42: 何も変わらず例外も出ない', () async {
+          await _withDbPath((String path) async {
+            await _putOldThenReplace(path);
+
+            await _expectCompleteRemovalChangesNothing(path, 9999);
+          });
+        });
+      });
+
+      group('When: エッジケース (同じ queueId で completeRemoval を 2 回呼ぶ)', () {
+        // fix: complete guard
+        test('[Edge] T-WDV-RPQ-43: 2 回目の呼び出しは何も変えず例外も出ない', () async {
+          await _withDbPath((String path) async {
+            final int queueId = await _withStore(path, _putReplaceComplete);
+
+            await _expectCompleteRemovalChangesNothing(path, queueId);
+          });
+        });
+      });
+
+      group('When: エッジケース (完了後に同じキーを replace し、古い queueId で呼ぶ)', () {
+        // fix: complete guard
+        test('[Edge] T-WDV-RPQ-44: 新しい pending 行とキューは変わらず例外も出ない', () async {
+          await _withDbPath((String path) async {
+            final int staleId = await _withStore(path, (SqliteStore store) {
+              final int queueId = _putReplaceComplete(store);
+              store.replace(_newRecord2());
+              return queueId;
+            });
+
+            await _expectCompleteRemovalChangesNothing(path, staleId);
+          });
+        });
+      });
+
+      group(
+        'When: エッジケース (新行が superseded になり後の pending 行が remove された後に呼ぶ)',
+        () {
+          // fix: complete guard
+          test(
+            '[Edge] T-WDV-RPQ-45: superseded の行は current に戻らず例外も出ない',
+            () async {
+              await _withDbPath((String path) async {
+                final int staleId = await _withStore(path, (SqliteStore store) {
+                  final int queueId = _putReplaceComplete(store);
+                  store.replace(_newRecord2());
+                  store.remove('b1', 'a1');
+                  return queueId;
+                });
+
+                await _expectCompleteRemovalChangesNothing(path, staleId);
+              });
+            },
+          );
+        },
+      );
+    });
+
+    group('Given: 保留の旧行の列が BLOB に破損した状態', () {
+      group('When: 異常系 (pendingRemovals() を呼ぶ)', () {
+        for (final (branch, tag, column, literal) in _oldRowBlobCases) {
+          test(
+            '[Error] T-WDV-RPQ-46-$branch: 旧行の $column が $literal なら読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _expectPendingRemovalsFailure(
+                tag,
+                column,
+                literal,
+                column == 'tag' ? 'old_tag' : 'old_group',
+              );
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: 保留の新行の列が破損した状態', () {
+      group('When: 異常系 (pendingRemovals() を呼ぶ)', () {
+        for (final (branch, tag, column, literal) in _newRowCorruptCases) {
+          test(
+            '[Error] T-WDV-RPQ-47-$branch: 新行の $column が $literal なら読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _expectPendingRemovalsFailure(tag, column, literal, column);
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: 保留の行の TEXT が正しい UTF-8 でない状態', () {
+      group('When: 異常系 (pendingRemovals() を呼ぶ)', () {
+        for (final (branch, tag, column, literal) in _invalidUtf8Cases) {
+          test(
+            '[Error] T-WDV-RPQ-48-$branch: $column が不正な UTF-8 なら読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _expectPendingRemovalsFailure(
+                tag,
+                column,
+                literal,
+                'not valid UTF-8',
+              );
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: 保留中のキーへの replace の Tag が衝突する', () {
+      group('When: 異常系 (pending のキーに衝突する Tag で replace を呼ぶ)', () {
+        for (final (branch, tag, owner) in _pendingCollisionCases) {
+          test(
+            '[Error] T-WDV-RPQ-49-$branch: $owner の Tag なら UNIQUE の replace 失敗の StorageException を投げる',
+            () async {
+              await _withDbPath((String path) async {
+                // The expectation on the failing call is inside the helper.
+                await _failReplaceOnPending(path, tag);
+              });
+            },
+          );
+
+          test(
+            '[Error] T-WDV-RPQ-50-$branch: $owner の Tag で失敗した後、pending の行と旧行は元のまま',
+            () async {
+              await _withDbPath((String path) async {
+                final (rows, _) = await _failReplaceOnPending(path, tag);
+
+                expect(_readNotifications(path), rows);
+              });
+            },
+          );
+
+          test(
+            '[Error] T-WDV-RPQ-51-$branch: $owner の Tag で失敗した後、元のキュー行が残る',
+            () async {
+              await _withDbPath((String path) async {
+                final (_, queue) = await _failReplaceOnPending(path, tag);
+
+                expect(queue, hasLength(1));
+                expect(_readQueue(path), queue);
+              });
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: pending の行に、旧行を持つキュー行が無い', () {
+      group('When: 異常系 (pending のキーに replace を呼ぶ)', () {
+        for (final (branch, label, sql) in _noQueuedOldRowCases) {
+          test(
+            '[Error] T-WDV-RPQ-52-$branch: $label なら "pending row has no queued old row" の StorageException を投げる',
+            () async {
+              await _withDbPath((String path) async {
+                // The expectation on the failing call is inside the helper.
+                await _failReplaceWithoutQueuedOldRow(path, sql);
+              });
+            },
+          );
+
+          test(
+            '[Error] T-WDV-RPQ-53-$branch: $label で失敗した後、notifications とキューは変わらない',
+            () async {
+              await _withDbPath((String path) async {
+                final _Tables before = await _failReplaceWithoutQueuedOldRow(
+                  path,
+                  sql,
+                );
+
+                expect(_readNotifications(path), before.$1);
+                expect(_readQueue(path), before.$2);
+              });
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: 2 回 replace した (PND は取り消し済み、PN2 が pending)', () {
+      group('When: 状態遷移 (2 回目の queueId で abortReplacement を呼ぶ)', () {
+        test('[Edge] T-WDV-RPQ-54: 旧行 (OLD) は current (1) に戻る', () async {
+          await _withDbPath((String path) async {
+            await _replaceTwiceThenAbortSecond(path);
+
+            expect(_readStatus(path, _oldTag), 1);
+          });
+        });
+
+        test('[Edge] T-WDV-RPQ-55: 新行 (PND, PN2) は残らない', () async {
+          await _withDbPath((String path) async {
+            await _replaceTwiceThenAbortSecond(path);
+
+            expect(_readNotifications(path).map((r) => r.$2).toList(), [
+              _oldTag,
+            ]);
+          });
+        });
+
+        test('[Edge] T-WDV-RPQ-56: replacement_queue は空になる', () async {
+          await _withDbPath((String path) async {
+            await _replaceTwiceThenAbortSecond(path);
+
+            expect(_readQueue(path), isEmpty);
+          });
+        });
+      });
+
+      group('When: エッジケース (取り消された 1 回目の queueId で abortReplacement を呼ぶ)', () {
+        test('[Edge] T-WDV-RPQ-57: 何も変わらず例外も出ない', () async {
+          await _withDbPath((String path) async {
+            final (int first, int _) = await _replaceTwice(path);
+            final _Tables before = _readTables(path);
+
+            await _withStore(
+              path,
+              (SqliteStore store) => store.abortReplacement(first),
+            );
+
+            expect(_readNotifications(path), before.$1);
+            expect(_readQueue(path), before.$2);
+          });
+        });
+      });
+    });
+
+    group('Given: 2 番目の SQL 文だけがトリガーで失敗する保留がある', () {
+      group('When: 異常系 (completeRemoval / abortReplacement を呼ぶ)', () {
+        for (final (branch, method, event, call, prefix)
+            in _secondStatementFailureCases) {
+          test(
+            '[Error] T-WDV-RPQ-58-$branch: $method は $event の失敗で最初の文も巻き戻す',
+            () async {
+              await _withDbPath((String path) async {
+                final int queueId = await _putOldThenReplace(path);
+                _executeRaw(
+                  path,
+                  'CREATE TRIGGER blocked BEFORE $event ON notifications '
+                  "BEGIN SELECT RAISE(ABORT, 'blocked'); END",
+                );
+                final _Tables before = _readTables(path);
+
+                await _withStore(path, (SqliteStore store) {
+                  expect(
+                    () => call(store, queueId),
+                    _throwsStorageFailure(prefix, 'blocked'),
+                  );
+                });
+
+                expect(_readNotifications(path), before.$1);
+                expect(_readQueue(path), before.$2);
+              });
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: 開いた後に replacement_queue テーブルが削除され SQL が失敗する', () {
+      group('When: 異常系 (キューを使うメソッドを呼ぶ)', () {
+        for (final (branch, method, call, prefix) in _queueSqliteFailureCases) {
+          test(
+            '[Error] T-WDV-RPQ-59-$branch: $method は "$prefix" で始まる StorageException を投げる',
+            () async {
+              await _withDbPath((String path) async {
+                await _withStore(path, (SqliteStore store) {
+                  store.put(_oldRecord());
+                  _executeRaw(path, 'DROP TABLE replacement_queue');
+
+                  expect(
+                    () => call(store),
+                    _throwsStorageFailure(prefix, 'replacement_queue'),
+                  );
+                });
+              });
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: b1/a1、b2/a2、b1/a1 の順に replace した', () {
+      group('When: エッジケース (pendingRemovals を呼ぶ)', () {
+        test('[Edge] T-WDV-RPQ-60: 置換し直した b1 が後ろになり、b2、b1 の順で返す', () async {
+          await _withDbPath((String path) async {
+            final List<PendingRemoval> got = await _withStore(path, (
+              SqliteStore store,
+            ) {
+              _putAndReplaceB1ThenB2(store);
+              store.replace(_newRecord2());
+              return store.pendingRemovals();
+            });
+
+            expect(got.map((PendingRemoval p) => p.record).toList(), [
+              _newRecordB2(),
+              _newRecord2(),
+            ]);
+          });
+        });
+      });
+    });
+
+    group('Given: 何も保存していない新しい store', () {
+      group('When: エッジケース (pendingRemovals を呼ぶ)', () {
+        test('[Edge] T-WDV-RPQ-61: 空のリストを返す', () async {
+          await _withDbPath((String path) async {
+            final List<PendingRemoval> got = await _withStore(
+              path,
+              (SqliteStore store) => store.pendingRemovals(),
+            );
+
+            expect(got, isEmpty);
+          });
+        });
+      });
+    });
+
+    group('Given: 保留のキュー行の old_id が整数でない (外部の書き込み, 外部キー無効)', () {
+      group('When: 異常系 (old_id を読むメソッドを呼ぶ)', () {
+        for (final (branch, method, literal, reason, call)
+            in _nonIntegerOldIdCases) {
+          test(
+            '[Error] T-WDV-RPQ-62-$branch: old_id が $literal なら $method は読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _withDbPath((String path) async {
+                final int queueId = await _putOldThenReplace(path);
+                _executeRaw(
+                  path,
+                  'UPDATE replacement_queue SET old_id = $literal',
+                );
+                final List<int> bytesBefore = File(path).readAsBytesSync();
+
+                await _withStore(path, (SqliteStore store) {
+                  expect(
+                    () => call(store, queueId),
+                    _throwsStorageFailure(
+                      'Failed to read the mapping: ',
+                      reason,
+                    ),
+                  );
+                });
+
+                expect(File(path).readAsBytesSync(), bytesBefore);
+              });
+            },
+          );
+        }
       });
     });
   });

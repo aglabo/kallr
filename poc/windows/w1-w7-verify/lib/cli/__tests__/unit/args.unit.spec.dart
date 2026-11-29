@@ -313,6 +313,10 @@ List<String> _addWithValue(String option, String value) =>
 /// form.
 final _addWithEqualsFormTitle = _addReplacing('--title', ['--title=a=b']);
 
+/// `add` command line giving `--title` a value with surrounding whitespace in
+/// the `--name=value` form.
+final _addWithPaddedEqualsFormTitle = _addReplacing('--title', ['--title= t ']);
+
 /// `add` command line giving `--title` the value `a=b` in the `--name value`
 /// form.
 final _addWithEqualsInTitle = _addWithValue('--title', 'a=b');
@@ -407,6 +411,13 @@ const _w5CheckWithBlankRecordedAumid = <String>[
   '   ',
 ];
 
+/// Returns the command line [line] giving [option] (with `--`) an empty value in
+/// the `--name=value` form, at the position [option] has in [line].
+///
+/// Throws [RangeError] when [option] is not in [line].
+List<String> _withEmptyEqualsValue(List<String> line, String option) =>
+    _replacing(line, option, ['$option=']);
+
 /// Returns a table row with test ID branch [branch], whose `args` are [line]
 /// without the required option [missing] (with `--`) and its value.
 ///
@@ -466,7 +477,8 @@ final _w5CheckLinesMissingOption = <_MissingOptionCase>[
 ];
 
 /// Command lines each giving one identifier or the display name a value that is
-/// empty once surrounding whitespace is removed.
+/// empty once surrounding whitespace is removed, in the `--name value` or the
+/// `--name=value` form.
 final _linesWithBlankValue = <_MissingOptionCase>[
   (branch: '01', args: _addWithValue('--batch', ''), missing: '--batch'),
   (branch: '02', args: _addWithValue('--batch', '   '), missing: '--batch'),
@@ -487,9 +499,49 @@ final _linesWithBlankValue = <_MissingOptionCase>[
   ),
   (
     branch: '06',
-    args: _addReplacing('--batch', ['--batch=']),
+    args: _withEmptyEqualsValue(_addWithRequiredOptions, '--batch'),
     missing: '--batch',
   ),
+  (
+    branch: '07',
+    args: _withValue(_cancelWithRequiredOptions, '--alarm', ''),
+    missing: '--alarm',
+  ),
+  (
+    branch: '08',
+    args: _withEmptyEqualsValue(_cancelWithRequiredOptions, '--alarm'),
+    missing: '--alarm',
+  ),
+  (
+    branch: '09',
+    args: _withValue(_listWithRequiredOptions, '--aumid', ''),
+    missing: '--aumid',
+  ),
+  (
+    branch: '10',
+    args: _withEmptyEqualsValue(_listWithRequiredOptions, '--aumid'),
+    missing: '--aumid',
+  ),
+  (
+    branch: '11',
+    args: _withValue(_registerRegWithRequiredOptions, '--display-name', ''),
+    missing: '--display-name',
+  ),
+  (
+    branch: '12',
+    args: _withEmptyEqualsValue(
+      _registerRegWithRequiredOptions,
+      '--display-name',
+    ),
+    missing: '--display-name',
+  ),
+];
+
+/// `list` command lines giving the optional `--db` a value that is empty once
+/// surrounding whitespace is removed.
+final _linesWithBlankDb = <_RejectCase>[
+  (branch: '01', args: _withValue(_listWithAllOptions, '--db', '')),
+  (branch: '02', args: _withValue(_listWithAllOptions, '--db', '   ')),
 ];
 
 /// Returns a matcher for a call that throws [UsageException] whose message
@@ -568,6 +620,12 @@ void main() {
             final result = parseArgs(_addWithEqualsFormTitle);
 
             expect(result.options['title'], 'a=b');
+          });
+
+          test('[Normal] T-WDV-ARG-45: "--title= t " の options は t になる', () {
+            final result = parseArgs(_addWithPaddedEqualsFormTitle);
+
+            expect(result.options['title'], 't');
           });
         });
       });
@@ -1026,6 +1084,22 @@ void main() {
                 expect(
                   () => parseArgs(row.args),
                   _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: list の --db の値が空か空白だけの引数列', () {
+        group('When: エッジケース', () {
+          for (final row in _linesWithBlankDb) {
+            test(
+              '[Edge] T-WDV-ARG-44-${row.branch}: ${row.args} -> UsageException (empty value: --db)',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsUsageError('empty value: --db'),
                 );
               },
             );

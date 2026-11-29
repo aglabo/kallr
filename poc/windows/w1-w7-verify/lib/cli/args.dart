@@ -57,12 +57,13 @@ final class ParsedArgs {
 /// surrounding whitespace; inner whitespace is kept. Required options are
 /// checked, per command, after all arguments are read; a required `--batch`,
 /// `--alarm`, `--aumid` or `--display-name` that is empty once trimmed counts as
-/// missing.
+/// missing. `--db` may be omitted, but not given empty once trimmed.
 ///
 /// Throws [UsageException] when [args] is empty or its first argument is not a
 /// known command name, and for an option the command does not accept, a
 /// repeated option, a missing value, an extra argument that does not start
-/// with `--`, or a missing required option.
+/// with `--`, a missing required option, or a `--db` that is empty once
+/// trimmed.
 ParsedArgs parseArgs(List<String> args) {
   if (args.isEmpty) {
     throw const UsageException('missing command name');
@@ -77,6 +78,7 @@ ParsedArgs parseArgs(List<String> args) {
     ...spec.optional,
   });
   _checkMandatory(spec.mandatory, given: options);
+  _checkDb(options['db']);
   return ParsedArgs(command, options);
 }
 
@@ -89,13 +91,22 @@ void _checkMandatory(
   Set<String> mandatory, {
   required Map<String, String> given,
 }) {
-  final missing = mandatory.where(
-    (name) =>
-        !given.containsKey(name) ||
-        (_nonEmptyOptions.contains(name) && given[name]!.isEmpty),
-  );
+  final missing = mandatory.where((name) {
+    final value = given[name];
+    return value == null || (value.isEmpty && _nonEmptyOptions.contains(name));
+  });
   if (missing.isNotEmpty) {
     throw UsageException('missing required option: --${missing.first}');
+  }
+}
+
+/// Checks that [db], the value of the optional `--db` or null when it is
+/// omitted, is not empty.
+///
+/// Throws [UsageException] when it is empty.
+void _checkDb(String? db) {
+  if (db == '') {
+    throw const UsageException('empty value: --db');
   }
 }
 

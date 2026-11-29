@@ -22,7 +22,7 @@ version: 1.0.0
 
 | Test Target           | Scenarios | Cases | Status      |
 | --------------------- | --------: | ----: | ----------- |
-| T-10: ARG parseArgs   |        38 |    82 | in progress |
+| T-10: ARG parseArgs   |        38 |    82 | done        |
 | T-11: CLI run()       |        24 |    88 | pending     |
 | T-12: NID normalizeId |         6 |     6 | pending     |
 
@@ -209,7 +209,7 @@ version: 1.0.0
 
 #### T-10-37: `--name=value` 形式の値の前後に空白がある
 
-- [ ] **T-10-37-01**: `--title= t ` の値は前後の空白を削除した値になる
+- [x] **T-10-37-01**: `--title= t ` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 "--title= t " --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `t` である (IDX-DD-14)
@@ -482,44 +482,44 @@ version: 1.0.0
 
 #### T-10-36: `--db` の値が空または空白だけ
 
-- [ ] **T-10-36-01**: `--db ""` (空文字)
+- [x] **T-10-36-01**: `--db ""` (空文字)
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --db ""`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (IDX-DD-14、SCH-E-34)
 
-- [ ] **T-10-36-02**: `--db "   "` (空白だけ)
+- [x] **T-10-36-02**: `--db "   "` (空白だけ)
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --db "   "`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (IDX-DD-14、SCH-E-34)
 
 #### T-10-38: `--batch` 以外の識別子と表示名の空文字と `=` 形式の空の値
 
-- [ ] **T-10-38-01**: cancel の `--alarm ""` (空文字)
+- [x] **T-10-38-01**: cancel の `--alarm ""` (空文字)
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --alarm "" --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-E-02)
 
-- [ ] **T-10-38-02**: `=` 形式の空の値 `--alarm=`
+- [x] **T-10-38-02**: `=` 形式の空の値 `--alarm=`
   - Target: `parseArgs`
   - Scenario: Given `cancel --batch b1 --alarm= --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-012)
 
-- [ ] **T-10-38-03**: list の `--aumid ""` (空文字)
+- [x] **T-10-38-03**: list の `--aumid ""` (空文字)
   - Target: `parseArgs`
   - Scenario: Given `list --aumid ""`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-028、ENV-E-08)
 
-- [ ] **T-10-38-04**: `=` 形式の空の値 `--aumid=`
+- [x] **T-10-38-04**: `=` 形式の空の値 `--aumid=`
   - Target: `parseArgs`
   - Scenario: Given `list --aumid=`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-028、ENV-E-08)
 
-- [ ] **T-10-38-05**: register-reg の `--display-name ""` (空文字)
+- [x] **T-10-38-05**: register-reg の `--display-name ""` (空文字)
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x --display-name ""`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (ENV-R-017、IDX-DD-10)
 
-- [ ] **T-10-38-06**: `=` 形式の空の値 `--display-name=`
+- [x] **T-10-38-06**: `=` 形式の空の値 `--display-name=`
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x --display-name=`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (ENV-R-017、IDX-DD-10)

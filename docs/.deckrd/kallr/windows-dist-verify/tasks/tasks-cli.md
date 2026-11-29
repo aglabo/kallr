@@ -22,7 +22,7 @@ version: 1.0.0
 
 | Test Target           | Scenarios | Cases | Status      |
 | --------------------- | --------: | ----: | ----------- |
-| T-10: ARG parseArgs   |        36 |    75 | in progress |
+| T-10: ARG parseArgs   |        37 |    76 | in progress |
 | T-11: CLI run()       |        24 |    88 | pending     |
 | T-12: NID normalizeId |         6 |     6 | pending     |
 
@@ -111,35 +111,35 @@ version: 1.0.0
 
 #### T-10-21: `--alarm` の値の前後に空白がある
 
-- [ ] **T-10-21-01**: `--alarm " a1 "` は前後の空白を削除した値になる
+- [x] **T-10-21-01**: `--alarm " a1 "` は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm " a1 " --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['alarm']` が `a1` である
 
 #### T-10-22: `--aumid` の値の前後に空白がある
 
-- [ ] **T-10-22-01**: `--aumid " app.x "` は前後の空白を削除した値になる
+- [x] **T-10-22-01**: `--aumid " app.x "` は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid " app.x "`, When `parseArgs` を呼ぶ
   - Expected: Then `options['aumid']` が `app.x` である
 
 #### T-10-23: `--` で始まる値
 
-- [ ] **T-10-23-01**: `--name` の直後の語が `--` で始まっても、値として取る
+- [x] **T-10-23-01**: `--name` の直後の語が `--` で始まっても、値として取る
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title --foo --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options['title']` が `--foo` である
 
 #### T-10-24: `=` を含む値 (`--name=value` 形式)
 
-- [ ] **T-10-24-01**: `--title=a=b` は最初の `=` だけで分割する
+- [x] **T-10-24-01**: `--title=a=b` は最初の `=` だけで分割する
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title=a=b --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `a=b` である
 
 #### T-10-25: `=` を含む値 (`--name value` 形式)
 
-- [ ] **T-10-25-01**: `--title a=b` の値は `a=b` のまま保持する
+- [x] **T-10-25-01**: `--title a=b` の値は `a=b` のまま保持する
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title a=b --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `a=b` である
@@ -172,40 +172,47 @@ version: 1.0.0
 
 #### T-10-35: 識別子以外のオプションの値の前後に空白がある
 
-- [ ] **T-10-35-01**: `--title` の値は前後の空白を削除した値になる
+- [x] **T-10-35-01**: `--title` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title " t " --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `t` である (IDX-DD-14)
 
-- [ ] **T-10-35-02**: `--at` の値は前後の空白を削除した値になる
+- [x] **T-10-35-02**: `--at` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `add --batch b1 --alarm a1 --at " 2026-12-01T09:00:00+09:00 " --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['at']` が `2026-12-01T09:00:00+09:00` である (IDX-DD-14)
 
-- [ ] **T-10-35-03**: `--db` の値は前後の空白を削除した値になる
+- [x] **T-10-35-03**: `--db` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `list --aumid app.x --db " d.sqlite3 "`, When `parseArgs` を呼ぶ
   - Expected: Then `options['db']` が `d.sqlite3` である (IDX-DD-14)
 
-- [ ] **T-10-35-04**: `--display-name` の値は前後の空白を削除した値になる
+- [x] **T-10-35-04**: `--display-name` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `register-reg --aumid app.x --display-name " Kallr "`, When `parseArgs` を呼ぶ
   - Expected: Then `options['display-name']` が `Kallr` である (IDX-DD-14)
 
-- [ ] **T-10-35-05**: `--recorded-aumid` の値は前後の空白を削除した値になる
+- [x] **T-10-35-05**: `--recorded-aumid` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `w5-check --aumid app.x --recorded-aumid " app.x "`, When `parseArgs` を呼ぶ
   - Expected: Then `options['recorded-aumid']` が `app.x` である (IDX-DD-14)
 
-- [ ] **T-10-35-06**: `--recorded-permission` の値は前後の空白を削除した値になる
+- [x] **T-10-35-06**: `--recorded-permission` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `w5-check --aumid app.x --recorded-permission " user "`, When `parseArgs` を呼ぶ
   - Expected: Then `options['recorded-permission']` が `user` である (IDX-DD-14)
 
-- [ ] **T-10-35-07**: `--recorded-install-method` の値は前後の空白を削除した値になる
+- [x] **T-10-35-07**: `--recorded-install-method` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
   - Scenario: Given `w5-check --aumid app.x --recorded-install-method " unpackaged "`, When `parseArgs` を呼ぶ
   - Expected: Then `options['recorded-install-method']` が `unpackaged` である (IDX-DD-14)
+
+#### T-10-37: `--name=value` 形式の値の前後に空白がある
+
+- [ ] **T-10-37-01**: `--title= t ` の値は前後の空白を削除した値になる
+  - Target: `parseArgs`
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 "--title= t " --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['title']` が `t` である (IDX-DD-14)
 
 ### [異常] Error Cases
 
@@ -1054,7 +1061,7 @@ version: 1.0.0
 | impl §4.1 任意オプション (`--db`, `--recorded-*`) の受け付け                                                  | T-10-32-01, T-10-32-02, T-10-33-01                                                                                                           |
 | impl §4.2 空・空白だけの値 (batch/alarm/aumid/display-name; SCH-R-001, SCH-E-02, ENV-E-08, ENV-E-21)          | T-10-15-01〜T-10-15-06, T-11-13-07                                                                                                           |
 | impl §4.2 前後の空白を削除した値を使う (batch/alarm/aumid。仕様 3.3, specifications-index 3.1)                | T-10-20-01, T-10-21-01, T-10-22-01, T-11-24-01                                                                                               |
-| impl §4.2 すべての値の前後の空白を削除する (IDX-DD-14)                                                        | T-10-35-01〜T-10-35-07                                                                                                                       |
+| impl §4.2 すべての値の前後の空白を削除する (IDX-DD-14)                                                        | T-10-35-01〜T-10-35-07, T-10-37-01                                                                                                           |
 | impl §4.2 空・空白だけの `--db` (IDX-DD-14, SCH-R-029, SCH-E-34)                                              | T-10-36-01, T-10-36-02                                                                                                                       |
 | 識別子の正規化 (specifications-index 3.1。implementation-index §3.3)                                          | T-12-01-01〜T-12-06-01                                                                                                                       |
 | impl §4.2 UTF-8 のまま扱う (REQ-NF-004)                                                                       | T-10-16-01, T-10-17-01                                                                                                                       |
@@ -1100,7 +1107,7 @@ version: 1.0.0
 
 | Test Target           | Normal | Error | Edge | Result |
 | --------------------- | -----: | ----: | ---: | ------ |
-| T-10: ARG parseArgs   |     29 |    26 |   20 | [OK]   |
+| T-10: ARG parseArgs   |     30 |    26 |   20 | [OK]   |
 | T-11: CLI run()       |     31 |    42 |   15 | [OK]   |
 | T-12: NID normalizeId |      2 |     1 |    3 | [OK]   |
 

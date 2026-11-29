@@ -22,13 +22,14 @@ import 'package:w1_w7_verify/store/schema.dart';
 /// Size in bytes of one page of a DB created by SQLite with the default settings.
 const int _sqlitePageSize = 4096;
 
-/// Corrupt existing file forms: (title, writes the corrupt file to the given path).
+/// Corrupt existing file forms: (ID branch, title, writes the corrupt file to the given path).
 ///
 /// - 01: 100 bytes of text that is not an SQLite file (the header check fails at the first query).
 /// - 02: a real DB with a valid header whose pages after the first are overwritten,
 ///   so only `PRAGMA quick_check` finds it (implementation-schedule.md 2.3).
-final List<(String, void Function(String path))> _corruptFileCases = [
+final List<(String, String, void Function(String path))> _corruptFileCases = [
   (
+    '01',
     '100 バイトの SQLite でない文字列のファイル',
     (String path) => File(path).writeAsBytesSync(
       List<int>.generate(
@@ -38,6 +39,7 @@ final List<(String, void Function(String path))> _corruptFileCases = [
     ),
   ),
   (
+    '02',
     '先頭ヘッダーが正しく、2 ページ目以降を 0xFF で上書きしたファイル (quick_check でだけ見つかる)',
     (String path) {
       openDatabase(path).close();
@@ -274,39 +276,36 @@ void main() {
 
     group('Given: 壊れた既存ファイル (SCH-R-027, SCH-E-20)', () {
       group('When: 異常系 (openDatabase する)', () {
-        for (final (String title, void Function(String) prepare)
+        for (final (String branch, String title, void Function(String) prepare)
             in _corruptFileCases) {
-          test(
-            '[Error] T-WDV-SCH-08: $title は StorageException を投げる (SCH-R-027, SCH-E-20)',
-            () async {
-              await _withDbPath((String path) async {
-                prepare(path);
-                expect(
-                  () => openDatabase(path),
-                  throwsA(isA<StorageException>()),
-                );
-              });
-            },
-          );
+          test('[Error] T-WDV-SCH-08-$branch: $title は StorageException を投げる '
+              '(SCH-R-027, SCH-E-20)', () async {
+            await _withDbPath((String path) async {
+              prepare(path);
+              expect(
+                () => openDatabase(path),
+                throwsA(isA<StorageException>()),
+              );
+            });
+          });
 
-          test(
-            '[Error] T-WDV-SCH-09: $title は openDatabase が失敗しても作り直さず、バイト列・長さが同じで -journal / -wal / -shm も残らない (SCH-R-027, SCH-E-20)',
-            () async {
-              await _withDbPath((String path) async {
-                prepare(path);
-                final Uint8List before = File(path).readAsBytesSync();
+          test('[Error] T-WDV-SCH-09-$branch: $title は '
+              'openDatabase が失敗しても作り直さず、バイト列・長さが同じで '
+              '-journal / -wal / -shm も残らない (SCH-R-027, SCH-E-20)', () async {
+            await _withDbPath((String path) async {
+              prepare(path);
+              final Uint8List before = File(path).readAsBytesSync();
 
-                expect(
-                  () => openDatabase(path),
-                  throwsA(isA<StorageException>()),
-                );
+              expect(
+                () => openDatabase(path),
+                throwsA(isA<StorageException>()),
+              );
 
-                expect(File(path).existsSync(), isTrue);
-                expect(File(path).readAsBytesSync(), before);
-                expect(_siblingNames(path), ['mappings.sqlite3']);
-              });
-            },
-          );
+              expect(File(path).existsSync(), isTrue);
+              expect(File(path).readAsBytesSync(), before);
+              expect(_siblingNames(path), ['mappings.sqlite3']);
+            });
+          });
         }
       });
     });

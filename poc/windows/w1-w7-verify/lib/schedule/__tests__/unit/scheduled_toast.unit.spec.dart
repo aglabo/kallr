@@ -26,9 +26,10 @@ final ScheduledToast _same = ScheduledToast(
   at: DateTime.utc(2026, 1, 1, 9),
 );
 
-/// Toasts that differ from [_base] in exactly one field, by title.
-final List<({String title, ScheduledToast other})> _differing = [
+/// Toasts that differ from [_base] in exactly one field: (ID branch, title, toast).
+final List<({String branch, String title, ScheduledToast other})> _differing = [
   (
+    branch: '01',
     title: 'tag',
     other: ScheduledToast(
       tag: 'tag-b',
@@ -37,6 +38,7 @@ final List<({String title, ScheduledToast other})> _differing = [
     ),
   ),
   (
+    branch: '02',
     title: 'group',
     other: ScheduledToast(
       tag: 'tag-a',
@@ -45,6 +47,7 @@ final List<({String title, ScheduledToast other})> _differing = [
     ),
   ),
   (
+    branch: '03',
     title: 'at',
     other: ScheduledToast(
       tag: 'tag-a',
@@ -63,8 +66,8 @@ void main() {
         expect(_base, _same);
       });
 
-      for (final (:title, :other) in _differing) {
-        test('[Normal] T-WDV-STO-02: $title だけが違うと等しくない', () {
+      for (final (:branch, :title, :other) in _differing) {
+        test('[Normal] T-WDV-STO-02-$branch: $title だけが違うと等しくない', () {
           expect(_base == other, isFalse);
         });
       }

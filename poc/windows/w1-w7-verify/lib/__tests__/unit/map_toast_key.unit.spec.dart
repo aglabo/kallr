@@ -39,21 +39,26 @@ String _referenceFnv1a64Hex(String text) {
   return hash.toRadixString(16).padLeft(16, '0');
 }
 
-/// One mapToastKey call and its condition (title).
-typedef _Case = ({String name, String id, int maxLength});
+/// One mapToastKey call with its ID branch and its condition (title).
+typedef _Case = ({String branch, String name, String id, int maxLength});
 
 /// Invalid arguments that must raise ArgumentError (no fallback value).
 const List<_Case> _invalidArgumentCases = [
-  (name: 'maxLength が 0', id: 'batch-001', maxLength: 0),
-  (name: 'maxLength が負数', id: 'batch-001', maxLength: -1),
-  (name: '空文字の ID', id: '', maxLength: 64),
-  (name: '短縮が必要で maxLength が 16 未満', id: 'aaaaaaaaaaaaaaaaaaaa', maxLength: 15),
+  (branch: '01', name: 'maxLength が 0', id: 'batch-001', maxLength: 0),
+  (branch: '02', name: 'maxLength が負数', id: 'batch-001', maxLength: -1),
+  (branch: '03', name: '空文字の ID', id: '', maxLength: 64),
+  (
+    branch: '04',
+    name: '短縮が必要で maxLength が 16 未満',
+    id: 'aaaaaaaaaaaaaaaaaaaa',
+    maxLength: 15,
+  ),
 ];
 
 /// Ids that fit in maxLength and must come back unchanged (boundary cases).
 final List<_Case> _unchangedCases = [
-  (name: '長さが maxLength ちょうどなら無変更', id: 'a' * 64, maxLength: 64),
-  (name: '極小の maxLength でも ID が収まれば無変更', id: 'a', maxLength: 1),
+  (branch: '01', name: '長さが maxLength ちょうどなら無変更', id: 'a' * 64, maxLength: 64),
+  (branch: '02', name: '極小の maxLength でも ID が収まれば無変更', id: 'a', maxLength: 1),
 ];
 
 /// True when [text] contains a UTF-16 surrogate that is not part of a valid pair.
@@ -97,18 +102,18 @@ void main() {
         });
 
         for (final (index, id) in _hashSampleIds.indexed) {
-          test(
-            '[Normal] T-WDV-MTK-15: 短縮結果は FNV-1a 64bit の 16 桁小文字 16 進 (#$index, ${id.length} units)',
-            () {
-              expect(mapToastKey(id, maxLength: 16), _referenceFnv1a64Hex(id));
-            },
-          );
+          final branch = '${index + 1}'.padLeft(2, '0');
+          test('[Normal] T-WDV-MTK-15-$branch: 短縮結果は FNV-1a 64bit の '
+              '16 桁小文字 16 進 (${id.length} units)', () {
+            expect(mapToastKey(id, maxLength: 16), _referenceFnv1a64Hex(id));
+          });
         }
       });
 
       group('When: 異常系', () {
         for (final c in _invalidArgumentCases) {
-          test('[Error] T-WDV-MTK-05: ${c.name} -> ArgumentError', () {
+          test('[Error] T-WDV-MTK-05-${c.branch}: ${c.name} '
+              '-> ArgumentError', () {
             expect(
               () => mapToastKey(c.id, maxLength: c.maxLength),
               throwsArgumentError,
@@ -119,7 +124,7 @@ void main() {
 
       group('When: エッジケース', () {
         for (final c in _unchangedCases) {
-          test('[Edge] T-WDV-MTK-09: ${c.name}', () {
+          test('[Edge] T-WDV-MTK-09-${c.branch}: ${c.name}', () {
             expect(mapToastKey(c.id, maxLength: c.maxLength), c.id);
           });
         }

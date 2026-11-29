@@ -1,0 +1,534 @@
+// src: lib/cli/__tests__/unit/args.unit.spec.dart
+// @(#) : unit tests for parseArgs
+//
+// Copyright (c) 2026 atsushifx <http://github.com/atsushifx>
+//
+// Released under the MIT License.
+// https://opensource.org/licenses/MIT
+
+// test framework
+import 'package:test/test.dart';
+
+// test target
+import 'package:w1_w7_verify/cli/args.dart';
+import 'package:w1_w7_verify/errors.dart';
+
+// internal helpers
+
+/// `add` command line with every required option and no `--db`.
+const _addWithRequiredOptions = <String>[
+  'add',
+  '--batch',
+  'b1',
+  '--alarm',
+  'a1',
+  '--at',
+  '2026-12-01T09:00:00+09:00',
+  '--title',
+  't',
+  '--aumid',
+  'app.x',
+];
+
+/// `add` command line with every required option and `--db`.
+const _addWithAllOptions = <String>[
+  ..._addWithRequiredOptions,
+  '--db',
+  'd.sqlite3',
+];
+
+/// `w5-check` command line with only the required `--aumid` and no `--recorded-*`.
+const _w5CheckWithRequiredOnly = <String>['w5-check', '--aumid', 'app.x'];
+
+/// `w5-check` command line with `--aumid` and every `--recorded-*`.
+const _w5CheckWithAllRecorded = <String>[
+  ..._w5CheckWithRequiredOnly,
+  '--recorded-aumid',
+  'app.x',
+  '--recorded-permission',
+  'user',
+  '--recorded-install-method',
+  'unpackaged',
+];
+
+/// `cancel` command line with every required option and no `--db`.
+const _cancelWithRequiredOptions = <String>[
+  'cancel',
+  '--batch',
+  'b1',
+  '--alarm',
+  'a1',
+  '--aumid',
+  'app.x',
+];
+
+/// `list` command line with only the required `--aumid` and no `--db`.
+const _listWithRequiredOptions = <String>['list', '--aumid', 'app.x'];
+
+/// `list` command line with every required option and `--db`.
+const _listWithAllOptions = <String>[
+  ..._listWithRequiredOptions,
+  '--db',
+  'd.sqlite3',
+];
+
+/// `re-register-all` command line with only the required `--aumid` and no `--db`.
+const _reRegisterAllWithRequiredOptions = <String>[
+  're-register-all',
+  '--aumid',
+  'app.x',
+];
+
+/// `cancel` command line with every required option and `--db`.
+const _cancelWithAllOptions = <String>[
+  ..._cancelWithRequiredOptions,
+  '--db',
+  'd.sqlite3',
+];
+
+/// `re-register-all` command line with every required option and `--db`.
+const _reRegisterAllWithAllOptions = <String>[
+  ..._reRegisterAllWithRequiredOptions,
+  '--db',
+  'd.sqlite3',
+];
+
+/// One table row: an input giving `--db d.sqlite3`, with its test ID branch.
+typedef _DbCase = ({String branch, List<String> args});
+
+/// `cancel` and `re-register-all` command lines, each giving `--db`.
+const _linesWithDb = <_DbCase>[
+  (branch: '01', args: _cancelWithAllOptions),
+  (branch: '02', args: _reRegisterAllWithAllOptions),
+];
+
+/// One table row: the input of `parseArgs` and the expected result, with its test ID branch.
+typedef _ParseCase = ({
+  String branch,
+  List<String> args,
+  String command,
+  Map<String, String> options,
+});
+
+/// Commands other than `add`, each with only its required options.
+const _requiredOptionCommands = <_ParseCase>[
+  (
+    branch: '01',
+    args: _cancelWithRequiredOptions,
+    command: 'cancel',
+    options: {'batch': 'b1', 'alarm': 'a1', 'aumid': 'app.x'},
+  ),
+  (
+    branch: '02',
+    args: _listWithRequiredOptions,
+    command: 'list',
+    options: {'aumid': 'app.x'},
+  ),
+  (
+    branch: '03',
+    args: _reRegisterAllWithRequiredOptions,
+    command: 're-register-all',
+    options: {'aumid': 'app.x'},
+  ),
+  (
+    branch: '04',
+    args: ['show', '--aumid', 'app.x'],
+    command: 'show',
+    options: {'aumid': 'app.x'},
+  ),
+  (
+    branch: '05',
+    args: ['register-reg', '--aumid', 'app.x', '--display-name', 'Kallr'],
+    command: 'register-reg',
+    options: {'aumid': 'app.x', 'display-name': 'Kallr'},
+  ),
+  (
+    branch: '06',
+    args: ['unregister-reg', '--aumid', 'app.x'],
+    command: 'unregister-reg',
+    options: {'aumid': 'app.x'},
+  ),
+  (
+    branch: '07',
+    args: _w5CheckWithRequiredOnly,
+    command: 'w5-check',
+    options: {'aumid': 'app.x'},
+  ),
+];
+
+/// `list` command line giving `--aumid` in the `--name=value` form.
+const _listWithEqualsFormAumid = <String>['list', '--aumid=app.x'];
+
+/// One table row: an input `parseArgs` rejects, with its test ID branch.
+typedef _RejectCase = ({String branch, List<String> args});
+
+/// Command lines whose command name is missing or unknown.
+const _invalidCommandNames = <_RejectCase>[
+  (branch: '01', args: []),
+  (branch: '02', args: ['frobnicate', '--aumid', 'app.x']),
+  (branch: '03', args: ['--aumid', 'app.x']),
+];
+
+/// `list` command lines whose options are malformed.
+///
+/// In `05`, `xxaumid` reads as `--aumid` if its first two characters are
+/// dropped without checking that they are `--`.
+const _malformedOptionLines = <_RejectCase>[
+  (branch: '01', args: ['list', '--aumid', 'app.x', '--unknown', 'x']),
+  (branch: '02', args: ['list', '--aumid']),
+  (branch: '03', args: ['list', '--aumid', 'a', '--aumid', 'b']),
+  (branch: '04', args: ['list', '--aumid', 'app.x', 'extra']),
+  (branch: '05', args: ['list', 'xxaumid', 'app.x']),
+  (branch: '06', args: ['list', '--aumid', 'app.x', '--unknown=x']),
+  (branch: '07', args: ['list', '--aumid', 'a', '--aumid=b']),
+];
+
+/// Command lines giving `--db` to a command that does not accept it.
+const _linesWithUnacceptedDb = <_RejectCase>[
+  (branch: '01', args: ['show', '--aumid', 'app.x', '--db', 'x.db']),
+  (
+    branch: '02',
+    args: [
+      'register-reg',
+      '--aumid',
+      'app.x',
+      '--display-name',
+      'N',
+      '--db',
+      'x.db',
+    ],
+  ),
+  (branch: '03', args: ['unregister-reg', '--aumid', 'app.x', '--db', 'x.db']),
+  (branch: '04', args: [..._w5CheckWithRequiredOnly, '--db', 'x.db']),
+];
+
+/// One table row: an input lacking the required option `missing`, with its test ID branch.
+typedef _MissingOptionCase = ({
+  String branch,
+  List<String> args,
+  String missing,
+});
+
+/// Returns the command line [line] without [option] (with `--`) and the value
+/// that follows it.
+///
+/// Throws [RangeError] when [option] is not in [line].
+List<String> _without(List<String> line, String option) {
+  final position = line.indexOf(option);
+  return [...line.take(position), ...line.skip(position + 2)];
+}
+
+/// `add` command line giving `--batch` a value with surrounding whitespace, in
+/// the `--name value` form.
+final _addWithPaddedBatch = <String>[
+  'add',
+  '--batch',
+  ' b1 ',
+  ..._without(_addWithRequiredOptions, '--batch').skip(1),
+];
+
+/// Returns a table row with test ID branch [branch], whose `args` are [line]
+/// without the required option [missing] (with `--`) and its value.
+///
+/// Throws [RangeError] when [missing] is not in [line].
+_MissingOptionCase _missingOptionCase(
+  String branch,
+  List<String> line,
+  String missing,
+) => (branch: branch, args: _without(line, missing), missing: missing);
+
+/// `add` command lines each lacking one required option, without `--db`.
+final _addLinesMissingOption = <_MissingOptionCase>[
+  _missingOptionCase('01', _addWithRequiredOptions, '--batch'),
+  _missingOptionCase('02', _addWithRequiredOptions, '--alarm'),
+  _missingOptionCase('03', _addWithRequiredOptions, '--at'),
+  _missingOptionCase('04', _addWithRequiredOptions, '--title'),
+  _missingOptionCase('05', _addWithRequiredOptions, '--aumid'),
+];
+
+/// `cancel` command lines each lacking one required option, without `--db`.
+final _cancelLinesMissingOption = <_MissingOptionCase>[
+  _missingOptionCase('01', _cancelWithRequiredOptions, '--batch'),
+  _missingOptionCase('02', _cancelWithRequiredOptions, '--alarm'),
+  _missingOptionCase('03', _cancelWithRequiredOptions, '--aumid'),
+];
+
+/// `list` command lines each lacking one required option, without `--db`.
+final _listLinesMissingOption = <_MissingOptionCase>[
+  _missingOptionCase('01', _listWithRequiredOptions, '--aumid'),
+];
+
+/// `re-register-all` command lines each lacking one required option, without `--db`.
+final _reRegisterAllLinesMissingOption = <_MissingOptionCase>[
+  _missingOptionCase('01', _reRegisterAllWithRequiredOptions, '--aumid'),
+];
+
+/// Returns a matcher for a call that throws [UsageException] whose message
+/// contains [reason].
+///
+/// The message is checked too, so a rejection for another reason does not match.
+Matcher _throwsUsageError(String reason) => throwsA(
+  isA<UsageException>().having((e) => e.message, 'message', contains(reason)),
+);
+
+/// Returns a matcher for a call that throws [UsageException] reporting the
+/// required option [missing] (with `--`) as missing.
+///
+/// A rejection for another reason does not match.
+Matcher _throwsMissingOption(String missing) =>
+    _throwsUsageError('missing required option: $missing');
+
+/// Returns a matcher for a call that throws [UsageException] reporting the
+/// option [unknown] (with `--`) as unknown.
+///
+/// A rejection for another reason does not match.
+Matcher _throwsUnknownOption(String unknown) =>
+    _throwsUsageError('unknown option: $unknown');
+
+void main() {
+  group('parseArgs', () {
+    group('T-WDV-ARG: parseArgs', () {
+      group('Given: add の必須オプションと --db をすべて指定した引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-01: command が add になる', () {
+            final result = parseArgs(_addWithAllOptions);
+
+            expect(result.command, 'add');
+          });
+
+          test('[Normal] T-WDV-ARG-02: options は -- を除いた名前をキーに指定値を持つ', () {
+            final result = parseArgs(_addWithAllOptions);
+
+            expect(result.options, {
+              'batch': 'b1',
+              'alarm': 'a1',
+              'at': '2026-12-01T09:00:00+09:00',
+              'title': 't',
+              'aumid': 'app.x',
+              'db': 'd.sqlite3',
+            });
+          });
+        });
+      });
+
+      group('Given: add 以外の各コマンドを必須オプションだけで指定した引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          for (final row in _requiredOptionCommands) {
+            test(
+              '[Normal] T-WDV-ARG-03-${row.branch}: ${row.args.join(' ')} -> ${row.command} ${row.options}',
+              () {
+                final result = parseArgs(row.args);
+
+                expect(result.command, row.command);
+                expect(result.options, row.options);
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: --name=value 形式でオプションを指定した引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-04: --aumid=app.x は --aumid app.x と同じ options になる', () {
+            final result = parseArgs(_listWithEqualsFormAumid);
+
+            expect(result.options, {'aumid': 'app.x'});
+          });
+        });
+      });
+
+      group('Given: add を --db なしで指定した引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-05: options に db キーを作らない', () {
+            final result = parseArgs(_addWithRequiredOptions);
+
+            expect(result.options.keys, isNot(contains('db')));
+          });
+
+          test('[Normal] T-WDV-ARG-07: options は指定した必須オプションだけを持つ', () {
+            final result = parseArgs(_addWithRequiredOptions);
+
+            expect(result.options, {
+              'batch': 'b1',
+              'alarm': 'a1',
+              'at': '2026-12-01T09:00:00+09:00',
+              'title': 't',
+              'aumid': 'app.x',
+            });
+          });
+        });
+      });
+
+      group('Given: w5-check を --recorded-* なしで指定した引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-06: options に recorded-* キーを作らない', () {
+            final result = parseArgs(_w5CheckWithRequiredOnly);
+
+            expect(result.options.keys, isNot(contains('recorded-aumid')));
+            expect(result.options.keys, isNot(contains('recorded-permission')));
+            expect(
+              result.options.keys,
+              isNot(contains('recorded-install-method')),
+            );
+          });
+        });
+      });
+
+      group('Given: list の --aumid と --db を指定した引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-14: options は aumid と db だけを持つ', () {
+            final result = parseArgs(_listWithAllOptions);
+
+            expect(result.options, {'aumid': 'app.x', 'db': 'd.sqlite3'});
+          });
+        });
+      });
+
+      group('Given: --db を受け付けるコマンドに --db を指定した引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          for (final row in _linesWithDb) {
+            test(
+              '[Normal] T-WDV-ARG-15-${row.branch}: ${row.args.join(' ')} -> db d.sqlite3',
+              () {
+                final result = parseArgs(row.args);
+
+                expect(result.options['db'], 'd.sqlite3');
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: w5-check の --recorded-* をすべて指定した引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-16: options の recorded-* は指定値を持つ', () {
+            final result = parseArgs(_w5CheckWithAllRecorded);
+
+            expect(result.options['recorded-aumid'], 'app.x');
+            expect(result.options['recorded-permission'], 'user');
+            expect(result.options['recorded-install-method'], 'unpackaged');
+          });
+        });
+      });
+
+      group('Given: add の --batch の値の前後に空白がある引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-18: --batch " b1 " の options は b1 になる', () {
+            final result = parseArgs(_addWithPaddedBatch);
+
+            expect(result.options['batch'], 'b1');
+          });
+        });
+      });
+
+      group('Given: コマンド名が無いか未知の引数列', () {
+        group('When: 異常系', () {
+          for (final row in _invalidCommandNames) {
+            test(
+              '[Error] T-WDV-ARG-08-${row.branch}: ${row.args} -> UsageException',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  throwsA(isA<UsageException>()),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: オプションの形式が不正な引数列', () {
+        group('When: 異常系', () {
+          for (final row in _malformedOptionLines) {
+            test(
+              '[Error] T-WDV-ARG-09-${row.branch}: ${row.args} -> UsageException',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  throwsA(isA<UsageException>()),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: --db を受け付けないコマンドに --db を指定した引数列', () {
+        group('When: 異常系', () {
+          for (final row in _linesWithUnacceptedDb) {
+            test(
+              '[Error] T-WDV-ARG-17-${row.branch}: ${row.args} -> UsageException (unknown --db)',
+              () {
+                expect(() => parseArgs(row.args), _throwsUnknownOption('--db'));
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: add の必須オプションが 1 つ欠けた引数列', () {
+        group('When: 異常系', () {
+          for (final row in _addLinesMissingOption) {
+            test(
+              '[Error] T-WDV-ARG-10-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: cancel の必須オプションが 1 つ欠けた引数列', () {
+        group('When: 異常系', () {
+          for (final row in _cancelLinesMissingOption) {
+            test(
+              '[Error] T-WDV-ARG-11-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: list の必須オプションが 1 つ欠けた引数列', () {
+        group('When: 異常系', () {
+          for (final row in _listLinesMissingOption) {
+            test(
+              '[Error] T-WDV-ARG-12-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: re-register-all の必須オプションが 1 つ欠けた引数列', () {
+        group('When: 異常系', () {
+          for (final row in _reRegisterAllLinesMissingOption) {
+            test(
+              '[Error] T-WDV-ARG-13-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+    });
+  });
+}

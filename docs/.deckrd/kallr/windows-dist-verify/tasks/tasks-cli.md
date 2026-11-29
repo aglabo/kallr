@@ -20,11 +20,11 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target           | Scenarios | Cases | Status      |
-| --------------------- | --------: | ----: | ----------- |
-| T-10: ARG parseArgs   |        38 |    82 | done        |
-| T-11: CLI run()       |        24 |    88 | pending     |
-| T-12: NID normalizeId |         6 |     6 | pending     |
+| Test Target           | Scenarios | Cases | Status  |
+| --------------------- | --------: | ----: | ------- |
+| T-10: ARG parseArgs   |        38 |    82 | done    |
+| T-11: CLI run()       |        24 |    88 | pending |
+| T-12: NID normalizeId |         6 |     6 | pending |
 
 <!-- Status may be: pending | in progress | done -->
 

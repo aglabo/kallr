@@ -6,15 +6,13 @@
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 
-# default: ignore all files
+## ------------------------------------------------------------
+##   default: ignore all files
 *
 
-## Repository Specific
-# Allow Templates (for project-starter-template repo)
-!/templates/
-!/templates/**
+## ---------------------------------------------------------------
+##   General
 
-## General
 # Allow README, LICENSE, CONTRIBUTING
 !**/README*
 !**/LICENSE*
@@ -24,19 +22,11 @@
 !.github/
 !.github/**
 
-# Allow profile (organization README)
-!/profile/
-!/profile/**
-
-# Allow other ignore
-!*ignore
-
 # Allow editorconfig
 !**/.editorconfig
 
 # Allow settings
 !**/settings.json
-
 
 ## Root configs
 !**/package.json
@@ -69,16 +59,6 @@
 !/scripts/**
 !/scripts/**/*.sh
 !/scripts/**/*.ts
-
-# Flutter / Dart workspace
-# details: apps/.gitignore, packages/.gitignore
-!/pubspec.yaml
-!/pubspec.lock
-!/analysis_options.yaml
-!/apps/
-!/apps/**
-!/packages/
-!/packages/**
 
 # Documents
 !/docs/
@@ -115,14 +95,29 @@
 !.vscode/cspell*/**
 
 
-##  Git
-# allow all gitignore
-!**/.gitignore
-
 ## ------------------------------------------------------------
 ## Project Specific: allow all files in the project directories
+
+# Flutter / Dart workspace
+# details: apps/.gitignore, packages/.gitignore
+!/pubspec.yaml
+!/pubspec.lock
+!/analysis_options.yaml
+!/apps/
+!/apps/**
+!/packages/
+!/packages/**
+
+#   Dart / Flutter (workspace root; per-app rules: apps/.gitignore, packages/.gitignore)
+/.dart_tool/
+/build/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+
+# Proof of Concept
 !/poc/
 !/poc/**
+
 
 ## ------------------------------------------------------------
 ##  Re-exclude: secrets and generated files
@@ -176,11 +171,10 @@ thumbs.db
 **/node_modules/
 **/.pnpm-store/
 
-#   Dart / Flutter (workspace root; per-app rules: apps/.gitignore, packages/.gitignore)
-/.dart_tool/
-/build/
-**/.flutter-plugins
-**/.flutter-plugins-dependencies
 
-#   build artifacts (pnpm run build:windows copies the release bundle to dist/windows)
-/dist/
+## ---------------------------------------------------------------
+##   Allow ignore
+
+# allow all gitignore
+!**/.gitignore
+!**/*ignore

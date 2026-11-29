@@ -20,11 +20,11 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target           | Scenarios | Cases | Status  |
-| --------------------- | --------: | ----: | ------- |
-| T-10: ARG parseArgs   |        38 |    82 | done    |
-| T-11: CLI run()       |        24 |    88 | pending |
-| T-12: NID normalizeId |         6 |     6 | pending |
+| Test Target           | Scenarios | Cases | Status      |
+| --------------------- | --------: | ----: | ----------- |
+| T-10: ARG parseArgs   |        38 |    82 | done        |
+| T-11: CLI run()       |        24 |    88 | in progress |
+| T-12: NID normalizeId |         6 |     6 | pending     |
 
 <!-- Status may be: pending | in progress | done -->
 
@@ -534,110 +534,110 @@ version: 1.0.0
 
 #### T-11-01: 各コマンドの正常終了
 
-- [ ] **T-11-01-01**: add が成功して 0 を返す
+- [x] **T-11-01-01**: add が成功して 0 を返す
   - Target: `run`
   - Scenario: Given 通知できる Mock の env と有効な add の引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-02**: cancel が成功して 0 を返す
+- [x] **T-11-01-02**: cancel が成功して 0 を返す
   - Target: `run`
   - Scenario: Given 対応表に (b1, a1) がある状態と `cancel --batch b1 --alarm a1 --aumid app.x`, When `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-03**: list が成功して 0 を返す
+- [x] **T-11-01-03**: list が成功して 0 を返す
   - Target: `run`
   - Scenario: Given 対応表に 1 件ある状態と `list --aumid app.x`, When `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-04**: re-register-all が失敗なしで 0 を返す
+- [x] **T-11-01-04**: re-register-all が失敗なしで 0 を返す
   - Target: `run`
   - Scenario: Given 通知できる env と、登録対象 1 件が成功する Fake scheduler, When `re-register-all --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-05**: show が ok 真で 0 を返す
+- [x] **T-11-01-05**: show が ok 真で 0 を返す
   - Target: `run`
   - Scenario: Given `env.check` が `ok == true` を返す Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-06**: register-reg が成功して 0 を返す
+- [x] **T-11-01-06**: register-reg が成功して 0 を返す
   - Target: `run`
   - Scenario: Given `env.register` が成功する Mock, When `register-reg --aumid app.x --display-name Kallr` で `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-07**: unregister-reg が成功して 0 を返す
+- [x] **T-11-01-07**: unregister-reg が成功して 0 を返す
   - Target: `run`
   - Scenario: Given 登録が存在する Mock の env, When `unregister-reg --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-08**: w5-check が全欄一致で 0 を返す
+- [x] **T-11-01-08**: w5-check が全欄一致で 0 を返す
   - Target: `run`
   - Scenario: Given AUMID が登録済みで権限が `user` の Mock と `w5-check --aumid app.x --recorded-aumid app.x --recorded-permission user --recorded-install-method unpackaged`, When `run` を呼ぶ
   - Expected: Then 終了コードが 0 である (ENV-R-019)
 
 #### T-11-02: add の標準出力
 
-- [ ] **T-11-02-01**: 成功時に新しい Tag だけを 1 行で出す
+- [x] **T-11-02-01**: 成功時に新しい Tag だけを 1 行で出す
   - Target: `run`
   - Scenario: Given 成功する add と Tag `T1` を返す Fake, When `run` を呼ぶ
   - Expected: Then `out` の内容が Tag と改行の 1 行だけである
 
 #### T-11-03: openStore に渡す保存先
 
-- [ ] **T-11-03-01**: add が `--db` の値で openStore を呼ぶ
+- [x] **T-11-03-01**: add が `--db` の値で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given 有効な add の引数に `--db d1.sqlite3`, When `run` を呼ぶ
   - Expected: Then `openStore` が `d1.sqlite3` を受け取って 1 回呼ばれる (IDX-DD-11)
 
-- [ ] **T-11-03-02**: add で `--db` を省略すると既定の保存先で openStore を呼ぶ
+- [x] **T-11-03-02**: add で `--db` を省略すると既定の保存先で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given `--db` を含まない有効な add の引数, When `run` を呼ぶ
   - Expected: Then `openStore` が既定の保存先 (`defaultDbPath` の値) を受け取って呼ばれる
 
-- [ ] **T-11-03-03**: cancel が `--db` の値で openStore を呼ぶ
+- [x] **T-11-03-03**: cancel が `--db` の値で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given `cancel --batch b1 --alarm a1 --aumid app.x --db d2.sqlite3`, When `run` を呼ぶ
   - Expected: Then `openStore` が `d2.sqlite3` を受け取って呼ばれる
 
-- [ ] **T-11-03-04**: list が `--db` の値で openStore を呼ぶ
+- [x] **T-11-03-04**: list が `--db` の値で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given `list --aumid app.x --db d3.sqlite3`, When `run` を呼ぶ
   - Expected: Then `openStore` が `d3.sqlite3` を受け取って呼ばれる
 
-- [ ] **T-11-03-05**: re-register-all が `--db` の値で openStore を呼ぶ
+- [x] **T-11-03-05**: re-register-all が `--db` の値で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given `re-register-all --aumid app.x --db d4.sqlite3`, When `run` を呼ぶ
   - Expected: Then `openStore` が `d4.sqlite3` を受け取って呼ばれる
 
 #### T-11-04: add の依存の受け渡し
 
-- [ ] **T-11-04-01**: add が `env.check` を 1 回呼ぶ
+- [x] **T-11-04-01**: add が `env.check` を 1 回呼ぶ
   - Target: `run`
   - Scenario: Given 通知できる Mock の env と有効な add の引数, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回呼ばれる (IDX-R-001)
 
-- [ ] **T-11-04-02**: `--aumid` の値で schedulerFor を呼ぶ
+- [x] **T-11-04-02**: `--aumid` の値で schedulerFor を呼ぶ
   - Target: `run`
   - Scenario: Given `--aumid app.x` を含む有効な add の引数, When `run` を呼ぶ
   - Expected: Then `schedulerFor` が `app.x` を受け取って呼ばれる
 
 #### T-11-05: list の出力書式
 
-- [ ] **T-11-05-01**: ok の 1 件が、タブ区切りの 1 行 6 項目になる
+- [x] **T-11-05-01**: ok の 1 件が、タブ区切りの 1 行 6 項目になる
   - Target: `run`
   - Scenario: Given 状態が ok の 1 件 (batchId=b1、alarmId=a1、Tag=T1、title=t) を返す list, When `run` を呼ぶ
   - Expected: Then `out` が 1 行で、タブ区切りの `batchId`、`alarmId`、`tag`、通知時刻、`title`、状態 `ok` をこの順に持つ (SCH-R-032)
 
-- [ ] **T-11-05-02**: 通知時刻がローカルのオフセット付き ISO 8601 になる
+- [x] **T-11-05-02**: 通知時刻がローカルのオフセット付き ISO 8601 になる
   - Target: `run`
   - Scenario: Given 通知時刻が 2026-12-01T09:00 (ローカル) の ok の 1 件, When `list` で `run` を呼ぶ
   - Expected: Then 4 番目の項目がオフセット付きの ISO 8601 (例 `2026-12-01T09:00:00.000+09:00`) である
 
-- [ ] **T-11-05-03**: orphan の batchId・alarmId・title が `-` になる
+- [x] **T-11-05-03**: orphan の batchId・alarmId・title が `-` になる
   - Target: `run`
   - Scenario: Given 状態が orphan の 1 件 (対応表に行が無い), When `list` で `run` を呼ぶ
   - Expected: Then 1 番目、2 番目、5 番目の項目 (`batchId`、`alarmId`、`title`) が `-` で、Tag と状態 `orphan` は出力される
 
-- [ ] **T-11-05-04**: stale の通知時刻が対応表の値になる
+- [x] **T-11-05-04**: stale の通知時刻が対応表の値になる
   - Target: `run`
   - Scenario: Given 状態が stale の 1 件 (予約一覧に無く、対応表の `at` が 2026-12-01T09:00), When `list` で `run` を呼ぶ
   - Expected: Then 4 番目の項目が対応表の `at` の値で、状態が `stale` である
@@ -661,24 +661,24 @@ version: 1.0.0
 
 #### T-11-07: show の出力書式
 
-- [ ] **T-11-07-01**: 5 行を決まった順で出す
+- [x] **T-11-07-01**: 5 行を決まった順で出す
   - Target: `run`
   - Scenario: Given 登録済み、DisplayName あり、setting が `enabled`、ok 真の Availability, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then `out` が `registered: true`、`displayNameSet: true`、`setting: enabled`、`ok: true`、`reason: ...` の順の 5 行である
 
-- [ ] **T-11-07-02**: setting の行に列挙値の名前が出る
+- [x] **T-11-07-02**: setting の行に列挙値の名前が出る
   - Target: `run`
   - Scenario: Given setting が `disabledForUser` の Availability, When `show` で `run` を呼ぶ
   - Expected: Then `setting: disabledForUser` の行が出る
 
 #### T-11-08: w5-check の出力書式
 
-- [ ] **T-11-08-01**: AUMID 欄が `field: status (recorded=..., observed=...)` の形で出る
+- [x] **T-11-08-01**: AUMID 欄が `field: status (recorded=..., observed=...)` の形で出る
   - Target: `run`
   - Scenario: Given 記録した AUMID が登録済みで一致する Mock, When `w5-check` で `run` を呼ぶ
   - Expected: Then AUMID 欄の行が `aumid: <status> (recorded=app.x, observed=...)` の書式で出る
 
-- [ ] **T-11-08-02**: install-method 欄が `not checked` と表示される
+- [x] **T-11-08-02**: install-method 欄が `not checked` と表示される
   - Target: `run`
   - Scenario: Given `--recorded-install-method unpackaged` を含む w5-check の引数, When `run` を呼ぶ
   - Expected: Then install-method 欄の行に `not checked` が出て、記録した値 `unpackaged` も表示される

@@ -21,19 +21,21 @@ const _commandOptions = <String, _CommandOptions>{
   'cancel': (mandatory: {'batch', 'alarm', 'aumid'}, optional: {'db'}),
   'list': (mandatory: {'aumid'}, optional: {'db'}),
   're-register-all': (mandatory: {'aumid'}, optional: {'db'}),
-  'show': (mandatory: {}, optional: {'aumid'}),
-  'register-reg': (mandatory: {}, optional: {'aumid', 'display-name'}),
-  'unregister-reg': (mandatory: {}, optional: {'aumid'}),
+  'show': (mandatory: {'aumid'}, optional: {}),
+  'register-reg': (mandatory: {'aumid', 'display-name'}, optional: {}),
+  'unregister-reg': (mandatory: {'aumid'}, optional: {}),
   'w5-check': (
-    mandatory: {},
+    mandatory: {'aumid'},
     optional: {
-      'aumid',
       'recorded-aumid',
       'recorded-permission',
       'recorded-install-method',
     },
   ),
 };
+
+/// Mandatory option names (without `--`) whose empty value counts as missing.
+const _nonEmptyOptions = <String>{'batch', 'alarm', 'aumid', 'display-name'};
 
 /// Command line split into the command name and its options.
 final class ParsedArgs {
@@ -53,7 +55,9 @@ final class ParsedArgs {
 /// as `--name=value`, which is split at the first `=`. The word after `--name`
 /// is its value even if it starts with `--`. Every value is stored without
 /// surrounding whitespace; inner whitespace is kept. Required options are
-/// checked, per command, after all arguments are read.
+/// checked, per command, after all arguments are read; a required `--batch`,
+/// `--alarm`, `--aumid` or `--display-name` that is empty once trimmed counts as
+/// missing.
 ///
 /// Throws [UsageException] when [args] is empty or its first argument is not a
 /// known command name, and for an option the command does not accept, a
@@ -72,15 +76,24 @@ ParsedArgs parseArgs(List<String> args) {
     ...spec.mandatory,
     ...spec.optional,
   });
-  _checkMandatory(spec.mandatory, given: options.keys);
+  _checkMandatory(spec.mandatory, given: options);
   return ParsedArgs(command, options);
 }
 
-/// Checks that every option of [mandatory] is in [given].
+/// Checks that every option of [mandatory] is in [given], the option values
+/// keyed by name. An option of [_nonEmptyOptions] with an empty value is
+/// missing too.
 ///
 /// Throws [UsageException] naming the first one that is missing.
-void _checkMandatory(Set<String> mandatory, {required Iterable<String> given}) {
-  final missing = mandatory.where((name) => !given.contains(name));
+void _checkMandatory(
+  Set<String> mandatory, {
+  required Map<String, String> given,
+}) {
+  final missing = mandatory.where(
+    (name) =>
+        !given.containsKey(name) ||
+        (_nonEmptyOptions.contains(name) && given[name]!.isEmpty),
+  );
   if (missing.isNotEmpty) {
     throw UsageException('missing required option: --${missing.first}');
   }

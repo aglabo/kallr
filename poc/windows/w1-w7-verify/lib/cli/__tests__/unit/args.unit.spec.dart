@@ -40,11 +40,16 @@ const _addWithAllOptions = <String>[
 /// `w5-check` command line with only the required `--aumid` and no `--recorded-*`.
 const _w5CheckWithRequiredOnly = <String>['w5-check', '--aumid', 'app.x'];
 
-/// `w5-check` command line with `--aumid` and every `--recorded-*`.
-const _w5CheckWithAllRecorded = <String>[
+/// `w5-check` command line with `--aumid` and `--recorded-aumid`.
+const _w5CheckWithRecordedAumid = <String>[
   ..._w5CheckWithRequiredOnly,
   '--recorded-aumid',
   'app.x',
+];
+
+/// `w5-check` command line with `--aumid` and every `--recorded-*`.
+const _w5CheckWithAllRecorded = <String>[
+  ..._w5CheckWithRecordedAumid,
   '--recorded-permission',
   'user',
   '--recorded-install-method',
@@ -62,6 +67,18 @@ const _cancelWithRequiredOptions = <String>[
   'app.x',
 ];
 
+/// `cancel` command line giving the options of [_cancelWithRequiredOptions] in
+/// the reverse order.
+const _cancelWithReversedOptions = <String>[
+  'cancel',
+  '--aumid',
+  'app.x',
+  '--alarm',
+  'a1',
+  '--batch',
+  'b1',
+];
+
 /// `list` command line with only the required `--aumid` and no `--db`.
 const _listWithRequiredOptions = <String>['list', '--aumid', 'app.x'];
 
@@ -75,6 +92,25 @@ const _listWithAllOptions = <String>[
 /// `re-register-all` command line with only the required `--aumid` and no `--db`.
 const _reRegisterAllWithRequiredOptions = <String>[
   're-register-all',
+  '--aumid',
+  'app.x',
+];
+
+/// `show` command line with only the required `--aumid`.
+const _showWithRequiredOptions = <String>['show', '--aumid', 'app.x'];
+
+/// `register-reg` command line with every required option.
+const _registerRegWithRequiredOptions = <String>[
+  'register-reg',
+  '--aumid',
+  'app.x',
+  '--display-name',
+  'Kallr',
+];
+
+/// `unregister-reg` command line with every required option.
+const _unregisterRegWithRequiredOptions = <String>[
+  'unregister-reg',
   '--aumid',
   'app.x',
 ];
@@ -132,19 +168,19 @@ const _requiredOptionCommands = <_ParseCase>[
   ),
   (
     branch: '04',
-    args: ['show', '--aumid', 'app.x'],
+    args: _showWithRequiredOptions,
     command: 'show',
     options: {'aumid': 'app.x'},
   ),
   (
     branch: '05',
-    args: ['register-reg', '--aumid', 'app.x', '--display-name', 'Kallr'],
+    args: _registerRegWithRequiredOptions,
     command: 'register-reg',
     options: {'aumid': 'app.x', 'display-name': 'Kallr'},
   ),
   (
     branch: '06',
-    args: ['unregister-reg', '--aumid', 'app.x'],
+    args: _unregisterRegWithRequiredOptions,
     command: 'unregister-reg',
     options: {'aumid': 'app.x'},
   ),
@@ -185,24 +221,14 @@ const _malformedOptionLines = <_RejectCase>[
 
 /// Command lines giving `--db` to a command that does not accept it.
 const _linesWithUnacceptedDb = <_RejectCase>[
-  (branch: '01', args: ['show', '--aumid', 'app.x', '--db', 'x.db']),
-  (
-    branch: '02',
-    args: [
-      'register-reg',
-      '--aumid',
-      'app.x',
-      '--display-name',
-      'N',
-      '--db',
-      'x.db',
-    ],
-  ),
-  (branch: '03', args: ['unregister-reg', '--aumid', 'app.x', '--db', 'x.db']),
+  (branch: '01', args: [..._showWithRequiredOptions, '--db', 'x.db']),
+  (branch: '02', args: [..._registerRegWithRequiredOptions, '--db', 'x.db']),
+  (branch: '03', args: [..._unregisterRegWithRequiredOptions, '--db', 'x.db']),
   (branch: '04', args: [..._w5CheckWithRequiredOnly, '--db', 'x.db']),
 ];
 
-/// One table row: an input lacking the required option `missing`, with its test ID branch.
+/// One table row: an input in which the required option `missing` is absent or
+/// counts as absent, with its test ID branch.
 typedef _MissingOptionCase = ({
   String branch,
   List<String> args,
@@ -218,19 +244,29 @@ List<String> _without(List<String> line, String option) {
   return [...line.take(position), ...line.skip(position + 2)];
 }
 
+/// Returns the command line [line] with [option] (with `--`) and the value that
+/// follows it replaced by [words], at the position [option] has in [line].
+///
+/// Throws [RangeError] when [option] is not in [line].
+List<String> _replacing(List<String> line, String option, List<String> words) {
+  final position = line.indexOf(option);
+  return [...line.take(position), ...words, ...line.skip(position + 2)];
+}
+
 /// Returns the `add` command line with every required option and no `--db`,
 /// with [option] (with `--`) and its value replaced by [words], at the position
 /// [option] has in that line.
 ///
 /// Throws [RangeError] when [option] is not a required option of `add`.
-List<String> _addReplacing(String option, List<String> words) {
-  final position = _addWithRequiredOptions.indexOf(option);
-  return [
-    ..._addWithRequiredOptions.take(position),
-    ...words,
-    ..._addWithRequiredOptions.skip(position + 2),
-  ];
-}
+List<String> _addReplacing(String option, List<String> words) =>
+    _replacing(_addWithRequiredOptions, option, words);
+
+/// Returns the command line [line] giving [option] (with `--`) the value [value]
+/// in the `--name value` form, at the position [option] has in [line].
+///
+/// Throws [RangeError] when [option] is not in [line].
+List<String> _withValue(List<String> line, String option, String value) =>
+    _replacing(line, option, [option, value]);
 
 /// Returns the `add` command line with every required option and no `--db`,
 /// giving [option] (with `--`) the value [value] in the `--name value` form, at
@@ -238,7 +274,7 @@ List<String> _addReplacing(String option, List<String> words) {
 ///
 /// Throws [RangeError] when [option] is not a required option of `add`.
 List<String> _addWithValue(String option, String value) =>
-    _addReplacing(option, [option, value]);
+    _withValue(_addWithRequiredOptions, option, value);
 
 /// `add` command line giving `--title` the value `a=b` in the `--name=value`
 /// form.
@@ -265,6 +301,12 @@ final _addWithPaddedTitle = _addWithValue('--title', ' t ');
 
 /// `add` command line giving `--at` a value with surrounding whitespace.
 final _addWithPaddedAt = _addWithValue('--at', ' 2026-12-01T09:00:00+09:00 ');
+
+/// `add` command line giving `--title` a value of Japanese text and an emoji.
+final _addWithNonAsciiTitle = _addWithValue('--title', '会議🔔');
+
+/// `add` command line giving `--title` a value with inner whitespace.
+final _addWithSpacedTitle = _addWithValue('--title', 'a b');
 
 /// `list` command line giving `--db` a value with surrounding whitespace.
 const _listWithPaddedDb = <String>[
@@ -307,6 +349,14 @@ const _w5CheckWithPaddedRecordedInstallMethod = <String>[
   ' unpackaged ',
 ];
 
+/// `w5-check` command line giving `--recorded-aumid` a value of only
+/// whitespace.
+const _w5CheckWithBlankRecordedAumid = <String>[
+  ..._w5CheckWithRequiredOnly,
+  '--recorded-aumid',
+  '   ',
+];
+
 /// Returns a table row with test ID branch [branch], whose `args` are [line]
 /// without the required option [missing] (with `--`) and its value.
 ///
@@ -341,6 +391,55 @@ final _listLinesMissingOption = <_MissingOptionCase>[
 /// `re-register-all` command lines each lacking one required option, without `--db`.
 final _reRegisterAllLinesMissingOption = <_MissingOptionCase>[
   _missingOptionCase('01', _reRegisterAllWithRequiredOptions, '--aumid'),
+];
+
+/// `show` command lines each lacking one required option.
+final _showLinesMissingOption = <_MissingOptionCase>[
+  _missingOptionCase('01', _showWithRequiredOptions, '--aumid'),
+];
+
+/// `register-reg` command lines each lacking one required option.
+final _registerRegLinesMissingOption = <_MissingOptionCase>[
+  _missingOptionCase('01', _registerRegWithRequiredOptions, '--aumid'),
+  _missingOptionCase('02', _registerRegWithRequiredOptions, '--display-name'),
+];
+
+/// `unregister-reg` command lines each lacking one required option.
+final _unregisterRegLinesMissingOption = <_MissingOptionCase>[
+  _missingOptionCase('01', _unregisterRegWithRequiredOptions, '--aumid'),
+];
+
+/// `w5-check` command lines each lacking one required option, with a
+/// `--recorded-aumid` that does not stand in for `--aumid`.
+final _w5CheckLinesMissingOption = <_MissingOptionCase>[
+  _missingOptionCase('01', _w5CheckWithRecordedAumid, '--aumid'),
+];
+
+/// Command lines each giving one identifier or the display name a value that is
+/// empty once surrounding whitespace is removed.
+final _linesWithBlankValue = <_MissingOptionCase>[
+  (branch: '01', args: _addWithValue('--batch', ''), missing: '--batch'),
+  (branch: '02', args: _addWithValue('--batch', '   '), missing: '--batch'),
+  (
+    branch: '03',
+    args: _withValue(_cancelWithRequiredOptions, '--alarm', '   '),
+    missing: '--alarm',
+  ),
+  (
+    branch: '04',
+    args: _withValue(_listWithRequiredOptions, '--aumid', '   '),
+    missing: '--aumid',
+  ),
+  (
+    branch: '05',
+    args: _withValue(_registerRegWithRequiredOptions, '--display-name', '   '),
+    missing: '--display-name',
+  ),
+  (
+    branch: '06',
+    args: _addReplacing('--batch', ['--batch=']),
+    missing: '--batch',
+  ),
 ];
 
 /// Returns a matcher for a call that throws [UsageException] whose message
@@ -592,6 +691,53 @@ void main() {
         });
       });
 
+      group('Given: add の --title の値が非 ASCII の文字を含む引数列', () {
+        group('When: エッジケース', () {
+          test('[Edge] T-WDV-ARG-36: --title 会議🔔 の options は 会議🔔 になる', () {
+            final result = parseArgs(_addWithNonAsciiTitle);
+
+            expect(result.options['title'], '会議🔔');
+          });
+        });
+      });
+
+      group('Given: add の --title の値が内部に空白を含む引数列', () {
+        group('When: エッジケース', () {
+          test('[Edge] T-WDV-ARG-37: --title "a b" の options は a b になる', () {
+            final result = parseArgs(_addWithSpacedTitle);
+
+            expect(result.options['title'], 'a b');
+          });
+        });
+      });
+
+      group('Given: w5-check の任意オプションの値が空白だけの引数列', () {
+        group('When: エッジケース', () {
+          test(
+            '[Edge] T-WDV-ARG-38: --recorded-aumid "   " の options は空文字になる',
+            () {
+              final result = parseArgs(_w5CheckWithBlankRecordedAumid);
+
+              expect(result.options['recorded-aumid'], '');
+            },
+          );
+        });
+      });
+
+      group('Given: cancel のオプションを逆の順に指定した引数列', () {
+        group('When: エッジケース', () {
+          test('[Edge] T-WDV-ARG-39: --aumid, --alarm, --batch の順でも options は同じになる', () {
+            final result = parseArgs(_cancelWithReversedOptions);
+
+            expect(result.options, {
+              'batch': 'b1',
+              'alarm': 'a1',
+              'aumid': 'app.x',
+            });
+          });
+        });
+      });
+
       group('Given: コマンド名が無いか未知の引数列', () {
         group('When: 異常系', () {
           for (final row in _invalidCommandNames) {
@@ -690,6 +836,86 @@ void main() {
           for (final row in _reRegisterAllLinesMissingOption) {
             test(
               '[Error] T-WDV-ARG-13-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: show の必須オプションが 1 つ欠けた引数列', () {
+        group('When: 異常系', () {
+          for (final row in _showLinesMissingOption) {
+            test(
+              '[Error] T-WDV-ARG-31-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: register-reg の必須オプションが 1 つ欠けた引数列', () {
+        group('When: 異常系', () {
+          for (final row in _registerRegLinesMissingOption) {
+            test(
+              '[Error] T-WDV-ARG-32-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: unregister-reg の必須オプションが 1 つ欠けた引数列', () {
+        group('When: 異常系', () {
+          for (final row in _unregisterRegLinesMissingOption) {
+            test(
+              '[Error] T-WDV-ARG-33-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: w5-check の必須オプションが 1 つ欠けた引数列', () {
+        group('When: 異常系', () {
+          for (final row in _w5CheckLinesMissingOption) {
+            test(
+              '[Error] T-WDV-ARG-34-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsMissingOption(row.missing),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: 識別子か表示名のオプション 1 つの値が空か空白だけの引数列', () {
+        group('When: エッジケース', () {
+          for (final row in _linesWithBlankValue) {
+            test(
+              '[Edge] T-WDV-ARG-35-${row.branch}: ${row.args} -> UsageException (missing ${row.missing})',
               () {
                 expect(
                   () => parseArgs(row.args),

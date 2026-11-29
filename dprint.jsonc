@@ -1,10 +1,11 @@
-// src: ./dprint.jsonc
+// src: dprint.jsonc
 // @(#) : dprint configuration for project formatting
 //
 // Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 //
 // This software is released under the MIT License.
 // https://opensource.org/licenses/MIT
+
 {
   "$schema": "https://dprint.dev/schemas/v0.json",
   // Global settings
@@ -14,18 +15,20 @@
   "newLineKind": "lf",
   // Include/Exclude patterns
   "includes": [
-    // Programming languages
+    // --  Programming languages
+    // typescript/javascript
     "**/*.js",
     "**/*.ts",
-    "**/*.cs",
-    "**/*.cpp",
-    // Config files
+    // shell
+    "**/*.sh",
+    "**/*.bash",
+    // --  Config files
     "**/*.json",
     "**/*.jsonc",
     "**/*.yml",
     "**/*.yaml",
     "**/*.toml",
-    // Documents
+    // --  Documents
     "**/*.md",
     "**/*.mdx",
   ],
@@ -35,6 +38,8 @@
     "**/lib/**",
     "**/module/**",
     "**/dist/**",
+    // ShellSpec files (shfmt flattens Describe/It/End block indentation)
+    "**/*.spec.sh",
     // lock files
     "**/*lock",
     "**lock.*",
@@ -49,10 +54,9 @@
     "npm:@dprint/markdown@0.29.0",
     "npm:dprint-plugin-yaml@0.6.0",
     "npm:@dprint/toml@0.10.0",
-    "npm:@dprint/clang-format@0.3.1",
-    "npm:@dprint/roslyn@0.24.1",
+    "npm:@dprint/shfmt@0.2.0",
   ],
-  // Language-specific settings
+  // -- Language-specific settings
   "typescript": {
     "indentWidth": 2,
     "useTabs": false,
@@ -61,6 +65,14 @@
     "useBraces": "always",
     "arrowFunction.useParentheses": "force",
     "trailingCommas": "onlyMultiLine",
+  },
+  "shfmt": {
+    "binaryNextLine": true,
+    "switchCaseIndent": true,
+    "spaceRedirects": true,
+    "simplify": true,
+    "functionNextLine": false,
+    "minify": false,
   },
   "json": {},
   "markdown": {

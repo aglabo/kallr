@@ -218,13 +218,93 @@ List<String> _without(List<String> line, String option) {
   return [...line.take(position), ...line.skip(position + 2)];
 }
 
-/// `add` command line giving `--batch` a value with surrounding whitespace, in
-/// the `--name value` form.
-final _addWithPaddedBatch = <String>[
-  'add',
-  '--batch',
-  ' b1 ',
-  ..._without(_addWithRequiredOptions, '--batch').skip(1),
+/// Returns the `add` command line with every required option and no `--db`,
+/// with [option] (with `--`) and its value replaced by [words], at the position
+/// [option] has in that line.
+///
+/// Throws [RangeError] when [option] is not a required option of `add`.
+List<String> _addReplacing(String option, List<String> words) {
+  final position = _addWithRequiredOptions.indexOf(option);
+  return [
+    ..._addWithRequiredOptions.take(position),
+    ...words,
+    ..._addWithRequiredOptions.skip(position + 2),
+  ];
+}
+
+/// Returns the `add` command line with every required option and no `--db`,
+/// giving [option] (with `--`) the value [value] in the `--name value` form, at
+/// the position [option] has in that line.
+///
+/// Throws [RangeError] when [option] is not a required option of `add`.
+List<String> _addWithValue(String option, String value) =>
+    _addReplacing(option, [option, value]);
+
+/// `add` command line giving `--title` the value `a=b` in the `--name=value`
+/// form.
+final _addWithEqualsFormTitle = _addReplacing('--title', ['--title=a=b']);
+
+/// `add` command line giving `--title` the value `a=b` in the `--name value`
+/// form.
+final _addWithEqualsInTitle = _addWithValue('--title', 'a=b');
+
+/// `add` command line giving `--batch` a value with surrounding whitespace.
+final _addWithPaddedBatch = _addWithValue('--batch', ' b1 ');
+
+/// `add` command line giving `--alarm` a value with surrounding whitespace.
+final _addWithPaddedAlarm = _addWithValue('--alarm', ' a1 ');
+
+/// `add` command line giving `--aumid` a value with surrounding whitespace.
+final _addWithPaddedAumid = _addWithValue('--aumid', ' app.x ');
+
+/// `add` command line giving `--title` a value that starts with `--`.
+final _addWithDashedTitle = _addWithValue('--title', '--foo');
+
+/// `add` command line giving `--title` a value with surrounding whitespace.
+final _addWithPaddedTitle = _addWithValue('--title', ' t ');
+
+/// `add` command line giving `--at` a value with surrounding whitespace.
+final _addWithPaddedAt = _addWithValue('--at', ' 2026-12-01T09:00:00+09:00 ');
+
+/// `list` command line giving `--db` a value with surrounding whitespace.
+const _listWithPaddedDb = <String>[
+  ..._listWithRequiredOptions,
+  '--db',
+  ' d.sqlite3 ',
+];
+
+/// `register-reg` command line giving `--display-name` a value with surrounding
+/// whitespace.
+const _registerRegWithPaddedDisplayName = <String>[
+  'register-reg',
+  '--aumid',
+  'app.x',
+  '--display-name',
+  ' Kallr ',
+];
+
+/// `w5-check` command line giving `--recorded-aumid` a value with surrounding
+/// whitespace.
+const _w5CheckWithPaddedRecordedAumid = <String>[
+  ..._w5CheckWithRequiredOnly,
+  '--recorded-aumid',
+  ' app.x ',
+];
+
+/// `w5-check` command line giving `--recorded-permission` a value with
+/// surrounding whitespace.
+const _w5CheckWithPaddedRecordedPermission = <String>[
+  ..._w5CheckWithRequiredOnly,
+  '--recorded-permission',
+  ' user ',
+];
+
+/// `w5-check` command line giving `--recorded-install-method` a value with
+/// surrounding whitespace.
+const _w5CheckWithPaddedRecordedInstallMethod = <String>[
+  ..._w5CheckWithRequiredOnly,
+  '--recorded-install-method',
+  ' unpackaged ',
 ];
 
 /// Returns a table row with test ID branch [branch], whose `args` are [line]
@@ -334,6 +414,12 @@ void main() {
 
             expect(result.options, {'aumid': 'app.x'});
           });
+
+          test('[Normal] T-WDV-ARG-22: --title=a=b の options は a=b になる', () {
+            final result = parseArgs(_addWithEqualsFormTitle);
+
+            expect(result.options['title'], 'a=b');
+          });
         });
       });
 
@@ -411,12 +497,97 @@ void main() {
         });
       });
 
-      group('Given: add の --batch の値の前後に空白がある引数列', () {
+      group('Given: add の識別子オプション 1 つの値の前後に空白がある引数列', () {
         group('When: parseArgs を呼ぶ', () {
           test('[Normal] T-WDV-ARG-18: --batch " b1 " の options は b1 になる', () {
             final result = parseArgs(_addWithPaddedBatch);
 
             expect(result.options['batch'], 'b1');
+          });
+
+          test('[Normal] T-WDV-ARG-19: --alarm " a1 " の options は a1 になる', () {
+            final result = parseArgs(_addWithPaddedAlarm);
+
+            expect(result.options['alarm'], 'a1');
+          });
+
+          test(
+            '[Normal] T-WDV-ARG-20: --aumid " app.x " の options は app.x になる',
+            () {
+              final result = parseArgs(_addWithPaddedAumid);
+
+              expect(result.options['aumid'], 'app.x');
+            },
+          );
+        });
+      });
+
+      group('Given: 識別子以外のオプション 1 つの値の前後に空白がある引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-24: --title " t " の options は t になる', () {
+            final result = parseArgs(_addWithPaddedTitle);
+
+            expect(result.options['title'], 't');
+          });
+
+          test('[Normal] T-WDV-ARG-25: --at " 2026-12-01T09:00:00+09:00 " の options は 2026-12-01T09:00:00+09:00 になる', () {
+            final result = parseArgs(_addWithPaddedAt);
+
+            expect(result.options['at'], '2026-12-01T09:00:00+09:00');
+          });
+
+          test('[Normal] T-WDV-ARG-26: --db " d.sqlite3 " の options は d.sqlite3 になる', () {
+            final result = parseArgs(_listWithPaddedDb);
+
+            expect(result.options['db'], 'd.sqlite3');
+          });
+
+          test('[Normal] T-WDV-ARG-27: --display-name " Kallr " の options は Kallr になる', () {
+            final result = parseArgs(_registerRegWithPaddedDisplayName);
+
+            expect(result.options['display-name'], 'Kallr');
+          });
+
+          test('[Normal] T-WDV-ARG-28: --recorded-aumid " app.x " の options は app.x になる', () {
+            final result = parseArgs(_w5CheckWithPaddedRecordedAumid);
+
+            expect(result.options['recorded-aumid'], 'app.x');
+          });
+
+          test('[Normal] T-WDV-ARG-29: --recorded-permission " user " の options は user になる', () {
+            final result = parseArgs(_w5CheckWithPaddedRecordedPermission);
+
+            expect(result.options['recorded-permission'], 'user');
+          });
+
+          test('[Normal] T-WDV-ARG-30: --recorded-install-method " unpackaged " の options は unpackaged になる', () {
+            final result = parseArgs(_w5CheckWithPaddedRecordedInstallMethod);
+
+            expect(result.options['recorded-install-method'], 'unpackaged');
+          });
+        });
+      });
+
+      group('Given: add の --title の値が -- で始まる引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test(
+            '[Normal] T-WDV-ARG-21: --title --foo の options は --foo になる',
+            () {
+              final result = parseArgs(_addWithDashedTitle);
+
+              expect(result.options['title'], '--foo');
+              expect(result.options['aumid'], 'app.x');
+            },
+          );
+        });
+      });
+
+      group('Given: add の --title の値が = を含む引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test('[Normal] T-WDV-ARG-23: --title a=b の options は a=b になる', () {
+            final result = parseArgs(_addWithEqualsInTitle);
+
+            expect(result.options['title'], 'a=b');
           });
         });
       });

@@ -7,7 +7,6 @@
 // https://opensource.org/licenses/MIT
 
 import '../errors.dart';
-import '../ids.dart';
 
 /// Option names (without `--`) of one command: those in `mandatory` must be
 /// given, those in `optional` are accepted without a presence check.
@@ -36,10 +35,6 @@ const _commandOptions = <String, _CommandOptions>{
   ),
 };
 
-/// Option names (without `--`) whose value is an identifier: [parseArgs] stores
-/// it normalized with [normalizeId].
-const _identifierOptions = <String>{'batch'};
-
 /// Command line split into the command name and its options.
 final class ParsedArgs {
   const ParsedArgs(this.command, this.options);
@@ -47,8 +42,8 @@ final class ParsedArgs {
   /// Command name (the first argument).
   final String command;
 
-  /// Option values keyed by the option name without `--`. The `--batch` value
-  /// has no surrounding whitespace; other values are as given.
+  /// Option values keyed by the option name without `--`. No value has
+  /// surrounding whitespace; inner whitespace is as given.
   final Map<String, String> options;
 }
 
@@ -56,9 +51,9 @@ final class ParsedArgs {
 ///
 /// The arguments after the command name are read as `--name value` pairs or
 /// as `--name=value`, which is split at the first `=`. The word after `--name`
-/// is its value even if it starts with `--`. The value of `--batch` is stored
-/// without surrounding whitespace. Required options are checked, per command,
-/// after all arguments are read.
+/// is its value even if it starts with `--`. Every value is stored without
+/// surrounding whitespace; inner whitespace is kept. Required options are
+/// checked, per command, after all arguments are read.
 ///
 /// Throws [UsageException] when [args] is empty or its first argument is not a
 /// known command name, and for an option the command does not accept, a
@@ -92,8 +87,8 @@ void _checkMandatory(Set<String> mandatory, {required Iterable<String> given}) {
 }
 
 /// Reads [words] as options, each named in [allowed] and given at most once,
-/// and returns their values keyed by name. The value of an option in
-/// [_identifierOptions] is normalized with [normalizeId].
+/// and returns their values keyed by name, each without surrounding
+/// whitespace.
 ///
 /// Throws [UsageException] for a word in an option position that does not start
 /// with `--`, an unknown or repeated option, or a missing value.
@@ -104,9 +99,7 @@ Map<String, String> _parseOptions(Iterable<String> words, Set<String> allowed) {
     final (name, inlineValue) = _splitOption(rest.current);
     _checkName(name, allowed: allowed, given: options.keys);
     final value = inlineValue ?? _takeValue(rest, name);
-    options[name] = _identifierOptions.contains(name)
-        ? normalizeId(value)
-        : value;
+    options[name] = value.trim();
   }
   return options;
 }

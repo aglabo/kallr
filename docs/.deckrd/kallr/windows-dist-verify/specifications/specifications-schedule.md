@@ -2,7 +2,7 @@
 title: "Design Specification: Windows Distribution Verify (schedule)"
 based-on: requirements.md v1.2.0
 status: Draft
-version: 1.6.0
+version: 1.7.0
 created: "2026-11-20"
 ---
 
@@ -210,7 +210,8 @@ add は、対応表と予約一覧を突き合わせて、「新規」か「置�
   - `--at` はオフセット付きの日時、オフセットの無い日時、または日付のみ。オフセットの無い日時はマシンのローカル時刻として扱う (SCH-DD-04)。日付のみはその日のローカル 00:00:00 として扱う (SCH-DD-17)
   - `--title` は UTF-8 の文字列 (REQ-NF-004)
   - `--aumid` は空でない文字列で、既定値は無い (SCH-DD-11)。add と re-register-all では通知可否の確認に渡す。cancel と list では OS の予約の操作の対象を決める
-  - `--db <path>` は対応表の保存先を差し替える。省略時は既定の保存先を使う (SCH-DD-12)
+  - `--db <path>` は対応表の保存先を差し替える。省略時は既定の保存先を使う (SCH-DD-12)。空または空白だけの値は使い方の誤り (SCH-R-029)
+  - CLI は、各オプションの値の前後の空白を削除して扱う (IDX-DD-14)
   - show / register-reg / unregister-reg / w5-check は本書の対象外 (`specifications-environment.md`)。これらも `--aumid` は必須で、既定値は無い
 
 ### 3.2 出力と終了コード
@@ -397,10 +398,10 @@ SCH-R-014 の成功後は、OS の予約一覧にその Tag の要素が含ま�
 
 ### 4.6 共通の入力と保存先
 
-| Rule ID   | Condition                                                                                 | Outcome                                                                                                                        |
-| --------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| SCH-R-028 | OS に触れるコマンド (add / cancel / list / re-register-all) で `--aumid` が欠落、または空 | 使い方の誤り。終了コード 1。副作用なし。既定値で補わない (SCH-DD-11)。環境系のコマンドも同じ (`specifications-environment.md`) |
-| SCH-R-029 | 対応表を使うコマンドで `--db <path>` の指定がある / 無い                                  | 指定があればその保存先を使う。無ければ既定の保存先 (ユーザーごとのアプリケーションデータ領域の 1 ファイル) を使う (SCH-DD-12)  |
+| Rule ID   | Condition                                                                                 | Outcome                                                                                                                                                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| SCH-R-028 | OS に触れるコマンド (add / cancel / list / re-register-all) で `--aumid` が欠落、または空 | 使い方の誤り。終了コード 1。副作用なし。既定値で補わない (SCH-DD-11)。環境系のコマンドも同じ (`specifications-environment.md`)                                                                                           |
+| SCH-R-029 | 対応表を使うコマンドで `--db <path>` の指定がある / 無い                                  | 指定があればその保存先を使う。無ければ既定の保存先 (ユーザーごとのアプリケーションデータ領域の 1 ファイル) を使う (SCH-DD-12)。指定の値が前後の空白を削除して空なら、使い方の誤り (終了コード 1)。副作用なし (IDX-DD-14) |
 
 ---
 
@@ -412,7 +413,7 @@ SCH-R-014 の成功後は、OS の予約一覧にその Tag の要素が含ま�
 - cancel: SCH-E-17〜SCH-E-19
 - list: SCH-E-30, SCH-E-31
 - re-register-all: SCH-E-21, SCH-E-22, SCH-E-27〜SCH-E-29
-- 対応表と保存先: SCH-E-20, SCH-E-26
+- 対応表と保存先: SCH-E-20, SCH-E-26, SCH-E-34
 - 範囲外の条件: SCH-E-24
 
 | Input                                                                          | Classification                                                                                          | REQ            | Rationale                                                                                               |
@@ -439,7 +440,7 @@ SCH-R-014 の成功後は、OS の予約一覧にその Tag の要素が含ま�
 | SCH-E-20 対応表が壊れている                                                    | エラー (終了コード 2)。作り直さない。SCH-R-027                                                          | REQ-F-020      | 代替値を使わない                                                                                        |
 | SCH-E-21 re-register-all で通知時刻が過去の項目                                | 登録せず一覧に載せ、続行。SCH-R-022                                                                     | REQ-F-012, 020 | SCH-DD-08                                                                                               |
 | SCH-E-22 re-register-all で Tag が既に予約一覧にある項目                       | 何もしない。SCH-R-023                                                                                   | REQ-F-012, 020 | 重複を作らない                                                                                          |
-| SCH-E-23 `--title` に日本語など UTF-8 の文字                                   | そのまま保存し、通知に使う                                                                              | REQ-F-001      | REQ-NF-004                                                                                              |
+| SCH-E-23 `--title` に日本語など UTF-8 の文字                                   | 変換せずに保存し、通知に使う (CLI は前後の空白だけを削除する。IDX-DD-14)                                | REQ-F-001      | REQ-NF-004                                                                                              |
 | SCH-E-24 2 つの CLI を同時に実行                                               | 対象外。結果は保証しない                                                                                | —              | 2.2。保存内容の破損だけをトランザクションで防ぐ                                                         |
 | SCH-E-25 `--aumid` を指定しない (add / cancel / list / re-register-all)        | 使い方の誤り (終了コード 1)。副作用なし。SCH-R-028                                                      | REQ-F-001, 004 | SCH-DD-11。既定値を持たない                                                                             |
 | SCH-E-26 `--db <path>` を指定する                                              | 指定した保存先を、対応表を使うすべてのコマンドで使う。SCH-R-029                                         | REQ-F-020      | SCH-DD-12                                                                                               |
@@ -450,34 +451,35 @@ SCH-R-014 の成功後は、OS の予約一覧にその Tag の要素が含ま�
 | SCH-E-31 list の出力の 1 行                                                    | batchId、alarmId、Tag、通知時刻、title、状態の順。SCH-R-032                                             | REQ-F-020      | 区切りなどの書式は実装で決める                                                                          |
 | SCH-E-32 新しい Tag が、対応表にだけある Tag (発火済み) と同じ                 | 重複として乱数部分を再生成する。SCH-R-007                                                               | REQ-F-017      | SCH-DD-10。予約一覧と対応表の両方と比べる                                                               |
 | SCH-E-33 `--at` が日付のみ (`2026-11-22`)                                      | その日のローカル 00:00:00 として扱う。存在しない日付 (`2026-02-30`) は使い方の誤り。SCH-R-002           | REQ-F-001      | SCH-DD-17。夏時間の扱いは SCH-E-05 と同じ                                                               |
+| SCH-E-34 `--db ""` または空白だけの `--db`                                     | 使い方の誤り (終了コード 1)。副作用なし。SCH-R-029                                                      | REQ-F-020      | IDX-DD-14。省略 (既定の保存先) とは区別する                                                             |
 
 ---
 
 ## 6. 要件との対応
 
-| Requirement ID | Spec Rule                                                                                   | Notes                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| REQ-F-001      | SCH-R-001〜SCH-R-004, SCH-R-007, SCH-R-008, SCH-R-010, SCH-R-011, SCH-R-028, SCH-R-031      | AC-001。SCH-E-01〜SCH-E-06, SCH-E-14〜SCH-E-16, SCH-E-23, SCH-E-25, SCH-E-33                      |
-| REQ-F-004      | SCH-R-012〜SCH-R-015, SCH-R-028, SCH-R-030                                                  | AC-003。SCH-E-17〜SCH-E-19, SCH-E-25                                                              |
-| REQ-F-005      | SCH-R-005, SCH-R-009, SCH-R-010, SCH-R-030, 3.5                                             | AC-006。SCH-E-07, SCH-E-09〜SCH-E-13, SCH-E-30                                                    |
-| REQ-F-006      | SCH-R-006                                                                                   | AC-007。SCH-E-08                                                                                  |
-| REQ-F-020      | SCH-R-008, SCH-R-009, SCH-R-013, SCH-R-021〜SCH-R-027, SCH-R-029, SCH-R-032, SCH-R-033, 3.3 | AC-003, AC-006。SCH-E-11, SCH-E-12, SCH-E-18, SCH-E-20〜SCH-E-22, SCH-E-26, SCH-E-30, SCH-E-31    |
-| REQ-F-002      | SCH-R-003 (呼び出し順序のみ)                                                                | Covered in: `specifications-environment.md`                                                       |
-| REQ-F-010      | —                                                                                           | Covered in: `specifications-environment.md`                                                       |
-| REQ-F-011      | —                                                                                           | Covered in: `specifications-environment.md`                                                       |
-| REQ-F-021      | SCH-R-003 (呼び出し先のみ)                                                                  | Covered in: `specifications-environment.md`                                                       |
-| REQ-F-007      | —                                                                                           | Covered in: `specifications-tag.md`                                                               |
-| REQ-F-016      | SCH-R-007 (呼び出しのみ)                                                                    | Covered in: `specifications-tag.md`                                                               |
-| REQ-F-017      | SCH-R-007 (再生成の上限と確認先のみ。SCH-E-32)                                              | Covered in: `specifications-tag.md`                                                               |
-| REQ-F-019      | 3.3 (保存先が同じ)                                                                          | Covered in: `specifications-tag.md`                                                               |
-| REQ-F-003      | —                                                                                           | Covered in: `specifications-verification.md`                                                      |
-| REQ-F-008      | —                                                                                           | Covered in: `specifications-verification.md`                                                      |
-| REQ-F-009      | 3.5 (失敗状態の定義)                                                                        | Covered in: `specifications-verification.md` (記録の手順)                                         |
-| REQ-F-012      | SCH-R-021〜SCH-R-024, SCH-R-034, SCH-R-035 (再登録の振る舞い)                               | Covered in: `specifications-verification.md` (記録の手順)。SCH-E-21, SCH-E-22, SCH-E-27〜SCH-E-29 |
-| REQ-F-013      | —                                                                                           | Covered in: `specifications-verification.md`                                                      |
-| REQ-F-014      | —                                                                                           | Covered in: `specifications-verification.md`                                                      |
-| REQ-F-015      | —                                                                                           | Covered in: `specifications-verification.md`                                                      |
-| REQ-F-018      | —                                                                                           | Covered in: `specifications-verification.md`                                                      |
+| Requirement ID | Spec Rule                                                                                   | Notes                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| REQ-F-001      | SCH-R-001〜SCH-R-004, SCH-R-007, SCH-R-008, SCH-R-010, SCH-R-011, SCH-R-028, SCH-R-031      | AC-001。SCH-E-01〜SCH-E-06, SCH-E-14〜SCH-E-16, SCH-E-23, SCH-E-25, SCH-E-33                             |
+| REQ-F-004      | SCH-R-012〜SCH-R-015, SCH-R-028, SCH-R-030                                                  | AC-003。SCH-E-17〜SCH-E-19, SCH-E-25                                                                     |
+| REQ-F-005      | SCH-R-005, SCH-R-009, SCH-R-010, SCH-R-030, 3.5                                             | AC-006。SCH-E-07, SCH-E-09〜SCH-E-13, SCH-E-30                                                           |
+| REQ-F-006      | SCH-R-006                                                                                   | AC-007。SCH-E-08                                                                                         |
+| REQ-F-020      | SCH-R-008, SCH-R-009, SCH-R-013, SCH-R-021〜SCH-R-027, SCH-R-029, SCH-R-032, SCH-R-033, 3.3 | AC-003, AC-006。SCH-E-11, SCH-E-12, SCH-E-18, SCH-E-20〜SCH-E-22, SCH-E-26, SCH-E-30, SCH-E-31, SCH-E-34 |
+| REQ-F-002      | SCH-R-003 (呼び出し順序のみ)                                                                | Covered in: `specifications-environment.md`                                                              |
+| REQ-F-010      | —                                                                                           | Covered in: `specifications-environment.md`                                                              |
+| REQ-F-011      | —                                                                                           | Covered in: `specifications-environment.md`                                                              |
+| REQ-F-021      | SCH-R-003 (呼び出し先のみ)                                                                  | Covered in: `specifications-environment.md`                                                              |
+| REQ-F-007      | —                                                                                           | Covered in: `specifications-tag.md`                                                                      |
+| REQ-F-016      | SCH-R-007 (呼び出しのみ)                                                                    | Covered in: `specifications-tag.md`                                                                      |
+| REQ-F-017      | SCH-R-007 (再生成の上限と確認先のみ。SCH-E-32)                                              | Covered in: `specifications-tag.md`                                                                      |
+| REQ-F-019      | 3.3 (保存先が同じ)                                                                          | Covered in: `specifications-tag.md`                                                                      |
+| REQ-F-003      | —                                                                                           | Covered in: `specifications-verification.md`                                                             |
+| REQ-F-008      | —                                                                                           | Covered in: `specifications-verification.md`                                                             |
+| REQ-F-009      | 3.5 (失敗状態の定義)                                                                        | Covered in: `specifications-verification.md` (記録の手順)                                                |
+| REQ-F-012      | SCH-R-021〜SCH-R-024, SCH-R-034, SCH-R-035 (再登録の振る舞い)                               | Covered in: `specifications-verification.md` (記録の手順)。SCH-E-21, SCH-E-22, SCH-E-27〜SCH-E-29        |
+| REQ-F-013      | —                                                                                           | Covered in: `specifications-verification.md`                                                             |
+| REQ-F-014      | —                                                                                           | Covered in: `specifications-verification.md`                                                             |
+| REQ-F-015      | —                                                                                           | Covered in: `specifications-verification.md`                                                             |
+| REQ-F-018      | —                                                                                           | Covered in: `specifications-verification.md`                                                             |
 
 ---
 
@@ -514,3 +516,4 @@ SCH-R-014 の成功後は、OS の予約一覧にその Tag の要素が含ま�
 | 2026-11-22 | 1.4.0   | State the contract that batchId and alarmId are non-empty (judged after trimming) and that add and cancel check it first and throw (3.3) |
 | 2026-11-22 | 1.5.0   | batchId and alarmId are trimmed and the trimmed value is used as the ID (3.3)                                                            |
 | 2026-11-22 | 1.6.0   | A date-only `--at` is read as 00:00:00 local time: SCH-R-002, SCH-DD-17, SCH-E-33                                                        |
+| 2026-11-29 | 1.7.0   | The CLI trims option values; a blank `--db` is a usage error: SCH-R-029, SCH-E-23, SCH-E-34 (specifications-index v1.4.0)                |

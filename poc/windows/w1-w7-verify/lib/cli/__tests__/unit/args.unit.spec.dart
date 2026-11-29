@@ -89,6 +89,13 @@ const _listWithAllOptions = <String>[
   'd.sqlite3',
 ];
 
+/// `list` command line giving `--recorded-aumid`, an option of `w5-check` only.
+const _listWithRecordedAumid = <String>[
+  ..._listWithRequiredOptions,
+  '--recorded-aumid',
+  'app.x',
+];
+
 /// `re-register-all` command line with only the required `--aumid` and no `--db`.
 const _reRegisterAllWithRequiredOptions = <String>[
   're-register-all',
@@ -219,12 +226,38 @@ const _malformedOptionLines = <_RejectCase>[
   (branch: '07', args: ['list', '--aumid', 'a', '--aumid=b']),
 ];
 
+/// One table row: an input giving the option `unknown` (with `--`) to a command
+/// that does not accept it, with its test ID branch.
+typedef _UnknownOptionCase = ({
+  String branch,
+  List<String> args,
+  String unknown,
+});
+
+/// Returns a table row with test ID branch [branch], whose `args` are [line]
+/// followed by [option] (with `--`), which the command of [line] does not
+/// accept, and [value].
+_UnknownOptionCase _unknownOptionCase(
+  String branch,
+  List<String> line,
+  String option,
+  String value,
+) => (branch: branch, args: [...line, option, value], unknown: option);
+
 /// Command lines giving `--db` to a command that does not accept it.
-const _linesWithUnacceptedDb = <_RejectCase>[
-  (branch: '01', args: [..._showWithRequiredOptions, '--db', 'x.db']),
-  (branch: '02', args: [..._registerRegWithRequiredOptions, '--db', 'x.db']),
-  (branch: '03', args: [..._unregisterRegWithRequiredOptions, '--db', 'x.db']),
-  (branch: '04', args: [..._w5CheckWithRequiredOnly, '--db', 'x.db']),
+final _linesWithUnacceptedDb = <_UnknownOptionCase>[
+  _unknownOptionCase('01', _showWithRequiredOptions, '--db', 'x.db'),
+  _unknownOptionCase('02', _registerRegWithRequiredOptions, '--db', 'x.db'),
+  _unknownOptionCase('03', _unregisterRegWithRequiredOptions, '--db', 'x.db'),
+  _unknownOptionCase('04', _w5CheckWithRequiredOnly, '--db', 'x.db'),
+];
+
+/// Command lines each giving a required option of another command.
+final _linesWithForeignRequiredOption = <_UnknownOptionCase>[
+  _unknownOptionCase('01', _listWithRequiredOptions, '--batch', 'b1'),
+  _unknownOptionCase('02', _cancelWithRequiredOptions, '--title', 't'),
+  _unknownOptionCase('03', _showWithRequiredOptions, '--alarm', 'a1'),
+  _unknownOptionCase('04', _showWithRequiredOptions, '--display-name', 'N'),
 ];
 
 /// One table row: an input in which the required option `missing` is absent or
@@ -295,6 +328,23 @@ final _addWithPaddedAumid = _addWithValue('--aumid', ' app.x ');
 
 /// `add` command line giving `--title` a value that starts with `--`.
 final _addWithDashedTitle = _addWithValue('--title', '--foo');
+
+/// `add` command line giving `--batch` a value that starts with `--`.
+final _addWithDashedBatch = _addWithValue('--batch', '--foo');
+
+/// `add` command line omitting the value of `--title`, so `--at` follows it.
+const _addWithTitleValueOmitted = <String>[
+  'add',
+  '--batch',
+  'b1',
+  '--alarm',
+  'a1',
+  '--title',
+  '--at',
+  '2026-12-01T09:00:00+09:00',
+  '--aumid',
+  'app.x',
+];
 
 /// `add` command line giving `--title` a value with surrounding whitespace.
 final _addWithPaddedTitle = _addWithValue('--title', ' t ');
@@ -681,6 +731,19 @@ void main() {
         });
       });
 
+      group('Given: add の --batch の値が -- で始まる引数列', () {
+        group('When: parseArgs を呼ぶ', () {
+          test(
+            '[Normal] T-WDV-ARG-40: --batch --foo の options は --foo になる',
+            () {
+              final result = parseArgs(_addWithDashedBatch);
+
+              expect(result.options['batch'], '--foo');
+            },
+          );
+        });
+      });
+
       group('Given: add の --title の値が = を含む引数列', () {
         group('When: parseArgs を呼ぶ', () {
           test('[Normal] T-WDV-ARG-23: --title a=b の options は a=b になる', () {
@@ -738,6 +801,19 @@ void main() {
         });
       });
 
+      group('Given: add の --title の値を省略して --at を続けた引数列', () {
+        group('When: エッジケース', () {
+          test('[Edge] T-WDV-ARG-41: --title --at 日時 は日時が余分な引数でエラーになる', () {
+            expect(
+              () => parseArgs(_addWithTitleValueOmitted),
+              _throwsUsageError(
+                'unexpected argument: 2026-12-01T09:00:00+09:00',
+              ),
+            );
+          });
+        });
+      });
+
       group('Given: コマンド名が無いか未知の引数列', () {
         group('When: 異常系', () {
           for (final row in _invalidCommandNames) {
@@ -774,12 +850,42 @@ void main() {
         group('When: 異常系', () {
           for (final row in _linesWithUnacceptedDb) {
             test(
-              '[Error] T-WDV-ARG-17-${row.branch}: ${row.args} -> UsageException (unknown --db)',
+              '[Error] T-WDV-ARG-17-${row.branch}: ${row.args} -> UsageException (unknown ${row.unknown})',
               () {
-                expect(() => parseArgs(row.args), _throwsUnknownOption('--db'));
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsUnknownOption(row.unknown),
+                );
               },
             );
           }
+        });
+      });
+
+      group('Given: 他のコマンド用の必須オプションを指定した引数列', () {
+        group('When: 異常系', () {
+          for (final row in _linesWithForeignRequiredOption) {
+            test(
+              '[Error] T-WDV-ARG-42-${row.branch}: ${row.args} -> UsageException (unknown ${row.unknown})',
+              () {
+                expect(
+                  () => parseArgs(row.args),
+                  _throwsUnknownOption(row.unknown),
+                );
+              },
+            );
+          }
+        });
+      });
+
+      group('Given: list に --recorded-aumid を指定した引数列', () {
+        group('When: 異常系', () {
+          test('[Error] T-WDV-ARG-43: list --recorded-aumid -> UsageException (unknown --recorded-aumid)', () {
+            expect(
+              () => parseArgs(_listWithRecordedAumid),
+              _throwsUnknownOption('--recorded-aumid'),
+            );
+          });
         });
       });
 

@@ -956,22 +956,22 @@ version: 1.0.0
 
 #### T-11-17: env.check を呼ばないコマンド
 
-- [ ] **T-11-17-01**: cancel は `env.check` を呼ばない
+- [x] **T-11-17-01**: cancel は `env.check` を呼ばない
   - Target: `run`
   - Scenario: Given `cancel --batch b1 --alarm a1 --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれない
 
-- [ ] **T-11-17-02**: list は `env.check` を呼ばない
+- [x] **T-11-17-02**: list は `env.check` を呼ばない
   - Target: `run`
   - Scenario: Given `list --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれない
 
-- [ ] **T-11-17-03**: register-reg は `env.check` を呼ばない (事前確認しない)
+- [x] **T-11-17-03**: register-reg は `env.check` を呼ばない (事前確認しない)
   - Target: `run`
   - Scenario: Given `register-reg --aumid app.x --display-name Kallr`, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれない
 
-- [ ] **T-11-17-04**: unregister-reg は `env.check` を呼ばない
+- [x] **T-11-17-04**: unregister-reg は `env.check` を呼ばない
   - Target: `run`
   - Scenario: Given `unregister-reg --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれない

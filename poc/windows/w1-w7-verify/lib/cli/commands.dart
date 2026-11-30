@@ -11,6 +11,7 @@ import 'dart:io';
 import '../environment/notification_environment.dart';
 import '../environment/permission_probe.dart';
 import '../environment/w5_check.dart';
+import '../models.dart';
 import '../schedule/clock_provider.dart';
 import '../schedule/parse_at.dart';
 import '../schedule/scheduling_service.dart';
@@ -22,8 +23,7 @@ import 'format.dart';
 
 /// Opens the store at `path` and returns its mapping table and machine id
 /// provider.
-typedef SqliteStoreFactory =
-    ({MappingTable table, MachineIdProvider machineId}) Function(String path);
+typedef SqliteStoreFactory = _Store Function(String path);
 
 /// What one command runs with: the parsed options and the injected
 /// dependencies.
@@ -72,19 +72,77 @@ final class CommandContext {
   ///
   /// The store is the one at the [defaultDbPath] of [Platform.environment]
   /// when `--db` is omitted. Every call opens the store anew.
-  SchedulingService openService() {
-    final store = openStore(
-      options['db'] ?? defaultDbPath(Platform.environment),
-    );
-    return SchedulingService(
-      env: env,
-      scheduler: schedulerFor(aumid),
-      table: store.table,
-      clock: clock,
-      random: random,
-      machineId: store.machineId,
-    );
+  SchedulingService openService() => _serviceOn(_openStore());
+
+  /// Builds the service of [openService], but opens the store only when the
+  /// service first uses the mapping table or the machine id, and then once.
+  SchedulingService deferredService() {
+    final store = _DeferredStore(_openStore);
+    return _serviceOn((table: store, machineId: store));
   }
+
+  /// Opens the store at the path described at [openService].
+  _Store _openStore() =>
+      openStore(options['db'] ?? defaultDbPath(Platform.environment));
+
+  /// Builds the service on [store] for `--aumid`.
+  SchedulingService _serviceOn(_Store store) => SchedulingService(
+    env: env,
+    scheduler: schedulerFor(aumid),
+    table: store.table,
+    clock: clock,
+    random: random,
+    machineId: store.machineId,
+  );
+}
+
+/// Mapping table and machine id provider of an opened store.
+typedef _Store = ({MappingTable table, MachineIdProvider machineId});
+
+/// Store that is opened on the first call of any of its members; every call
+/// is passed on to that one opened store.
+final class _DeferredStore implements MappingTable, MachineIdProvider {
+  /// Creates the store that [_open] opens.
+  _DeferredStore(this._open);
+
+  final _Store Function() _open;
+
+  late final _Store _store = _open();
+
+  @override
+  String machineId() => _store.machineId.machineId();
+
+  @override
+  MappingRecord? get(String batchId, String alarmId) =>
+      _store.table.get(batchId, alarmId);
+
+  @override
+  void put(MappingRecord record) => _store.table.put(record);
+
+  @override
+  int replace(MappingRecord record) => _store.table.replace(record);
+
+  @override
+  List<PendingRemoval> pendingRemovals() => _store.table.pendingRemovals();
+
+  @override
+  void completeRemoval(int queueId) => _store.table.completeRemoval(queueId);
+
+  @override
+  void abortReplacement(int queueId) => _store.table.abortReplacement(queueId);
+
+  @override
+  int purgeCompletedQueue() => _store.table.purgeCompletedQueue();
+
+  @override
+  void remove(String batchId, String alarmId) =>
+      _store.table.remove(batchId, alarmId);
+
+  @override
+  List<MappingRecord> all() => _store.table.all();
+
+  @override
+  Set<String> tags() => _store.table.tags();
 }
 
 /// Runs one command with [context] and returns the exit code.
@@ -105,11 +163,12 @@ const commands = <String, Command>{
 /// `add`: registers the notification and writes the new Tag to
 /// [CommandContext.out] as one line. Returns 0.
 ///
-/// `--at` is parsed before the store is opened.
+/// `--at` is parsed before the store is opened, and the store is opened only
+/// after the service has found notifications available.
 int _add(CommandContext context) {
   final options = context.options;
   final at = parseAt(options['at']!);
-  final record = context.openService().add(
+  final record = context.deferredService().add(
     batchId: options['batch']!,
     alarmId: options['alarm']!,
     at: at,
@@ -145,11 +204,12 @@ int _reRegisterAll(CommandContext context) =>
 
 /// `show`: checks the environment for `--aumid`, without opening the store, and
 /// writes the result to [CommandContext.out] as the lines of
-/// [formatAvailability]. Returns 0.
+/// [formatAvailability]. Returns 0 when notifications can be shown, otherwise
+/// 3, without throwing.
 int _show(CommandContext context) {
   final availability = context.env.check(context.aumid);
   context.out?.writeln(formatAvailability(availability));
-  return 0;
+  return availability.ok ? 0 : 3;
 }
 
 /// `register-reg`: registers `--aumid` with `--display-name`, without opening

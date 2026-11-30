@@ -685,24 +685,24 @@ version: 1.0.0
 
 #### T-11-09: 環境系コマンドの配線
 
-- [ ] **T-11-09-01**: show が `env.check` を 1 回呼ぶ
+- [x] **T-11-09-01**: show が `env.check` を 1 回呼ぶ
   - Target: `run`
   - Scenario: Given `show --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.check` が `app.x` を受け取って 1 回呼ばれる
 
-- [ ] **T-11-09-02**: register-reg が `env.register` に AUMID と表示名を渡す
+- [x] **T-11-09-02**: register-reg が `env.register` に AUMID と表示名を渡す
   - Target: `run`
   - Scenario: Given `register-reg --aumid app.x --display-name Kallr`, When `run` を呼ぶ
   - Expected: Then `env.register` が `app.x` と `Kallr` を受け取って 1 回呼ばれる
 
-- [ ] **T-11-09-03**: unregister-reg が `env.unregister` に AUMID を渡す
+- [x] **T-11-09-03**: unregister-reg が `env.unregister` に AUMID を渡す
   - Target: `run`
   - Scenario: Given `unregister-reg --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.unregister` が `app.x` を受け取って 1 回呼ばれる
 
 #### T-11-24: `--aumid` の値の前後に空白がある
 
-- [ ] **T-11-24-01**: 前後の空白を削除した AUMID で通知可否の確認をする
+- [x] **T-11-24-01**: 前後の空白を削除した AUMID で通知可否の確認をする
   - Target: `run`
   - Scenario: Given `env.check` が `ok == true` を返す Mock, When `show --aumid " app.x "` で `run` を呼ぶ
   - Expected: Then `env.check` が `app.x` で呼ばれる

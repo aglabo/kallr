@@ -21,14 +21,14 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target                                       | Scenarios | Cases | Status  |
-| ------------------------------------------------- | --------- | ----- | ------- |
-| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done    |
-| T-14: SchedulingService: 保留の再開 (SVP)         | 13        | 34    | pending |
-| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | pending |
-| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending |
-| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | pending |
-| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending |
+| Test Target                                       | Scenarios | Cases | Status      |
+| ------------------------------------------------- | --------- | ----- | ----------- |
+| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done        |
+| T-14: SchedulingService: 保留の再開 (SVP)         | 13        | 34    | pending     |
+| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | pending     |
+| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending     |
+| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | in progress |
+| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending     |
 
 <!-- Status may be: pending | in progress | done -->
 
@@ -794,22 +794,22 @@ version: 1.0.0
 
 #### T-17-01: Given: Tag が予約一覧に無く、通知時刻が now より後の項目を再登録する (SCH-R-021, IDX-DD-13)
 
-- [ ] **T-17-01-01**: registered の一覧に載る
+- [x] **T-17-01-01**: registered の一覧に載る
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表に `b1`/`a1` (tag `OLD`、at `A1`、title `t1`) があり予約一覧は空, When `reRegisterAll(aumid: 'Kallr.Test')` を呼ぶ
   - Expected: Then `report.registered` がその項目 1 件で、他の 3 つの一覧が空である
 
-- [ ] **T-17-01-02**: 保存済みの Tag・時刻・title で OS に追加する
+- [x] **T-17-01-02**: 保存済みの Tag・時刻・title で OS に追加する
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表に `b1`/`a1` (tag `OLD`、at `A1`、title `t1`) があり予約一覧は空, When `reRegisterAll` を呼ぶ
   - Expected: Then `scheduler.add` が tag `OLD` (再生成していない)、group `kallr`、at `A1`、title `t1` で 1 回呼ばれる
 
-- [ ] **T-17-01-03**: 対応表を変えない
+- [x] **T-17-01-03**: 対応表を変えない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表に `b1`/`a1` (tag `OLD`、at `A1`、title `t1`) があり予約一覧は空, When `reRegisterAll` を呼ぶ
   - Expected: Then `table.all()` が呼び出し前と等しく、`table.put` と `table.replace` が 1 回も呼ばれない
 
-- [ ] **T-17-01-04**: exitCode は 0 である
+- [x] **T-17-01-04**: exitCode は 0 である
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表に `b1`/`a1` (tag `OLD`、at `A1`、title `t1`) があり予約一覧は空, When `reRegisterAll` を呼ぶ
   - Expected: Then `report.exitCode` が 0 である

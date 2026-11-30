@@ -891,32 +891,32 @@ version: 1.0.0
 
 #### T-11-15: w5-check の記録の誤り
 
-- [ ] **T-11-15-01**: `--recorded-aumid` が無いとき 2 になる
+- [x] **T-11-15-01**: `--recorded-aumid` が無いとき 2 になる
   - Target: `run`
   - Scenario: Given `w5-check --aumid app.x --recorded-permission user --recorded-install-method unpackaged` (`--recorded-aumid` なし), When `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-27)
 
-- [ ] **T-11-15-02**: 報告を表示した上で 2 を返す
+- [x] **T-11-15-02**: 報告を表示した上で 2 を返す
   - Target: `run`
   - Scenario: Given `w5-check --aumid app.x --recorded-permission user --recorded-install-method unpackaged` (`--recorded-aumid` なし), When `run` を呼ぶ
   - Expected: Then `out` に欄ごとの結果が出力されている (終了コードを返す前に表示する)
 
-- [ ] **T-11-15-03**: 記録した AUMID が HKCU に無いと終了コード 2 を返す
+- [x] **T-11-15-03**: 記録した AUMID が HKCU に無いと終了コード 2 を返す
   - Target: `run`
   - Scenario: Given 記録した AUMID `app.y` が HKCU に未登録の Mock, When `w5-check --aumid app.x --recorded-aumid app.y --recorded-permission user --recorded-install-method unpackaged` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-17)
 
-- [ ] **T-11-15-04**: 記録した権限が観測した権限と異なるとき 2 になる
+- [x] **T-11-15-04**: 記録した権限が観測した権限と異なるとき 2 になる
   - Target: `run`
   - Scenario: Given `permissionProbe` が `user` を返す Mock, When `--recorded-permission administrator` で `w5-check` の `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-18)
 
-- [ ] **T-11-15-05**: install-method が `記載なし` のとき 2 になる
+- [x] **T-11-15-05**: install-method が `記載なし` のとき 2 になる
   - Target: `run`
   - Scenario: Given `--recorded-install-method 記載なし` を含む w5-check の引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-29)
 
-- [ ] **T-11-15-06**: `--recorded-permission` の値が不正なとき 1 になる
+- [x] **T-11-15-06**: `--recorded-permission` の値が不正なとき 1 になる
   - Target: `run`
   - Scenario: Given `--recorded-permission root` を含む w5-check の引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 1 である (権限の値は `user` と `administrator` だけ。ENV-DD-12)

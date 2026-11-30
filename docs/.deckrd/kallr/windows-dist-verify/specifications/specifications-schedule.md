@@ -2,7 +2,7 @@
 title: "Design Specification: Windows Distribution Verify (schedule)"
 based-on: requirements.md v1.2.0
 status: Draft
-version: 1.7.0
+version: 1.8.0
 created: "2026-11-20"
 ---
 
@@ -229,10 +229,11 @@ add は、対応表と予約一覧を突き合わせて、「新規」か「置�
 終了コード 3 は、通知可否の確認が不可のときに返す。本書では add と re-register-all が返す。
 cancel と list は通知可否の確認をしないため、終了コード 3 を返さない。
 cancel で対応表に無いキー (見つからない) は終了コード 2 とする (SCH-DD-06)。
+通知可否の確認が不可の add は、保存先を開かない。保存先のファイルも作らない。
 
 <!-- impl-note:
   run(List<String> args) -> int が、例外を終了コードへ変換する唯一の場所。
-  UnavailableException(reason) -> 3、ArgumentError と使い方の誤り -> 1、
+  UnavailableException(reason) -> 3、ArgumentError と使い方の誤り -> 1 (ArgumentError のうち RangeError は内部の不具合として 2)、
   NotFoundException / DuplicateTagException / ScheduleException(OS のエラー値) / RegistryException(win32 code) -> 2。
 -->
 
@@ -517,3 +518,4 @@ SCH-R-014 の成功後は、OS の予約一覧にその Tag の要素が含ま�
 | 2026-11-22 | 1.5.0   | batchId and alarmId are trimmed and the trimmed value is used as the ID (3.3)                                                            |
 | 2026-11-22 | 1.6.0   | A date-only `--at` is read as 00:00:00 local time: SCH-R-002, SCH-DD-17, SCH-E-33                                                        |
 | 2026-11-29 | 1.7.0   | The CLI trims option values; a blank `--db` is a usage error: SCH-R-029, SCH-E-23, SCH-E-34 (specifications-index v1.4.0)                |
+| 2026-12-01 | 1.8.0   | An unavailable add opens no store; `RangeError` exits with 2 (3.2)                                                                       |

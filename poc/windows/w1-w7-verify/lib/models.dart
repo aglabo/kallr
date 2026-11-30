@@ -128,3 +128,29 @@ final class ScheduleEntry {
   /// Relation between [record] and [toast].
   final EntryState state;
 }
+
+/// Outcome of one re-registration run, with each table record in one of the lists.
+final class ReRegisterReport {
+  /// Creates a report from its four lists.
+  const ReRegisterReport({
+    required this.registered,
+    required this.failed,
+    required this.skippedPast,
+    required this.alreadyPresent,
+  });
+
+  /// Records added to the OS schedule again.
+  final List<MappingRecord> registered;
+
+  /// Records that could not be registered, each with the reason.
+  final List<({MappingRecord record, String reason})> failed;
+
+  /// Records not registered because their notification time has passed.
+  final List<MappingRecord> skippedPast;
+
+  /// Records whose toast the OS schedule already holds.
+  final List<MappingRecord> alreadyPresent;
+
+  /// Process exit code: 0 when nothing failed, otherwise 2.
+  int get exitCode => failed.isEmpty ? 0 : 2;
+}

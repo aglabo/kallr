@@ -94,6 +94,88 @@ const _storageError = StorageException('db is corrupted');
 /// Failure of `openStore` that has no exit code of its own, an [Error].
 final _unexpectedError = StateError('boom');
 
+/// [_add] without `--batch` and its value, for the usage error case.
+final _addWithoutBatch = <String>['add', ..._add.skip(3)];
+
+/// [_add] with a `--at` value that is not a date, for the usage error cases.
+final _addWithUnparsableAt = <String>[
+  for (final word in _add) word == '2026-12-01T09:00:00' ? 'not-a-date' : word,
+];
+
+/// [ArgumentError] with a message, thrown by [_ThrowingRandom].
+final _randomError = ArgumentError('bad tag');
+
+/// [ArgumentError] without a message, thrown by [_ThrowingRandom].
+final _bareArgumentError = ArgumentError();
+
+/// Internal fault thrown by [_ThrowingRandom], an [ArgumentError] subclass.
+final _rangeError = RangeError('index out of range');
+
+/// Check result that is not ok, with a reason of its own: for the unavailable
+/// `add` reason case and the `show` cases.
+const _unregisteredAvailability = Availability(
+  registered: false,
+  displayNameSet: false,
+  ok: false,
+  reason: 'AUMID is not registered',
+);
+
+/// Failure of `register`, for the registry error case.
+const _registryError = RegistryException('write failed', win32Code: 5);
+
+/// Failure of `check`, for the case of a failing `show`: a registry read error.
+const _checkError = RegistryException('read failed', win32Code: 5);
+
+/// Failure of `unregister`, for the not found case.
+const _notFound = NotFoundException('not registered: app.x');
+
+/// Failure of `openStore`, for the storage error cases.
+const _storageError = StorageException('db is corrupted');
+
+/// Failure of `openStore` that has no exit code of its own, an [Error].
+final _unexpectedError = StateError('boom');
+
+/// [_add] without `--batch` and its value, for the usage error case.
+final _addWithoutBatch = <String>['add', ..._add.skip(3)];
+
+/// [_add] with a `--at` value that is not a date, for the usage error cases.
+final _addWithUnparsableAt = <String>[
+  for (final word in _add) word == '2026-12-01T09:00:00' ? 'not-a-date' : word,
+];
+
+/// [ArgumentError] with a message, thrown by [_ThrowingRandom].
+final _randomError = ArgumentError('bad tag');
+
+/// [ArgumentError] without a message, thrown by [_ThrowingRandom].
+final _bareArgumentError = ArgumentError();
+
+/// Internal fault thrown by [_ThrowingRandom], an [ArgumentError] subclass.
+final _rangeError = RangeError('index out of range');
+
+/// Check result that is not ok, with a reason of its own: for the unavailable
+/// `add` reason case and the `show` cases.
+const _unregisteredAvailability = Availability(
+  registered: false,
+  displayNameSet: false,
+  ok: false,
+  reason: 'AUMID is not registered',
+);
+
+/// Failure of `register`, for the registry error case.
+const _registryError = RegistryException('write failed', win32Code: 5);
+
+/// Failure of `check`, for the case of a failing `show`: a registry read error.
+const _checkError = RegistryException('read failed', win32Code: 5);
+
+/// Failure of `unregister`, for the not found case.
+const _notFound = NotFoundException('not registered: app.x');
+
+/// Failure of `openStore`, for the storage error cases.
+const _storageError = StorageException('db is corrupted');
+
+/// Failure of `openStore` that has no exit code of its own, an [Error].
+final _unexpectedError = StateError('boom');
+
 /// Tag built from the clock, machine id and random of [_run]: that of
 /// [_storedRecord] and the one `add` is expected to print.
 const _tag = '20261130120000-0a1b2c3d-0123456789abcdef';

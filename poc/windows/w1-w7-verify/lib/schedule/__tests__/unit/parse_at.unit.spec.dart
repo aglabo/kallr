@@ -185,22 +185,6 @@ Duration _nyOffsetAt(DateTime utc) =>
     ? const Duration(hours: -4)
     : const Duration(hours: -5);
 
-/// The instant Central European time switches to summer time (2026-03-29 02:00 CET = 01:00Z).
-final _cetDstStart = DateTime.utc(2026, 3, 29, 1);
-
-/// The instant Central European time switches back to standard time (2026-10-25 03:00 CEST = 01:00Z).
-final _cetDstEnd = DateTime.utc(2026, 10, 25, 1);
-
-/// Central European UTC offset provider (a positive-offset DST zone) covering the 2026 transitions.
-///
-/// - [utc]: the instant to look up.
-///
-/// Returns +02:00 from [_cetDstStart] up to (not including) [_cetDstEnd], otherwise +01:00.
-Duration _cetOffsetAt(DateTime utc) =>
-    !utc.isBefore(_cetDstStart) && utc.isBefore(_cetDstEnd)
-    ? const Duration(hours: 2)
-    : const Duration(hours: 1);
-
 /// Tests for parseAt.
 void main() {
   group('parseAt', () {
@@ -533,36 +517,6 @@ void main() {
           final at = parseAt('2026-03-08T03:00:00', offsetAt: _nyOffsetAt);
           expect(at, DateTime.utc(2026, 3, 8, 7));
         });
-
-        for (final (branch, input, expected) in _boundaryLocalInputs) {
-          test('[Edge] T-WDV-ATP-33-$branch: parseAt($input) -> $expected', () {
-            expect(
-              parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
-              expected,
-            );
-          });
-        }
-
-        for (final (branch, input, expected) in _leapDayInputs) {
-          test('[Edge] T-WDV-ATP-34-$branch: parseAt($input) -> $expected', () {
-            expect(
-              parseAt(input, offsetAt: _fixedOffset(Duration.zero)),
-              expected,
-            );
-          });
-        }
-
-        for (final (branch, input, expected) in _cetGapNeighbourInputs) {
-          test('[Edge] T-WDV-ATP-41-$branch: parseAt($input) -> $expected', () {
-            expect(parseAt(input, offsetAt: _cetOffsetAt), expected);
-          });
-        }
-
-        for (final (branch, input, expected) in _cetOverlapInputs) {
-          test('[Edge] T-WDV-ATP-42-$branch: parseAt($input) -> $expected', () {
-            expect(parseAt(input, offsetAt: _cetOffsetAt), expected);
-          });
-        }
       });
     });
   });

@@ -1,8 +1,8 @@
 ---
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
-based-on: specifications-schedule.md v1.7.0
+based-on: specifications-schedule.md v1.8.0
 status: Draft
-version: 1.6.0
+version: 1.7.0
 created: "2026-11-22"
 ---
 
@@ -283,14 +283,18 @@ final class SchedulingService {
 
 ### 4.1 コマンドの配線
 
-| コマンド        | 処理                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| add             | 引数を検査 → `parseAt(--at)` → `openStore(--db ?? 既定)` → `SchedulingService.add` → Tag を 1 行で標準出力へ |
-| cancel          | 引数を検査 → `SchedulingService.cancel`                                                                      |
-| list            | 引数を検査 → `SchedulingService.list` → 1 件を 1 行で出力                                                    |
-| re-register-all | 引数を検査 → `SchedulingService.reRegisterAll` → 4 つの一覧を出力                                            |
+| コマンド        | 処理                                                                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| add             | 引数を検査 → `parseAt(--at)` → `SchedulingService.add` (通知可否の確認の後、最初の使用で `openStore(--db ?? 既定)`) → Tag を 1 行で標準出力へ |
+| cancel          | 引数を検査 → `SchedulingService.cancel`                                                                                                       |
+| list            | 引数を検査 → `SchedulingService.list` → 1 件を 1 行で出力                                                                                     |
+| re-register-all | 引数を検査 → `SchedulingService.reRegisterAll` → 4 つの一覧を出力                                                                             |
 
 `add` / `cancel` / `list` / `re-register-all` は `--db` を受け取り、対応表を使う。
+
+add の `openStore` は、対応表かマシン ID を最初に使う時点まで遅らせ、1 回だけ呼ぶ。
+`SchedulingService.add` は最初に通知可否を確認するので、不可の add は `openStore` を呼ばず、保存先のファイルを作らない。
+`env.check` の呼び出しは 1 回のままとする (CLI で別に確認しない)。
 
 ### 4.2 出力書式 (`format.dart`)
 
@@ -394,3 +398,4 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | 2026-11-24 | 1.5.0   | Split `SqliteStore` into the base layer `SqliteAccess` and the application layer by composition (2.5); add the test target SQA   |
 | 2026-11-29 | 1.5.1   | Follow specifications-schedule v1.7.0 (the check of option values is in implementation-index 4.2)                                |
 | 2026-11-30 | 1.6.0   | Fix input and storage edge cases: offset `--at` range, list separators, completed `completeRemoval`, corrupt values, open errors |
+| 2026-12-01 | 1.7.0   | add opens the store only on first use, so an unavailable add creates no store file (4.1); follow specifications-schedule v1.8.0  |

@@ -602,5 +602,14 @@ void main() {
         expect(_fields(output)[3], _localNineText());
       },
     );
+
+    test(
+      '[Normal] T-WDV-CLI-35: show with spaced --aumid -> checks it trimmed',
+      () async {
+        final env = FakeEnvironment(<String>[]);
+        await _run(const ['show', '--aumid', ' app.x '], env: env);
+        expect(env.checked, ['app.x']);
+      },
+    );
   });
 }

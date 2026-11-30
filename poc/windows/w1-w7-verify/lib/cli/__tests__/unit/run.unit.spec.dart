@@ -56,6 +56,11 @@ const _list = <String>[..._listWithoutDb, '--db', 'd3.sqlite3'];
 /// [_add] without `--batch` and its value, for the usage error case.
 final _addWithoutBatch = <String>['add', ..._add.skip(3)];
 
+/// [_add] with a `--at` value that is not a date, for the usage error cases.
+final _addWithUnparsableAt = <String>[
+  for (final word in _add) word == '2026-12-01T09:00:00' ? 'not-a-date' : word,
+];
+
 /// [ArgumentError] with a message, thrown by [_ThrowingRandom].
 final _randomError = ArgumentError('bad tag');
 
@@ -130,6 +135,9 @@ const _reRegisterAll = <String>[
 /// `show` command line.
 const _show = <String>['show', '--aumid', 'app.x'];
 
+/// `show` command line with no option, for the usage error case.
+const _showWithoutAumid = <String>['show'];
+
 /// `register-reg` command line.
 const _registerReg = <String>[
   'register-reg',
@@ -137,6 +145,18 @@ const _registerReg = <String>[
   'app.x',
   '--display-name',
   'Kallr',
+];
+
+/// [_registerReg] without `--display-name` and its value, for the usage error
+/// case.
+final _registerRegWithoutDisplayName = _registerReg.sublist(0, 3);
+
+/// [_registerReg] with a `--display-name` of whitespace only, for the usage
+/// error case.
+final _registerRegWithBlankDisplayName = <String>[
+  ..._registerRegWithoutDisplayName,
+  '--display-name',
+  '   ',
 ];
 
 /// `unregister-reg` command line.
@@ -1024,5 +1044,68 @@ void main() {
         },
       );
     }
+
+    test(
+      '[Error] T-WDV-CLI-69: re-register-all when unavailable -> adds no toast',
+      () async {
+        final env = MockNotificationEnvironment.disabledForUser();
+        final log = <String>[];
+        await _run(_reRegisterAll, env: env, table: _storedTable(), log: log);
+        expect(log, isNot(contains('scheduler.add')));
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-70: add without --batch -> opens no store',
+      () async {
+        expect(await _openedPaths(_addWithoutBatch), isEmpty);
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-71: add without --batch -> adds no toast',
+      () async {
+        final log = <String>[];
+        await _run(_addWithoutBatch, log: log);
+        expect(log, isNot(contains('scheduler.add')));
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-72: add with an unparsable --at -> exit code 1',
+      () async {
+        expect(await _run(_addWithUnparsableAt), 1);
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-73: add with an unparsable --at -> adds no toast',
+      () async {
+        final log = <String>[];
+        await _run(_addWithUnparsableAt, log: log);
+        expect(log, isNot(contains('scheduler.add')));
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-74: show without --aumid -> exit code 1, no check',
+      () async {
+        final env = MockNotificationEnvironment.ok();
+        expect(await _run(_showWithoutAumid, env: env), 1);
+        expect(env.checkCalls, isEmpty);
+      },
+    );
+
+    test('[Error] T-WDV-CLI-75: register-reg without --display-name -> 1, no write', () async {
+      final env = MockNotificationEnvironment.ok();
+      expect(await _run(_registerRegWithoutDisplayName, env: env), 1);
+      expect(env.registerCalls, isEmpty);
+    });
+
+    test('[Error] T-WDV-CLI-76: register-reg with blank --display-name -> 1, no write', () async {
+      final env = MockNotificationEnvironment.ok();
+      expect(await _run(_registerRegWithBlankDisplayName, env: env), 1);
+      expect(env.registerCalls, isEmpty);
+    });
   });
 }

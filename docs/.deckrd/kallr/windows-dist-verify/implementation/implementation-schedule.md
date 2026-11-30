@@ -1,8 +1,8 @@
 ---
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
-based-on: specifications-schedule.md v1.7.0
+based-on: specifications-schedule.md v1.8.0
 status: Draft
-version: 1.5.1
+version: 1.7.0
 created: "2026-11-22"
 ---
 
@@ -23,13 +23,13 @@ DB の設計は db-migration.md が正本。共通の前提、ファイル構成
 
 - 既定のパス: `%LOCALAPPDATA%/kallr/w1-w7-verify/mappings.sqlite3` (SCH-DD-12 の「実装で決める」を、ここで決める)。
   `LOCALAPPDATA` の後ろの区切りは `/` に統一する (Windows API も `/` を受け付ける)。
-  `LOCALAPPDATA` が無い場合は `StorageException`。
+  `LOCALAPPDATA` が無い、または空の場合は `StorageException`。
   この解決は、`default_db_path.dart` の次の関数が行う。
   `environment` には `Platform.environment` を渡す。
   `String defaultDbPath(Map<String, String> environment)`
   ローミングしない領域を使うのは、マシン ID と OS の予約の情報が、そのマシン固有のためです。
 - `--db <path>` があればそれを使う (SCH-R-029)。
-- 親ディレクトリが無ければ作る。ファイルが無ければ空の対応表として新規に作る (specifications-schedule.md §3.3 の初回の利用)。
+- 親ディレクトリが無ければ作る。作れない場合は `StorageException`。ファイルが無ければ空の対応表として新規に作る (specifications-schedule.md §3.3 の初回の利用)。
 
 ### 2.2 スキーマ
 
@@ -39,6 +39,8 @@ DB の設計は db-migration.md が正本。共通の前提、ファイル構成
 - (`group_name`, `tag`) の UNIQUE が SCH-R-025 の「Tag は対応表の全体で一意」を DB 側でも守る。
 - `at` は UTC の絶対時刻として保存し、読み戻して `DateTime.parse(...)` で同じ時刻を復元する (再登録で同じ時刻を使うため)。
 - `title` は UTF-8 のまま保存する (SCH-E-23)。
+- `registered_at` は、ローカル時刻に変換してからオフセット無しで保存する (db-migration.md §2)。
+- 読み取った値が文字列でない、UTF-8 でない、または日時として解釈できない場合は `StorageException` (SCH-R-027)。保存内容は変えない。
 - マシン ID は `settings` の `machine_id` キーに 1 行だけ持つ。
   `settings` の値の読み取りは、key で直接行う (`SELECT value FROM settings WHERE key = ?`)。
   書き込みと削除は、key から `id` を引いて、`id` 経由で行う。
@@ -84,6 +86,7 @@ abstract interface class MappingTable {
   次に、その旧行 (superseded) を起点にして新しい行 (pending) とキューの行 `(new_id, old_id)` を追加する。
   最初の旧行は superseded のまま残り、その削除は最新の置換が担う。
 - `completeRemoval` は、1 トランザクションで旧行を削除し、新行を `notify_status = 1` にする。`ON DELETE SET NULL` で `old_id` が NULL になる。
+  キューの行が無いか `old_id` が NULL (完了済み) の場合は、何もしない。
 - `abortReplacement` は、OS が置換後の予約の追加を拒否したときに使う。
   1 トランザクションで、新行を削除 (`ON DELETE CASCADE` でキューの行も消える) し、旧行を `notify_status = 1` に戻す。
 - 別の通知が同じ (Group, Tag) を持つと UNIQUE 違反になり、`StorageException` を投げて何も変えない。
@@ -165,7 +168,8 @@ SCH-R-002, 031 / SCH-DD-04, 14, 17。
 0. 前後の空白を除いた文字列が日付のみ (`^\d{4}-\d{2}-\d{2}$`) なら、`T00:00:00` を補って手順 2 へ進む。
    - `DateTime.parse` は日付のみをプラットフォームのローカル時刻として読むため、手順 1 には流さない。
    - 存在しない日付 (`2026-02-30`) は手順 3 と同じく `UsageException`。
-1. 末尾が `Z` または `±hh:mm` のオフセットなら、`DateTime.parse` の結果をそのまま絶対時刻として返す (UTC に変換して保持)。
+1. 末尾が `Z` または `±hh:mm` のオフセットなら、`DateTime.parse` の結果を絶対時刻として返す (UTC に変換して保持)。
+   - オフセットより前の年月日時分秒が範囲外 (`2026-02-30`、24 時など) なら、手順 3 と同じく `UsageException`。オフセット自体の値の範囲は検査しない。
 2. オフセットが無ければ、年月日時分秒を取り出して「ローカルの壁時計時刻」として扱い、次の手順で瞬間に解決する。`offsetAt(utc)` は、その瞬間のローカルのオフセットを返す関数で、テストでは夏時間の規則を差し替える。
    - 壁時計時刻を UTC の値として読んだものを `w` とする。
    - 候補のオフセットを `{offsetAt(w - 24h), offsetAt(w + 24h)}` とする。
@@ -279,14 +283,18 @@ final class SchedulingService {
 
 ### 4.1 コマンドの配線
 
-| コマンド        | 処理                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| add             | 引数を検査 → `parseAt(--at)` → `openStore(--db ?? 既定)` → `SchedulingService.add` → Tag を 1 行で標準出力へ |
-| cancel          | 引数を検査 → `SchedulingService.cancel`                                                                      |
-| list            | 引数を検査 → `SchedulingService.list` → 1 件を 1 行で出力                                                    |
-| re-register-all | 引数を検査 → `SchedulingService.reRegisterAll` → 4 つの一覧を出力                                            |
+| コマンド        | 処理                                                                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| add             | 引数を検査 → `parseAt(--at)` → `SchedulingService.add` (通知可否の確認の後、最初の使用で `openStore(--db ?? 既定)`) → Tag を 1 行で標準出力へ |
+| cancel          | 引数を検査 → `SchedulingService.cancel`                                                                                                       |
+| list            | 引数を検査 → `SchedulingService.list` → 1 件を 1 行で出力                                                                                     |
+| re-register-all | 引数を検査 → `SchedulingService.reRegisterAll` → 4 つの一覧を出力                                                                             |
 
 `add` / `cancel` / `list` / `re-register-all` は `--db` を受け取り、対応表を使う。
+
+add の `openStore` は、対応表かマシン ID を最初に使う時点まで遅らせ、1 回だけ呼ぶ。
+`SchedulingService.add` は最初に通知可否を確認するので、不可の add は `openStore` を呼ばず、保存先のファイルを作らない。
+`env.check` の呼び出しは 1 回のままとする (CLI で別に確認しない)。
 
 ### 4.2 出力書式 (`format.dart`)
 
@@ -294,6 +302,7 @@ SCH-R-032 と未解決事項 (list の区切り) を、次のとおり決める�
 
 - list: 1 件 1 行、タブ区切りで `batchId  alarmId  tag  通知時刻  title  状態`。通知時刻はオフセット付きの ISO 8601 (ローカルのオフセット)。
   orphan の `batchId`、`alarmId`、`title` は `-`。stale の通知時刻は対応表の値。
+  `batchId`、`alarmId`、`title` の中のタブ、CR、LF は、1 文字ずつ空白にして出力する (保存値は変えない)。
 - re-register-all: 先頭に次の 4 行を出す。
   - `registered: n`
   - `failed: n`
@@ -365,26 +374,28 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
      `based-on` must cite a three-part version that exists in the specifications.
      See docs/.deckrd/rules/deckrd-rule-document-versioning.md -->
 
-| Date       | Version | Description                                                                                                                    |
-| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 2026-11-22 | 1.0.0   | Split from implementation.md v1.0.0 (content moved, unchanged)                                                                 |
-| 2026-11-22 | 1.1.0   | resumePending skips adding a past replacement; cancel re-reads the target after resume                                         |
-| 2026-11-22 | 1.1.1   | Follow specifications-schedule v1.3.0; allocateTag has no clock argument                                                       |
-| 2026-11-22 | 1.1.2   | An existing file with no tables is initialized like a new one; other `user_version` mismatches still raise StorageException    |
-| 2026-11-22 | 1.1.3   | Name the default path function `defaultDbPath` (clarification)                                                                 |
-| 2026-11-22 | 1.1.4   | Follow specifications-schedule v1.3.1 (DR-08 citation)                                                                         |
-| 2026-11-22 | 1.1.5   | Contract: batchId and alarmId are non-empty; add and cancel check them first and throw UsageException                          |
-| 2026-11-22 | 1.1.6   | Follow specifications-schedule v1.4.0 (contract in 3.3); judge emptiness after trim                                            |
-| 2026-11-22 | 1.1.7   | Follow specifications-schedule v1.5.0; the trimmed batchId and alarmId are used as the ID                                      |
-| 2026-11-22 | 1.1.8   | add and reRegisterAll trim aumid at their entry (specifications-index v1.1.3)                                                  |
-| 2026-11-22 | 1.1.9   | add, cancel and reRegisterAll normalize identifiers with requireId (implementation-index §3.3)                                 |
-| 2026-11-22 | 1.1.10  | Use normalizeId with a check in each method; the lower layer is not public                                                     |
-| 2026-11-22 | 1.2.0   | parseAt reads a date-only `--at` as 00:00:00 local time (3.2); follow specifications-schedule v1.6.0                           |
-| 2026-11-22 | 1.2.1   | Mock location follows the new test layout: `lib/schedule/__tests__/` (implementation-index v1.3.0)                             |
-| 2026-11-22 | 1.2.2   | Read a `settings` value directly by key; writes and deletes still go through `id` (clarification; db-migration v1.1.2)         |
-| 2026-11-23 | 1.2.3   | The default DB path uses `/` as the separator after `LOCALAPPDATA` (clarification)                                             |
-| 2026-11-24 | 1.2.4   | Split the test target `SVC` into SVA, SVP, SVX, SVL, SVG and SVN by purpose (6; follows tasks-index v1.1.0)                    |
-| 2026-11-24 | 1.3.0   | `replace` with no current row throws StorageException and changes nothing                                                      |
-| 2026-11-24 | 1.4.0   | `replace` on a pending current row cancels the earlier replacement and keeps only the latest                                   |
-| 2026-11-24 | 1.5.0   | Split `SqliteStore` into the base layer `SqliteAccess` and the application layer by composition (2.5); add the test target SQA |
-| 2026-11-29 | 1.5.1   | Follow specifications-schedule v1.7.0 (the check of option values is in implementation-index 4.2)                              |
+| Date       | Version | Description                                                                                                                      |
+| ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-22 | 1.0.0   | Split from implementation.md v1.0.0 (content moved, unchanged)                                                                   |
+| 2026-11-22 | 1.1.0   | resumePending skips adding a past replacement; cancel re-reads the target after resume                                           |
+| 2026-11-22 | 1.1.1   | Follow specifications-schedule v1.3.0; allocateTag has no clock argument                                                         |
+| 2026-11-22 | 1.1.2   | An existing file with no tables is initialized like a new one; other `user_version` mismatches still raise StorageException      |
+| 2026-11-22 | 1.1.3   | Name the default path function `defaultDbPath` (clarification)                                                                   |
+| 2026-11-22 | 1.1.4   | Follow specifications-schedule v1.3.1 (DR-08 citation)                                                                           |
+| 2026-11-22 | 1.1.5   | Contract: batchId and alarmId are non-empty; add and cancel check them first and throw UsageException                            |
+| 2026-11-22 | 1.1.6   | Follow specifications-schedule v1.4.0 (contract in 3.3); judge emptiness after trim                                              |
+| 2026-11-22 | 1.1.7   | Follow specifications-schedule v1.5.0; the trimmed batchId and alarmId are used as the ID                                        |
+| 2026-11-22 | 1.1.8   | add and reRegisterAll trim aumid at their entry (specifications-index v1.1.3)                                                    |
+| 2026-11-22 | 1.1.9   | add, cancel and reRegisterAll normalize identifiers with requireId (implementation-index §3.3)                                   |
+| 2026-11-22 | 1.1.10  | Use normalizeId with a check in each method; the lower layer is not public                                                       |
+| 2026-11-22 | 1.2.0   | parseAt reads a date-only `--at` as 00:00:00 local time (3.2); follow specifications-schedule v1.6.0                             |
+| 2026-11-22 | 1.2.1   | Mock location follows the new test layout: `lib/schedule/__tests__/` (implementation-index v1.3.0)                               |
+| 2026-11-22 | 1.2.2   | Read a `settings` value directly by key; writes and deletes still go through `id` (clarification; db-migration v1.1.2)           |
+| 2026-11-23 | 1.2.3   | The default DB path uses `/` as the separator after `LOCALAPPDATA` (clarification)                                               |
+| 2026-11-24 | 1.2.4   | Split the test target `SVC` into SVA, SVP, SVX, SVL, SVG and SVN by purpose (6; follows tasks-index v1.1.0)                      |
+| 2026-11-24 | 1.3.0   | `replace` with no current row throws StorageException and changes nothing                                                        |
+| 2026-11-24 | 1.4.0   | `replace` on a pending current row cancels the earlier replacement and keeps only the latest                                     |
+| 2026-11-24 | 1.5.0   | Split `SqliteStore` into the base layer `SqliteAccess` and the application layer by composition (2.5); add the test target SQA   |
+| 2026-11-29 | 1.5.1   | Follow specifications-schedule v1.7.0 (the check of option values is in implementation-index 4.2)                                |
+| 2026-11-30 | 1.6.0   | Fix input and storage edge cases: offset `--at` range, list separators, completed `completeRemoval`, corrupt values, open errors |
+| 2026-12-01 | 1.7.0   | add opens the store only on first use, so an unavailable add creates no store file (4.1); follow specifications-schedule v1.8.0  |

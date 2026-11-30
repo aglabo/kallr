@@ -56,6 +56,73 @@ final List<(String, String, void Function(String path))> _corruptFileCases = [
   ),
 ];
 
+/// notify_status values outside the allowed set 0 / 1 / 2: (ID branch, value).
+const List<(String, int)> _invalidStatusCases = [('01', -1), ('02', 3)];
+
+/// Status pairs that collide on one key: (ID branch, first row, second row); 1 = current, 2 = pending.
+const List<(String, int, int)> _collidingStatusCases = [
+  ('01', 1, 1),
+  ('02', 1, 2),
+  ('03', 2, 1),
+  ('04', 2, 2),
+];
+
+/// group_name lengths at the inner edges of the CHECK: (ID branch, length).
+const List<(String, int)> _acceptedGroupLengthCases = [('01', 1), ('02', 64)];
+
+/// group_name lengths just outside the CHECK: (ID branch, length).
+const List<(String, int)> _rejectedGroupLengthCases = [('01', 0), ('02', 65)];
+
+/// SQLite extended result code of a failed CHECK constraint.
+const int _constraintCheck = 275;
+
+/// SQLite extended result code of a failed NOT NULL constraint.
+const int _constraintNotNull = 1299;
+
+/// SQLite extended result code of a failed UNIQUE constraint.
+const int _constraintUnique = 2067;
+
+/// Inserts one notifications row through [db]; the defaults make a valid row.
+///
+/// Precondition: [db] comes from [openDatabase].
+/// - [tagSeed]: one character, repeated to make the 40-character Tag.
+/// - [groupName]: the `group_name` value.
+/// - [title]: the `title` value (null inserts NULL).
+/// - [status]: the `notify_status` value; null omits the column, so the DEFAULT applies.
+///
+/// Returns when the row is stored. A violated constraint throws [SqliteException].
+void _insertNotification(
+  Database db, {
+  String tagSeed = 'a',
+  String groupName = 'kallr',
+  String? title = 'title',
+  int? status,
+}) {
+  final String column = status == null ? '' : ', notify_status';
+  final String placeholder = status == null ? '' : ', ?';
+  db.execute(
+    'INSERT INTO notifications '
+    '(group_name, tag, batch_id, alarm_id, at, title, registered_at$column) '
+    "VALUES (?, ?, 'b1', 'a1', '2026-01-01T00:00:00Z', ?, "
+    "'2026-01-01T00:00:00Z'$placeholder)",
+    <Object?>[groupName, tagSeed * 40, title, if (status != null) status],
+  );
+}
+
+/// Matches a function that throws a [SqliteException] with the extended result code [code].
+///
+/// Precondition: none.
+/// - [code]: the expected `extendedResultCode`.
+///
+/// Returns the matcher.
+Matcher _throwsConstraint(int code) => throwsA(
+  isA<SqliteException>().having(
+    (SqliteException e) => e.extendedResultCode,
+    'extendedResultCode',
+    code,
+  ),
+);
+
 /// Lists the sorted names of the entries in the directory of [path] (detects `-journal` / `-wal` / `-shm` leftovers).
 List<String> _siblingNames(String path) =>
     (Directory(File(path).parent.path)
@@ -98,6 +165,38 @@ Future<void> _withDbPath(Future<void> Function(String path) body) async {
   }
 }
 
+/// Bytes of the regular file that blocks the parent directory of a DB path.
+const List<int> _blockerBytes = <int>[0x6b, 0x65, 0x65, 0x70];
+
+/// Runs [body] with a DB path whose parent is an existing regular file.
+///
+/// Precondition: none; a fresh temp directory is created and deleted afterwards.
+/// - [body]: receives the DB path and the blocking file, which holds [_blockerBytes].
+///
+/// Returns when [body] has completed and the temp directory is deleted.
+Future<void> _withBlockedDbPath(
+  Future<void> Function(String path, File blocker) body,
+) => _withDbPath((String blockerPath) async {
+  final File blocker = File(blockerPath)..writeAsBytesSync(_blockerBytes);
+  await body('$blockerPath${Platform.pathSeparator}x.sqlite3', blocker);
+});
+
+/// Returns the OS error message of creating the parent directory of [path].
+///
+/// Precondition: the creation fails (see [_withBlockedDbPath]); the message is
+/// read from the running OS because its text depends on platform and locale.
+/// - [path]: the DB file path.
+///
+/// Fails the test when the creation succeeds.
+String _parentCreationOsError(String path) {
+  try {
+    File(path).parent.createSync(recursive: true);
+  } on FileSystemException catch (e) {
+    return e.osError!.message;
+  }
+  fail('creating the parent directory of "$path" did not fail');
+}
+
 /// Runs one SQL statement on [path] through a raw connection, then closes it.
 ///
 /// Precondition: [path] holds an SQLite file, and no connection holds a write on it.
@@ -114,6 +213,35 @@ void _rawExecute(String path, String sql) {
     db.close();
   }
 }
+
+/// Creates a DB at [path] that makes the DDL of [openDatabase] fail part way.
+///
+/// Precondition: [path] does not exist yet. `user_version` is 1, so the DDL is
+/// reached (version 0 with tables is rejected earlier); the only table,
+/// `settings`, has no `key` column, so creating its index fails.
+/// - [path]: the DB file path.
+///
+/// Returns when the file is written and no connection is open.
+void _createConflictingSettingsDb(String path) {
+  _rawExecute(path, 'PRAGMA user_version = 1');
+  _rawExecute(path, 'CREATE TABLE settings (x TEXT)');
+}
+
+/// Runs [body] with a connection from [openDatabase] on a new DB, then closes it.
+///
+/// Precondition: none; the DB lives in a fresh temp directory that is deleted afterwards.
+/// - [body]: receives the open connection.
+///
+/// Returns when [body] has completed and the temp directory is deleted.
+Future<void> _withOpenDb(void Function(Database db) body) =>
+    _withDbPath((String path) async {
+      final Database db = openDatabase(path);
+      try {
+        body(db);
+      } finally {
+        db.close();
+      }
+    });
 
 /// Reads `PRAGMA user_version` of [path] through a raw connection.
 ///
@@ -326,7 +454,7 @@ void main() {
                     isA<StorageException>().having(
                       (StorageException e) => e.message,
                       'message',
-                      allOf(contains('2'), contains(path)),
+                      allOf(contains('schema version 2'), contains(path)),
                     ),
                   ),
                 );
@@ -393,9 +521,7 @@ void main() {
       group('When: 異常系 (openDatabase fails while creating the schema)', () {
         test('[Error] T-WDV-SCH-14: openDatabase throws StorageException and releases the file handle', () async {
           await _withDbPath((String path) async {
-            // user_version 1: reach the DDL (version 0 with tables is rejected earlier).
-            _rawExecute(path, 'PRAGMA user_version = 1');
-            _rawExecute(path, 'CREATE TABLE settings (x TEXT)');
+            _createConflictingSettingsDb(path);
 
             expect(() => openDatabase(path), throwsA(isA<StorageException>()));
 
@@ -404,6 +530,32 @@ void main() {
             expect(() => File(path).deleteSync(), returnsNormally);
           });
         });
+
+        test('[Error] T-WDV-SCH-18: the failed DDL is rolled back and only the settings table remains', () async {
+          await _withDbPath((String path) async {
+            _createConflictingSettingsDb(path);
+
+            expect(() => openDatabase(path), throwsA(isA<StorageException>()));
+
+            expect(_readTableNames(path), ['settings']);
+          });
+        });
+
+        test(
+          '[Error] T-WDV-SCH-19: user_version stays 1 after the failed DDL',
+          () async {
+            await _withDbPath((String path) async {
+              _createConflictingSettingsDb(path);
+
+              expect(
+                () => openDatabase(path),
+                throwsA(isA<StorageException>()),
+              );
+
+              expect(_readUserVersion(path), 1);
+            });
+          },
+        );
       });
     });
 
@@ -420,6 +572,197 @@ void main() {
             // A leaked handle keeps the file locked on Windows. This assertion
             // can only fail on Windows (POSIX allows deleting open files).
             expect(() => File(path).deleteSync(), returnsNormally);
+          });
+        });
+      });
+    });
+
+    group('Given: DB path whose parent is an existing regular file', () {
+      group('When: 異常系 (openDatabase cannot create the parent directory)', () {
+        test('[Error] T-WDV-SCH-16: openDatabase throws StorageException with the path and the OS error', () async {
+          await _withBlockedDbPath((String path, File blocker) async {
+            final String osError = _parentCreationOsError(path);
+
+            expect(
+              () => openDatabase(path),
+              throwsA(
+                isA<StorageException>().having(
+                  (StorageException e) => e.message,
+                  'message',
+                  allOf(contains(path), contains(osError)),
+                ),
+              ),
+            );
+          });
+        });
+
+        test('[Error] T-WDV-SCH-17: openDatabase leaves the blocking file unchanged', () async {
+          await _withBlockedDbPath((String path, File blocker) async {
+            expect(() => openDatabase(path), throwsA(isA<StorageException>()));
+
+            expect(blocker.readAsBytesSync(), _blockerBytes);
+          });
+        });
+      });
+    });
+
+    group('Given: new DB and raw inserts into notifications (db-migration.md 2.2)', () {
+      group('When: 正常系 (insert rows the constraints allow)', () {
+        test('[Normal] T-WDV-SCH-21: notify_status defaults to 1', () async {
+          await _withOpenDb((Database db) {
+            _insertNotification(db);
+
+            expect(
+              db
+                  .select('SELECT notify_status FROM notifications')
+                  .single['notify_status'],
+              1,
+            );
+          });
+        });
+
+        test('[Normal] T-WDV-SCH-23: two superseded rows for one key are both stored', () async {
+          await _withOpenDb((Database db) {
+            _insertNotification(db, tagSeed: 'a', status: 0);
+            _insertNotification(db, tagSeed: 'b', status: 0);
+
+            expect(
+              db.select('SELECT COUNT(*) AS n FROM notifications').single['n'],
+              2,
+            );
+          });
+        });
+      });
+
+      group('When: 異常系 (insert rows the constraints reject)', () {
+        for (final (String branch, int status) in _invalidStatusCases) {
+          test(
+            '[Error] T-WDV-SCH-20-$branch: notify_status $status fails the CHECK',
+            () async {
+              await _withOpenDb((Database db) {
+                expect(
+                  () => _insertNotification(db, status: status),
+                  _throwsConstraint(_constraintCheck),
+                );
+              });
+            },
+          );
+        }
+
+        for (final (String branch, int first, int second)
+            in _collidingStatusCases) {
+          test(
+            '[Error] T-WDV-SCH-22-$branch: notify_status $second after $first for the same key '
+            'violates the unique index',
+            () async {
+              await _withOpenDb((Database db) {
+                _insertNotification(db, tagSeed: 'a', status: first);
+
+                // The Tags differ, so only notifications_current can collide.
+                expect(
+                  () => _insertNotification(db, tagSeed: 'b', status: second),
+                  _throwsConstraint(_constraintUnique),
+                );
+              });
+            },
+          );
+        }
+
+        test('[Error] T-WDV-SCH-26: a NULL title fails NOT NULL', () async {
+          await _withOpenDb((Database db) {
+            expect(
+              () => _insertNotification(db, title: null),
+              _throwsConstraint(_constraintNotNull),
+            );
+          });
+        });
+      });
+
+      group('When: エッジケース (group_name length at the CHECK boundaries)', () {
+        for (final (String branch, int length) in _acceptedGroupLengthCases) {
+          test(
+            '[Edge] T-WDV-SCH-24-$branch: a group_name of length $length is accepted',
+            () async {
+              await _withOpenDb((Database db) {
+                expect(
+                  () => _insertNotification(db, groupName: 'g' * length),
+                  returnsNormally,
+                );
+              });
+            },
+          );
+        }
+
+        for (final (String branch, int length) in _rejectedGroupLengthCases) {
+          test(
+            '[Edge] T-WDV-SCH-25-$branch: a group_name of length $length fails the CHECK',
+            () async {
+              await _withOpenDb((Database db) {
+                expect(
+                  () => _insertNotification(db, groupName: 'g' * length),
+                  _throwsConstraint(_constraintCheck),
+                );
+              });
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: existing file with user_version -1 and a table', () {
+      group('When: 異常系 (openDatabase on the negative version)', () {
+        test('[Error] T-WDV-SCH-27: openDatabase throws StorageException naming schema version -1', () async {
+          await _withDbPath((String path) async {
+            _createForeignVersionDb(path, -1);
+
+            expect(
+              () => openDatabase(path),
+              throwsA(
+                isA<StorageException>().having(
+                  (StorageException e) => e.message,
+                  'message',
+                  contains('schema version -1'),
+                ),
+              ),
+            );
+          });
+        });
+      });
+    });
+
+    group('Given: existing database with no schema object', () {
+      group('When: 異常系 (openDatabase with user_version 2)', () {
+        test('[Error] T-WDV-SCH-28: openDatabase throws StorageException naming schema version 2', () async {
+          await _withDbPath((String path) async {
+            _rawExecute(path, 'PRAGMA user_version = 2');
+
+            expect(
+              () => openDatabase(path),
+              throwsA(
+                isA<StorageException>().having(
+                  (StorageException e) => e.message,
+                  'message',
+                  contains('schema version 2'),
+                ),
+              ),
+            );
+          });
+        });
+      });
+
+      group('When: エッジケース (openDatabase with user_version 1)', () {
+        test('[Edge] T-WDV-SCH-29: openDatabase accepts it and creates the three tables', () async {
+          await _withDbPath((String path) async {
+            _rawExecute(path, 'PRAGMA user_version = 1');
+            expect(_readTableNames(path), isEmpty);
+
+            openDatabase(path).close();
+
+            expect(_readTableNames(path), [
+              'notifications',
+              'replacement_queue',
+              'settings',
+            ]);
           });
         });
       });

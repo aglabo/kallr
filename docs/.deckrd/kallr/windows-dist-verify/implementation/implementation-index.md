@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Index)"
 based-on: specifications-index.md v1.4.0
 status: Draft
-version: 1.7.0
+version: 1.8.0
 created: "2026-11-22"
 ---
 
@@ -21,7 +21,7 @@ created: "2026-11-22"
 - Specifications:
   - specifications-index.md (v1.1.5)
   - specifications-tag.md (v1.0.0)
-  - specifications-schedule.md (v1.6.0)
+  - specifications-schedule.md (v1.8.0)
   - specifications-environment.md (v1.0.0)
   - specifications-verification.md (v1.0.3)
 - Prior Art: `poc/windows/w0-3-dartffi/src/w03.dart` (WinRT の FFI)
@@ -141,11 +141,12 @@ poc/windows/w1-w7-verify/
 | `UnavailableException`  | `Availability availability` | add / re-register-all の事前確認 (ok が偽)     |          3 |
 | `NotFoundException`     | `message`                   | cancel / unregister-reg で対象が無い           |          2 |
 | `DuplicateTagException` | `attempts`                  | Tag の再生成が上限を超えた                     |          2 |
-| `ScheduleException`     | `message`, `int? hresult`   | OS の予約の追加・削除・一覧の失敗              |          2 |
+| `ScheduleException`     | `int hresult`               | OS の予約の追加・削除・一覧の失敗              |          2 |
 | `RegistryException`     | `message`, `int? win32Code` | レジストリの読み書きの失敗、通知設定が未知の値 |          2 |
 | `StorageException`      | `message`                   | SQLite を開けない、壊れている、書き込みの失敗  |          2 |
 
 - `ArgumentError` (Dart 標準) も `run()` は使い方の誤り (1) として扱う (schedule の impl-note に従う)。`generateTag` の不正入力はこれで投げる。
+  ただし、サブクラスの `RangeError` は内部の不具合として、上記以外の例外 (2) と同じに扱う。
 - すべての例外は `Exception` を実装し、`toString()` で理由を返す。`run()` は理由を標準エラーへ出す。
 
 ### 3.2 値型 (`models.dart`)
@@ -264,16 +265,20 @@ Future<int> run(
 - すべての依存は引数で受け取る。これにより Mock だけでコマンドの全体を自動テストできる。
 - 本体は 1 つの `try` で `_dispatch(...)` を呼び、例外を終了コードに変える。変換の表は次のとおり (唯一の変換点。IDX-DD-05)。
 
-| 例外 / 結果                              | 終了コード | 標準エラーへ出す内容                                     |
-| ---------------------------------------- | ---------: | -------------------------------------------------------- |
-| 正常終了                                 |          0 | -                                                        |
-| `UsageException`, `ArgumentError`        |          1 | `message`                                                |
-| `UnavailableException`                   |          3 | `availability.reason`                                    |
-| `NotFoundException`, `ScheduleException` |          2 | `message` (HRESULT を含める)                             |
-| `DuplicateTagException`                  |          2 | `toString()` (`attempts` を含める)                       |
-| `RegistryException`                      |          2 | `toString()` (`win32Code` があれば Win32 コードを含める) |
-| `StorageException`                       |          2 | `message`                                                |
-| 上記以外の例外                           |          2 | `toString()`                                             |
+| 例外 / 結果                           | 終了コード | 標準エラーへ出す内容                                     |
+| ------------------------------------- | ---------: | -------------------------------------------------------- |
+| 正常終了                              |          0 | -                                                        |
+| `UsageException`                      |          1 | `message`                                                |
+| `ArgumentError` (`RangeError` を除く) |          1 | `message` (`message` が null なら `toString()`)          |
+| `UnavailableException`                |          3 | `availability.reason`                                    |
+| `NotFoundException`                   |          2 | `message`                                                |
+| `ScheduleException`                   |          2 | `toString()` (HRESULT を含める)                          |
+| `DuplicateTagException`               |          2 | `toString()` (`attempts` を含める)                       |
+| `RegistryException`                   |          2 | `toString()` (`win32Code` があれば Win32 コードを含める) |
+| `StorageException`                    |          2 | `message`                                                |
+| 上記以外の例外 (`RangeError` を含む)  |          2 | `toString()`                                             |
+
+- 標準エラーへは `err?.writeln` で書く。`err` が null なら何も書かず、終了コードは変わらない。
 
 - `show` は `Availability` を表示した後、`ok` が偽なら 3 を返す。これは例外ではなく値による分岐で、`UnavailableException` は使わない (ENV-R-018)。
 - `re-register-all` と `w5-check` は報告を表示した後、`report.exitCode` を返す。
@@ -418,3 +423,4 @@ Future<int> run(
 | 2026-11-25 | 1.5.0   | `RegistryException.win32Code` is `int?` and `run()` prints its `toString()` (3.1, 4.3); add the test target NSV (5.2); rename `env/` to the actual `environment/` and list its interface files (1.4, 2) |
 | 2026-11-25 | 1.6.0   | MNE also covers `isRegistered` (5.2; follows implementation-environment v1.2.0)                                                                                                                         |
 | 2026-11-29 | 1.7.0   | parseArgs trims every option value and rejects a blank `--db` (3.3, 4.2, 5.3); follow specifications-index v1.4.0                                                                                       |
+| 2026-12-01 | 1.8.0   | `ScheduleException` holds only `hresult` (3.1, 4.3); `RangeError` exits with 2, `ArgumentError` without a message prints `toString()`, null `err` (4.3); follow specifications-schedule v1.8.0          |

@@ -11,12 +11,12 @@ import 'package:w1_w7_verify/environment/notification_environment.dart';
 import 'package:w1_w7_verify/environment/notification_setting_source.dart';
 
 /// [NotificationEnvironment] that never touches the OS: [check] returns the
-/// [Availability] given at construction; [isRegistered] returns its
-/// [Availability.registered] and records the call; [register] / [unregister]
-/// only record their calls.
+/// [Availability] given at construction and records the call; [isRegistered]
+/// returns its [Availability.registered] and records the call; [register] /
+/// [unregister] only record their calls.
 class MockNotificationEnvironment implements NotificationEnvironment {
   /// Creates a mock answering [check] and [isRegistered] from the given
-  /// [Availability].
+  /// [Availability]; both record their calls.
   ///
   /// [registry] and [settings] are held only so tests can inject fakes and
   /// verify they are never called; this mock never calls them.
@@ -96,8 +96,14 @@ class MockNotificationEnvironment implements NotificationEnvironment {
   /// AUMID of every [isRegistered] call, in call order.
   final List<String> isRegisteredCalls = [];
 
+  /// AUMID of every [check] call, in call order.
+  final List<String> checkCalls = [];
+
   @override
-  Availability check(String aumid) => _availability;
+  Availability check(String aumid) {
+    checkCalls.add(aumid);
+    return _availability;
+  }
 
   /// Records the call only; never touches the registry or the OS.
   @override

@@ -102,20 +102,20 @@ void main() {
 
     /// RegistryException: toString with and without a Win32 code.
     group('RegistryException', () {
-      test('[Normal] T-WDV-ERR-14: toString は理由と Win32 コードを含む', () {
+      test('[Normal] T-WDV-ERR-14: toString は型名と理由と Win32 コードである', () {
         expect(
           const RegistryException(
             _accessDeniedReason,
             win32Code: _accessDeniedCode,
           ).toString(),
-          allOf(contains(_accessDeniedReason), contains('Win32 code 5')),
+          'RegistryException: access denied (Win32 code 5)',
         );
       });
 
-      test('[Edge] T-WDV-ERR-15: コードが無ければ toString は Win32 コードを含まない', () {
+      test('[Edge] T-WDV-ERR-15: コードが無ければ toString は型名と理由だけである', () {
         expect(
           const RegistryException(_unknownSettingReason).toString(),
-          allOf(contains(_unknownSettingReason), isNot(contains('Win32 code'))),
+          'RegistryException: unknown notification setting: 99',
         );
       });
     });

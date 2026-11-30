@@ -20,11 +20,11 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target           | Scenarios | Cases | Status  |
-| --------------------- | --------: | ----: | ------- |
-| T-10: ARG parseArgs   |        38 |    82 | done    |
-| T-11: CLI run()       |        24 |    88 | pending |
-| T-12: NID normalizeId |         6 |     6 | pending |
+| Test Target           | Scenarios | Cases | Status      |
+| --------------------- | --------: | ----: | ----------- |
+| T-10: ARG parseArgs   |        38 |    82 | done        |
+| T-11: CLI run()       |        28 |    93 | in progress |
+| T-12: NID normalizeId |         6 |     6 | pending     |
 
 <!-- Status may be: pending | in progress | done -->
 
@@ -534,110 +534,110 @@ version: 1.0.0
 
 #### T-11-01: 各コマンドの正常終了
 
-- [ ] **T-11-01-01**: add が成功して 0 を返す
+- [x] **T-11-01-01**: add が成功して 0 を返す
   - Target: `run`
   - Scenario: Given 通知できる Mock の env と有効な add の引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-02**: cancel が成功して 0 を返す
+- [x] **T-11-01-02**: cancel が成功して 0 を返す
   - Target: `run`
   - Scenario: Given 対応表に (b1, a1) がある状態と `cancel --batch b1 --alarm a1 --aumid app.x`, When `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-03**: list が成功して 0 を返す
+- [x] **T-11-01-03**: list が成功して 0 を返す
   - Target: `run`
   - Scenario: Given 対応表に 1 件ある状態と `list --aumid app.x`, When `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-04**: re-register-all が失敗なしで 0 を返す
+- [x] **T-11-01-04**: re-register-all が失敗なしで 0 を返す
   - Target: `run`
   - Scenario: Given 通知できる env と、登録対象 1 件が成功する Fake scheduler, When `re-register-all --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-05**: show が ok 真で 0 を返す
+- [x] **T-11-01-05**: show が ok 真で 0 を返す
   - Target: `run`
   - Scenario: Given `env.check` が `ok == true` を返す Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-06**: register-reg が成功して 0 を返す
+- [x] **T-11-01-06**: register-reg が成功して 0 を返す
   - Target: `run`
   - Scenario: Given `env.register` が成功する Mock, When `register-reg --aumid app.x --display-name Kallr` で `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-07**: unregister-reg が成功して 0 を返す
+- [x] **T-11-01-07**: unregister-reg が成功して 0 を返す
   - Target: `run`
   - Scenario: Given 登録が存在する Mock の env, When `unregister-reg --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 0 である
 
-- [ ] **T-11-01-08**: w5-check が全欄一致で 0 を返す
+- [x] **T-11-01-08**: w5-check が全欄一致で 0 を返す
   - Target: `run`
   - Scenario: Given AUMID が登録済みで権限が `user` の Mock と `w5-check --aumid app.x --recorded-aumid app.x --recorded-permission user --recorded-install-method unpackaged`, When `run` を呼ぶ
   - Expected: Then 終了コードが 0 である (ENV-R-019)
 
 #### T-11-02: add の標準出力
 
-- [ ] **T-11-02-01**: 成功時に新しい Tag だけを 1 行で出す
+- [x] **T-11-02-01**: 成功時に新しい Tag だけを 1 行で出す
   - Target: `run`
   - Scenario: Given 成功する add と Tag `T1` を返す Fake, When `run` を呼ぶ
   - Expected: Then `out` の内容が Tag と改行の 1 行だけである
 
 #### T-11-03: openStore に渡す保存先
 
-- [ ] **T-11-03-01**: add が `--db` の値で openStore を呼ぶ
+- [x] **T-11-03-01**: add が `--db` の値で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given 有効な add の引数に `--db d1.sqlite3`, When `run` を呼ぶ
   - Expected: Then `openStore` が `d1.sqlite3` を受け取って 1 回呼ばれる (IDX-DD-11)
 
-- [ ] **T-11-03-02**: add で `--db` を省略すると既定の保存先で openStore を呼ぶ
+- [x] **T-11-03-02**: add で `--db` を省略すると既定の保存先で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given `--db` を含まない有効な add の引数, When `run` を呼ぶ
   - Expected: Then `openStore` が既定の保存先 (`defaultDbPath` の値) を受け取って呼ばれる
 
-- [ ] **T-11-03-03**: cancel が `--db` の値で openStore を呼ぶ
+- [x] **T-11-03-03**: cancel が `--db` の値で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given `cancel --batch b1 --alarm a1 --aumid app.x --db d2.sqlite3`, When `run` を呼ぶ
   - Expected: Then `openStore` が `d2.sqlite3` を受け取って呼ばれる
 
-- [ ] **T-11-03-04**: list が `--db` の値で openStore を呼ぶ
+- [x] **T-11-03-04**: list が `--db` の値で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given `list --aumid app.x --db d3.sqlite3`, When `run` を呼ぶ
   - Expected: Then `openStore` が `d3.sqlite3` を受け取って呼ばれる
 
-- [ ] **T-11-03-05**: re-register-all が `--db` の値で openStore を呼ぶ
+- [x] **T-11-03-05**: re-register-all が `--db` の値で openStore を呼ぶ
   - Target: `run`
   - Scenario: Given `re-register-all --aumid app.x --db d4.sqlite3`, When `run` を呼ぶ
   - Expected: Then `openStore` が `d4.sqlite3` を受け取って呼ばれる
 
 #### T-11-04: add の依存の受け渡し
 
-- [ ] **T-11-04-01**: add が `env.check` を 1 回呼ぶ
+- [x] **T-11-04-01**: add が `env.check` を 1 回呼ぶ
   - Target: `run`
   - Scenario: Given 通知できる Mock の env と有効な add の引数, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回呼ばれる (IDX-R-001)
 
-- [ ] **T-11-04-02**: `--aumid` の値で schedulerFor を呼ぶ
+- [x] **T-11-04-02**: `--aumid` の値で schedulerFor を呼ぶ
   - Target: `run`
   - Scenario: Given `--aumid app.x` を含む有効な add の引数, When `run` を呼ぶ
   - Expected: Then `schedulerFor` が `app.x` を受け取って呼ばれる
 
 #### T-11-05: list の出力書式
 
-- [ ] **T-11-05-01**: ok の 1 件が、タブ区切りの 1 行 6 項目になる
+- [x] **T-11-05-01**: ok の 1 件が、タブ区切りの 1 行 6 項目になる
   - Target: `run`
   - Scenario: Given 状態が ok の 1 件 (batchId=b1、alarmId=a1、Tag=T1、title=t) を返す list, When `run` を呼ぶ
   - Expected: Then `out` が 1 行で、タブ区切りの `batchId`、`alarmId`、`tag`、通知時刻、`title`、状態 `ok` をこの順に持つ (SCH-R-032)
 
-- [ ] **T-11-05-02**: 通知時刻がローカルのオフセット付き ISO 8601 になる
+- [x] **T-11-05-02**: 通知時刻がローカルのオフセット付き ISO 8601 になる
   - Target: `run`
   - Scenario: Given 通知時刻が 2026-12-01T09:00 (ローカル) の ok の 1 件, When `list` で `run` を呼ぶ
   - Expected: Then 4 番目の項目がオフセット付きの ISO 8601 (例 `2026-12-01T09:00:00.000+09:00`) である
 
-- [ ] **T-11-05-03**: orphan の batchId・alarmId・title が `-` になる
+- [x] **T-11-05-03**: orphan の batchId・alarmId・title が `-` になる
   - Target: `run`
   - Scenario: Given 状態が orphan の 1 件 (対応表に行が無い), When `list` で `run` を呼ぶ
   - Expected: Then 1 番目、2 番目、5 番目の項目 (`batchId`、`alarmId`、`title`) が `-` で、Tag と状態 `orphan` は出力される
 
-- [ ] **T-11-05-04**: stale の通知時刻が対応表の値になる
+- [x] **T-11-05-04**: stale の通知時刻が対応表の値になる
   - Target: `run`
   - Scenario: Given 状態が stale の 1 件 (予約一覧に無く、対応表の `at` が 2026-12-01T09:00), When `list` で `run` を呼ぶ
   - Expected: Then 4 番目の項目が対応表の `at` の値で、状態が `stale` である
@@ -661,48 +661,48 @@ version: 1.0.0
 
 #### T-11-07: show の出力書式
 
-- [ ] **T-11-07-01**: 5 行を決まった順で出す
+- [x] **T-11-07-01**: 5 行を決まった順で出す
   - Target: `run`
   - Scenario: Given 登録済み、DisplayName あり、setting が `enabled`、ok 真の Availability, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then `out` が `registered: true`、`displayNameSet: true`、`setting: enabled`、`ok: true`、`reason: ...` の順の 5 行である
 
-- [ ] **T-11-07-02**: setting の行に列挙値の名前が出る
+- [x] **T-11-07-02**: setting の行に列挙値の名前が出る
   - Target: `run`
   - Scenario: Given setting が `disabledForUser` の Availability, When `show` で `run` を呼ぶ
   - Expected: Then `setting: disabledForUser` の行が出る
 
 #### T-11-08: w5-check の出力書式
 
-- [ ] **T-11-08-01**: AUMID 欄が `field: status (recorded=..., observed=...)` の形で出る
+- [x] **T-11-08-01**: AUMID 欄が `field: status (recorded=..., observed=...)` の形で出る
   - Target: `run`
   - Scenario: Given 記録した AUMID が登録済みで一致する Mock, When `w5-check` で `run` を呼ぶ
   - Expected: Then AUMID 欄の行が `aumid: <status> (recorded=app.x, observed=...)` の書式で出る
 
-- [ ] **T-11-08-02**: install-method 欄が `not checked` と表示される
+- [x] **T-11-08-02**: install-method 欄が `not checked` と表示される
   - Target: `run`
   - Scenario: Given `--recorded-install-method unpackaged` を含む w5-check の引数, When `run` を呼ぶ
   - Expected: Then install-method 欄の行に `not checked` が出て、記録した値 `unpackaged` も表示される
 
 #### T-11-09: 環境系コマンドの配線
 
-- [ ] **T-11-09-01**: show が `env.check` を 1 回呼ぶ
+- [x] **T-11-09-01**: show が `env.check` を 1 回呼ぶ
   - Target: `run`
   - Scenario: Given `show --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.check` が `app.x` を受け取って 1 回呼ばれる
 
-- [ ] **T-11-09-02**: register-reg が `env.register` に AUMID と表示名を渡す
+- [x] **T-11-09-02**: register-reg が `env.register` に AUMID と表示名を渡す
   - Target: `run`
   - Scenario: Given `register-reg --aumid app.x --display-name Kallr`, When `run` を呼ぶ
   - Expected: Then `env.register` が `app.x` と `Kallr` を受け取って 1 回呼ばれる
 
-- [ ] **T-11-09-03**: unregister-reg が `env.unregister` に AUMID を渡す
+- [x] **T-11-09-03**: unregister-reg が `env.unregister` に AUMID を渡す
   - Target: `run`
   - Scenario: Given `unregister-reg --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.unregister` が `app.x` を受け取って 1 回呼ばれる
 
 #### T-11-24: `--aumid` の値の前後に空白がある
 
-- [ ] **T-11-24-01**: 前後の空白を削除した AUMID で通知可否の確認をする
+- [x] **T-11-24-01**: 前後の空白を削除した AUMID で通知可否の確認をする
   - Target: `run`
   - Scenario: Given `env.check` が `ok == true` を返す Mock, When `show --aumid " app.x "` で `run` を呼ぶ
   - Expected: Then `env.check` が `app.x` で呼ばれる
@@ -711,17 +711,17 @@ version: 1.0.0
 
 #### T-11-10: 例外から終了コードへの変換
 
-- [ ] **T-11-10-01**: `UsageException` が 1 になる
+- [x] **T-11-10-01**: `UsageException` が 1 になる
   - Target: `run`
   - Scenario: Given `add` から `--batch` を除いた引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 1 である
 
-- [ ] **T-11-10-02**: `ArgumentError` が 1 になる
+- [x] **T-11-10-02**: `ArgumentError` が 1 になる
   - Target: `run`
   - Scenario: Given add の処理中に `ArgumentError` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
   - Expected: Then 終了コードが 1 である
 
-- [ ] **T-11-10-03**: add の `UnavailableException` が 3 になる
+- [x] **T-11-10-03**: add の `UnavailableException` が 3 になる
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then 終了コードが 3 である
@@ -731,192 +731,192 @@ version: 1.0.0
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When `re-register-all --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 3 である (IDX-DD-13)
 
-- [ ] **T-11-10-05**: `NotFoundException` が 2 になる
+- [x] **T-11-10-05**: `NotFoundException` が 2 になる
   - Target: `run`
   - Scenario: Given `env.unregister` が `NotFoundException` を投げる Mock, When `unregister-reg --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (IDX-DD-06)
 
-- [ ] **T-11-10-06**: `DuplicateTagException` が 2 になる
+- [x] **T-11-10-06**: `DuplicateTagException` が 2 になる
   - Target: `run`
   - Scenario: Given Tag の重複が上限を超えて `DuplicateTagException` が出る Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である
 
-- [ ] **T-11-10-07**: `ScheduleException` が 2 になる
+- [x] **T-11-10-07**: `ScheduleException` が 2 になる
   - Target: `run`
   - Scenario: Given `scheduler.add` が `ScheduleException(hresult: 0x80070057)` を投げる Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である
 
-- [ ] **T-11-10-08**: `RegistryException` が 2 になる
+- [x] **T-11-10-08**: `RegistryException` が 2 になる
   - Target: `run`
   - Scenario: Given `env.register` が `RegistryException(win32Code: 5)` を投げる Mock, When `register-reg --aumid app.x --display-name Kallr` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である
 
-- [ ] **T-11-10-09**: `StorageException` が 2 になる
+- [x] **T-11-10-09**: `StorageException` が 2 になる
   - Target: `run`
   - Scenario: Given `openStore` が `StorageException` を投げる Fake, When `list --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である
 
-- [ ] **T-11-10-10**: 上記以外の例外が 2 になり、例外が `run` の外へ出ない
+- [x] **T-11-10-10**: 上記以外の例外が 2 になり、例外が `run` の外へ出ない
   - Target: `run`
   - Scenario: Given `openStore` が `StateError` を投げる Fake, When `list --aumid app.x` で `run` を呼ぶ
   - Expected: Then `run` が例外を投げず、終了コード 2 で完了する (IDX-DD-05)
 
 #### T-11-11: 標準エラーの内容
 
-- [ ] **T-11-11-01**: `UsageException` の message が出る
+- [x] **T-11-11-01**: `UsageException` の message が出る
   - Target: `run`
   - Scenario: Given `add` から `--batch` を除いた引数, When `run` を呼ぶ
   - Expected: Then `err` に `UsageException` の `message` が含まれる
 
-- [ ] **T-11-11-02**: `ArgumentError` の message が出る
+- [x] **T-11-11-02**: `ArgumentError` の message が出る
   - Target: `run`
   - Scenario: Given add の処理中に message `bad tag` の `ArgumentError` を投げる Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に `bad tag` が含まれる
 
-- [ ] **T-11-11-03**: `UnavailableException` の `availability.reason` が出る
+- [x] **T-11-11-03**: `UnavailableException` の `availability.reason` が出る
   - Target: `run`
   - Scenario: Given `env.check` が reason `AUMID is not registered` の `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に `AUMID is not registered` が含まれる
 
-- [ ] **T-11-11-04**: `NotFoundException` の message が出る
+- [x] **T-11-11-04**: `NotFoundException` の message が出る
   - Target: `run`
   - Scenario: Given `env.unregister` が message `not registered` の `NotFoundException` を投げる Mock, When `unregister-reg --aumid app.x` で `run` を呼ぶ
   - Expected: Then `err` に `not registered` が含まれる
 
-- [ ] **T-11-11-05**: `DuplicateTagException` の message が出る
+- [x] **T-11-11-05**: `DuplicateTagException` の message が出る
   - Target: `run`
   - Scenario: Given Tag の重複で `DuplicateTagException(attempts: 4)` が出る Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に例外の message (`toString()` が返す理由) が含まれる
 
-- [ ] **T-11-11-06**: `ScheduleException` の message に HRESULT が含まれる
+- [x] **T-11-11-06**: `ScheduleException` の message に HRESULT が含まれる
   - Target: `run`
   - Scenario: Given `scheduler.add` が `ScheduleException(hresult: 0x80070057)` を投げる Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に message と HRESULT `0x80070057` が含まれる
 
-- [ ] **T-11-11-07**: `RegistryException` の message に Win32 コードが含まれる
+- [x] **T-11-11-07**: `RegistryException` の message に Win32 コードが含まれる
   - Target: `run`
   - Scenario: Given `env.register` が `RegistryException(win32Code: 5)` を投げる Mock, When `register-reg` で `run` を呼ぶ
   - Expected: Then `err` に message と Win32 コード `5` が含まれる
 
-- [ ] **T-11-11-08**: `StorageException` の message が出る
+- [x] **T-11-11-08**: `StorageException` の message が出る
   - Target: `run`
   - Scenario: Given `openStore` が message `db is corrupted` の `StorageException` を投げる Fake, When `list --aumid app.x` で `run` を呼ぶ
   - Expected: Then `err` に `db is corrupted` が含まれる
 
-- [ ] **T-11-11-09**: 上記以外の例外は `toString()` が出る
+- [x] **T-11-11-09**: 上記以外の例外は `toString()` が出る
   - Target: `run`
   - Scenario: Given `openStore` が `StateError('boom')` を投げる Fake, When `list --aumid app.x` で `run` を呼ぶ
   - Expected: Then `err` に `StateError('boom').toString()` の文字列が含まれる
 
 #### T-11-12: 通知できない状態での副作用
 
-- [ ] **T-11-12-01**: add が予約を追加しない
+- [x] **T-11-12-01**: add が予約を追加しない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `scheduler.add` が 1 回も呼ばれない (IDX-R-001)
 
-- [ ] **T-11-12-02**: add が HKCU へ書き込まない
+- [x] **T-11-12-02**: add が HKCU へ書き込まない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `env.register` が 1 回も呼ばれない
 
-- [ ] **T-11-12-03**: add が標準出力に何も出さない
+- [x] **T-11-12-03**: add が標準出力に何も出さない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `out` が空である (Tag を出さない)
 
-- [ ] **T-11-12-04**: re-register-all が何も登録しない
+- [x] **T-11-12-04**: re-register-all が何も登録しない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock と、対応表に未来の通知時刻の 1 件, When `re-register-all --aumid app.x` で `run` を呼ぶ
   - Expected: Then `scheduler.add` が 1 回も呼ばれない (IDX-R-007)
 
 #### T-11-13: 使い方の誤りでの副作用なし
 
-- [ ] **T-11-13-01**: add の `--batch` 欠落で openStore を呼ばない
+- [x] **T-11-13-01**: add の `--batch` 欠落で openStore を呼ばない
   - Target: `run`
   - Scenario: Given `add` から `--batch` を除いた引数, When `run` を呼ぶ
   - Expected: Then `openStore` が呼ばれない
 
-- [ ] **T-11-13-02**: add の `--batch` 欠落で予約を追加しない
+- [x] **T-11-13-02**: add の `--batch` 欠落で予約を追加しない
   - Target: `run`
   - Scenario: Given `add` から `--batch` を除いた引数, When `run` を呼ぶ
   - Expected: Then `scheduler.add` が呼ばれない (SCH-R-001 副作用なし)
 
-- [ ] **T-11-13-03**: add の `--at` が解釈できないとき 1 を返す
+- [x] **T-11-13-03**: add の `--at` が解釈できないとき 1 を返す
   - Target: `run`
   - Scenario: Given `--at not-a-date` を含む add の引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 1 である (SCH-R-001 (c))
 
-- [ ] **T-11-13-04**: add の `--at` が解釈できないとき予約を追加しない
+- [x] **T-11-13-04**: add の `--at` が解釈できないとき予約を追加しない
   - Target: `run`
   - Scenario: Given `--at not-a-date` を含む add の引数, When `run` を呼ぶ
   - Expected: Then `scheduler.add` が呼ばれない
 
-- [ ] **T-11-13-05**: show の `--aumid` 欠落で `env.check` を呼ばない
+- [x] **T-11-13-05**: show の `--aumid` 欠落で `env.check` を呼ばない
   - Target: `run`
   - Scenario: Given `show` (オプションなし), When `run` を呼ぶ
   - Expected: Then 終了コードが 1 で、`env.check` が呼ばれない (ENV-E-22)
 
-- [ ] **T-11-13-06**: register-reg の `--display-name` 欠落で HKCU へ書き込まない
+- [x] **T-11-13-06**: register-reg の `--display-name` 欠落で HKCU へ書き込まない
   - Target: `run`
   - Scenario: Given `register-reg --aumid app.x` (`--display-name` なし), When `run` を呼ぶ
   - Expected: Then 終了コードが 1 で、`env.register` が呼ばれない (ENV-E-20)
 
-- [ ] **T-11-13-07**: register-reg の `--display-name` が空白だけのとき HKCU へ書き込まない
+- [x] **T-11-13-07**: register-reg の `--display-name` が空白だけのとき HKCU へ書き込まない
   - Target: `run`
   - Scenario: Given `register-reg --aumid app.x --display-name "   "`, When `run` を呼ぶ
   - Expected: Then 終了コードが 1 で、`env.register` が呼ばれない (ENV-E-21)
 
 #### T-11-14: show で ok が偽
 
-- [ ] **T-11-14-01**: 終了コードが 3 になる
+- [x] **T-11-14-01**: 終了コードが 3 になる
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 3 である (IDX-DD-12、ENV-E-23)
 
-- [ ] **T-11-14-02**: 終了コードを返す前に確認の結果を 5 行で表示する
+- [x] **T-11-14-02**: 終了コードを返す前に確認の結果を 5 行で表示する
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` (reason `AUMID is not registered`) を返す Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then `out` に `ok: false` を含む 5 行が出ている
 
-- [ ] **T-11-14-03**: 値による分岐であり、標準エラーに何も出さない
+- [x] **T-11-14-03**: 値による分岐であり、標準エラーに何も出さない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then `err` が空である (`UnavailableException` を使わない。ENV-R-018)
 
-- [ ] **T-11-14-04**: 確認の読み取りが失敗すると 2 になる
+- [x] **T-11-14-04**: 確認の読み取りが失敗すると 2 になる
   - Target: `run`
   - Scenario: Given `env.check` が `RegistryException` を投げる Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-24。「通知できない」の 3 と区別する)
 
 #### T-11-15: w5-check の記録の誤り
 
-- [ ] **T-11-15-01**: `--recorded-aumid` が無いとき 2 になる
+- [x] **T-11-15-01**: `--recorded-aumid` が無いとき 2 になる
   - Target: `run`
   - Scenario: Given `w5-check --aumid app.x --recorded-permission user --recorded-install-method unpackaged` (`--recorded-aumid` なし), When `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-27)
 
-- [ ] **T-11-15-02**: 報告を表示した上で 2 を返す
+- [x] **T-11-15-02**: 報告を表示した上で 2 を返す
   - Target: `run`
   - Scenario: Given `w5-check --aumid app.x --recorded-permission user --recorded-install-method unpackaged` (`--recorded-aumid` なし), When `run` を呼ぶ
   - Expected: Then `out` に欄ごとの結果が出力されている (終了コードを返す前に表示する)
 
-- [ ] **T-11-15-03**: 記録した AUMID が HKCU に無いと終了コード 2 を返す
+- [x] **T-11-15-03**: 記録した AUMID が HKCU に無いと終了コード 2 を返す
   - Target: `run`
   - Scenario: Given 記録した AUMID `app.y` が HKCU に未登録の Mock, When `w5-check --aumid app.x --recorded-aumid app.y --recorded-permission user --recorded-install-method unpackaged` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-17)
 
-- [ ] **T-11-15-04**: 記録した権限が観測した権限と異なるとき 2 になる
+- [x] **T-11-15-04**: 記録した権限が観測した権限と異なるとき 2 になる
   - Target: `run`
   - Scenario: Given `permissionProbe` が `user` を返す Mock, When `--recorded-permission administrator` で `w5-check` の `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-18)
 
-- [ ] **T-11-15-05**: install-method が `記載なし` のとき 2 になる
+- [x] **T-11-15-05**: install-method が `記載なし` のとき 2 になる
   - Target: `run`
   - Scenario: Given `--recorded-install-method 記載なし` を含む w5-check の引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-29)
 
-- [ ] **T-11-15-06**: `--recorded-permission` の値が不正なとき 1 になる
+- [x] **T-11-15-06**: `--recorded-permission` の値が不正なとき 1 になる
   - Target: `run`
   - Scenario: Given `--recorded-permission root` を含む w5-check の引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 1 である (権限の値は `user` と `administrator` だけ。ENV-DD-12)
@@ -933,26 +933,45 @@ version: 1.0.0
   - Scenario: Given 登録対象 1 件の `scheduler.add` が `ScheduleException` を投げる Fake, When `re-register-all --aumid app.x` で `run` を呼ぶ
   - Expected: Then `out` の先頭 4 行に `failed: 1` が含まれる
 
+#### T-11-25: 通知できない add は保存先を開かない
+
+- [x] **T-11-25-01**: add が `openStore` を呼ばない
+  - Target: `run`
+  - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
+  - Expected: Then `openStore` が 1 回も呼ばれない (IDX-R-001)
+
+#### T-11-27: `RangeError` は内部の不具合
+
+- [x] **T-11-27-01**: `RangeError` が 2 になる
+  - Target: `run`
+  - Scenario: Given add の処理中に `RangeError` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
+  - Expected: Then 終了コードが 2 である
+
+- [x] **T-11-27-02**: `RangeError` は `toString()` が出る
+  - Target: `run`
+  - Scenario: Given add の処理中に `RangeError` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
+  - Expected: Then `err` に例外の `toString()` の文字列が含まれる
+
 ### [エッジケース] Edge Cases
 
 #### T-11-17: env.check を呼ばないコマンド
 
-- [ ] **T-11-17-01**: cancel は `env.check` を呼ばない
+- [x] **T-11-17-01**: cancel は `env.check` を呼ばない
   - Target: `run`
   - Scenario: Given `cancel --batch b1 --alarm a1 --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれない
 
-- [ ] **T-11-17-02**: list は `env.check` を呼ばない
+- [x] **T-11-17-02**: list は `env.check` を呼ばない
   - Target: `run`
   - Scenario: Given `list --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれない
 
-- [ ] **T-11-17-03**: register-reg は `env.check` を呼ばない (事前確認しない)
+- [x] **T-11-17-03**: register-reg は `env.check` を呼ばない (事前確認しない)
   - Target: `run`
   - Scenario: Given `register-reg --aumid app.x --display-name Kallr`, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれない
 
-- [ ] **T-11-17-04**: unregister-reg は `env.check` を呼ばない
+- [x] **T-11-17-04**: unregister-reg は `env.check` を呼ばない
   - Target: `run`
   - Scenario: Given `unregister-reg --aumid app.x`, When `run` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれない
@@ -1019,10 +1038,24 @@ version: 1.0.0
 
 #### T-11-23: 成功時の標準エラー
 
-- [ ] **T-11-23-01**: add の成功時に標準エラーへ何も出さない
+- [x] **T-11-23-01**: add の成功時に標準エラーへ何も出さない
   - Target: `run`
   - Scenario: Given 成功する add, When `run` を呼ぶ
   - Expected: Then `err` が空である
+
+#### T-11-26: `err` が null
+
+- [x] **T-11-26-01**: 失敗しても例外を投げず、終了コードを返す
+  - Target: `run`
+  - Scenario: Given `add` から `--batch` を除いた引数と `err: null`, When `run` を呼ぶ
+  - Expected: Then `run` が例外を投げず、終了コード 1 で完了する
+
+#### T-11-28: message のない `ArgumentError`
+
+- [x] **T-11-28-01**: `toString()` が出る
+  - Target: `run`
+  - Scenario: Given add の処理中に `ArgumentError()` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
+  - Expected: Then `err` に例外の `toString()` の文字列が含まれる (`null` を出さない)
 
 ## T-12: NID normalizeId
 
@@ -1106,6 +1139,10 @@ version: 1.0.0
 | impl §4.3 `NotFoundException` / `DuplicateTagException` / `ScheduleException` → 2                             | T-11-10-05, T-11-10-06, T-11-10-07                                                                                                           |
 | impl §4.3 `RegistryException` / `StorageException` → 2                                                        | T-11-10-08, T-11-10-09                                                                                                                       |
 | impl §4.3 上記以外の例外 → 2 (`run` は例外を投げない、IDX-DD-05)                                              | T-11-10-10                                                                                                                                   |
+| impl §4.3 `RangeError` → 2、`toString()`                                                                      | T-11-27-01, T-11-27-02                                                                                                                       |
+| impl §4.3 `message` のない `ArgumentError` は `toString()`                                                    | T-11-28-01                                                                                                                                   |
+| impl §4.3 `err` が null                                                                                       | T-11-26-01                                                                                                                                   |
+| impl sched §4.1 通知不可の add は `openStore` を呼ばない                                                      | T-11-25-01                                                                                                                                   |
 | impl §4.3 標準エラーの内容 (message / reason / HRESULT / Win32 / toString)                                    | T-11-11-01〜T-11-11-09                                                                                                                       |
 | IDX-DD-04 終了コード 0/1/2/3 の 4 種                                                                          | T-11-01-*, T-11-10-*, T-11-14-01                                                                                                             |
 | IDX-DD-05 変換点は `run()` 1 か所                                                                             | T-11-10-01〜T-11-10-10                                                                                                                       |
@@ -1140,7 +1177,7 @@ version: 1.0.0
 | Test Target           | Normal | Error | Edge | Result |
 | --------------------- | -----: | ----: | ---: | ------ |
 | T-10: ARG parseArgs   |     30 |    26 |   26 | [OK]   |
-| T-11: CLI run()       |     31 |    42 |   15 | [OK]   |
+| T-11: CLI run()       |     31 |    45 |   17 | [OK]   |
 | T-12: NID normalizeId |      2 |     1 |    3 | [OK]   |
 
 <!--

@@ -53,8 +53,9 @@ final List<Object?> _currentRowParams = [
 ///
 /// Implements [MappingTable] (`notifications` table) and [MachineIdProvider]
 /// (`settings` table). [SqliteStore.open] rejects a corrupt file through
-/// [openDatabase]; the store does not check `user_version`. A [SqliteException] while reading or writing is thrown as a
-/// [StorageException].
+/// [openDatabase]; the store does not check `user_version`. A [SqliteException]
+/// while reading or writing is thrown as a [StorageException], and so is a
+/// corrupt stored value found by a read (see [get]).
 class SqliteStore implements MappingTable, MachineIdProvider {
   /// Wraps an already opened [db] without creating the schema.
   ///
@@ -78,7 +79,10 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// Returns the current record (`notify_status` 1 or 2) for ([batchId], [alarmId]),
   /// or null when none exists. A superseded row (0) is never returned.
   ///
-  /// A [SqliteException] is thrown as a [StorageException].
+  /// A [SqliteException] is thrown as a [StorageException]. So is a corrupt
+  /// value in a column that is read: a value that is not text, text that is not
+  /// valid UTF-8, or an `at` / `registered_at` that is not a date-time. The
+  /// stored data is not changed.
   @override
   MappingRecord? get(String batchId, String alarmId) => _selectRecords(
     'WHERE batch_id = ? AND alarm_id = ? AND $_currentRowPredicate',
@@ -88,7 +92,8 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// Returns every current record (`notify_status` 1 or 2), in ascending
   /// `notifications.id` order (insertion order of the rows).
   ///
-  /// A [SqliteException] is thrown as a [StorageException].
+  /// A [SqliteException] or a corrupt stored value (see [get]) is thrown as a
+  /// [StorageException].
   @override
   List<MappingRecord> all() => _selectRecords(
     'WHERE $_currentRowPredicate ORDER BY id',
@@ -98,14 +103,14 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// Returns the Tag of every row, including superseded ones (`notify_status` 0),
   /// because the OS may still hold their notifications.
   ///
-  /// A [SqliteException] is thrown as a [StorageException].
+  /// A [SqliteException], or a `tag` that is not text or not valid UTF-8, is
+  /// thrown as a [StorageException].
   @override
   Set<String> tags() {
-    return _access.guard(
-      _readFailure,
+    return _read(
       () => _access
           .select('SELECT tag FROM notifications')
-          .map((Row r) => r['tag'] as String)
+          .map((Row r) => _text(r, 'tag'))
           .toSet(),
     );
   }
@@ -115,8 +120,7 @@ class SqliteStore implements MappingTable, MachineIdProvider {
     String where, [
     List<Object?> params = const [],
   ]) {
-    return _access.guard(
-      _readFailure,
+    return _read(
       () => _access
           .select(
             'SELECT batch_id, alarm_id, tag, at, title, registered_at '
@@ -128,26 +132,65 @@ class SqliteStore implements MappingTable, MachineIdProvider {
     );
   }
 
+  /// Runs the read [action] inside [SqliteAccess.guard] and [_decodeText].
+  T _read<T>(T Function() action) =>
+      _access.guard(_readFailure, () => _decodeText(action));
+
+  /// Runs [action], converting the [FormatException] of invalid UTF-8 text into
+  /// a read-failure [StorageException]. A [SqliteException] passes through.
+  static T _decodeText<T>(T Function() action) {
+    try {
+      return action();
+    } on FormatException {
+      // The sqlite3 package decodes TEXT cells as strict UTF-8 inside select.
+      throw StorageException(
+        '${_readFailure}a stored value is not valid UTF-8 text',
+      );
+    }
+  }
+
   /// Converts a row holding the columns `batch_id`, `alarm_id`, `tag`, `at`,
   /// `title` and `registered_at` of `notifications` into a [MappingRecord].
+  /// Throws a [StorageException] for a corrupt value (see [_text], [_dateTime]).
   static MappingRecord _toRecord(Row r) => MappingRecord(
-    batchId: r['batch_id'] as String,
-    alarmId: r['alarm_id'] as String,
-    tag: r['tag'] as String,
-    at: DateTime.parse(r['at'] as String),
-    title: r['title'] as String,
-    registeredAt: DateTime.parse(r['registered_at'] as String),
+    batchId: _text(r, 'batch_id'),
+    alarmId: _text(r, 'alarm_id'),
+    tag: _text(r, 'tag'),
+    at: _dateTime(r, 'at'),
+    title: _text(r, 'title'),
+    registeredAt: _dateTime(r, 'registered_at'),
   );
+
+  /// Returns the text in [column] of [r]. Throws a read-failure
+  /// [StorageException] when the value is not text (e.g. a BLOB).
+  static String _text(Row r, String column) {
+    final Object? value = r[column];
+    if (value is String) return value;
+    throw StorageException(
+      '${_readFailure}column $column holds ${value.runtimeType} instead of text',
+    );
+  }
+
+  /// Returns the date-time parsed from the text in [column] of [r]. Throws a
+  /// read-failure [StorageException] when the value is not text or does not
+  /// parse. A field out of range is not rejected: it rolls over.
+  static DateTime _dateTime(Row r, String column) {
+    final String text = _text(r, column);
+    return DateTime.tryParse(text) ??
+        (throw StorageException(
+          '${_readFailure}column $column holds "$text", not a date-time',
+        ));
+  }
 
   /// Returns the queued removals in queue order (`replacement_queue.id`).
   ///
   /// Each item holds the old row's Tag, the fixed [kGroup] and the new (pending)
   /// row as a [MappingRecord]. Queue rows without an old row are skipped.
-  /// A [SqliteException] is thrown as a [StorageException].
+  /// A [SqliteException] is thrown as a [StorageException], and so is a corrupt
+  /// value (see [get]) in the old row's `tag` or `group_name` or in the new row.
   @override
   List<PendingRemoval> pendingRemovals() {
-    return _access.guard(
-      _readFailure,
+    return _read(
       () => _access
           .select(
             'SELECT q.id AS queue_id, o.tag AS old_tag, o.group_name AS old_group, '
@@ -160,8 +203,8 @@ class SqliteStore implements MappingTable, MachineIdProvider {
           .map(
             (Row r) => PendingRemoval(
               queueId: r['queue_id'] as int,
-              oldTag: r['old_tag'] as String,
-              group: r['old_group'] as String,
+              oldTag: _text(r, 'old_tag'),
+              group: _text(r, 'old_group'),
               record: _toRecord(r),
             ),
           )
@@ -172,7 +215,8 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// Stores [record] in one transaction: updates the current row (`notify_status`
   /// 1 or 2) of its key in place, keeping its physical id, or inserts a new row
   /// when there is none. `at` is saved as UTC and `registeredAt` as local time
-  /// without an offset. A [SqliteException] is thrown as a [StorageException].
+  /// without an offset (a UTC value is converted, so a later read returns it as
+  /// local time). A [SqliteException] is thrown as a [StorageException].
   @override
   void put(MappingRecord record) {
     _access.transact('Failed to save the mapping: ', () {
@@ -204,8 +248,9 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// as the old row, so only the latest replacement remains queued.
   /// A new row is then inserted as pending (2), and (new id, old id) is queued.
   /// When there is no current row, a [StorageException] is thrown and nothing
-  /// changes (the transaction rolls back). A [SqliteException] is thrown as a
-  /// [StorageException].
+  /// changes (the transaction rolls back). So is a queued `old_id` of the pending
+  /// row that is not an integer or NULL (see [_queuedOldId]). A
+  /// [SqliteException] is thrown as a [StorageException].
   @override
   int replace(MappingRecord record) {
     return _access.transact(_replaceFailure, () {
@@ -222,10 +267,17 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// Completes the removal queued as [queueId] in one transaction: deletes the
   /// old row, so `ON DELETE SET NULL` clears `old_id` of the queue row (the queue
   /// row stays), and makes the new row current (`notify_status` 1).
+  ///
+  /// Does nothing (no row changes, no exception) when [queueId] does not exist
+  /// or its replacement is already completed (`old_id` is NULL): the new row may
+  /// since have been superseded by a later [replace], and must stay so.
+  /// An `old_id` that is not an integer or NULL is thrown as a read-failure
+  /// [StorageException] and nothing changes (see [_queuedOldId]).
   /// A [SqliteException] is thrown as a [StorageException].
   @override
   void completeRemoval(int queueId) {
     _access.transact('Failed to complete the removal: ', () {
+      if (_queuedOldId('id', queueId) == null) return;
       _access.execute(
         'UPDATE notifications SET notify_status = ? '
         'WHERE id = (SELECT new_id FROM replacement_queue WHERE id = ?)',
@@ -250,6 +302,8 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// or its replacement is already completed (`old_id` is NULL, see
   /// [completeRemoval]): the new row is then the key's only current row. Only a
   /// pending new row (`notify_status` 2) is deleted.
+  /// An `old_id` that is not an integer or NULL is thrown as a read-failure
+  /// [StorageException] and nothing changes (see [_queuedOldId]).
   /// A [SqliteException] is thrown as a [StorageException].
   @override
   void abortReplacement(int queueId) {
@@ -282,10 +336,24 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// Returns `old_id` of the first `replacement_queue` row whose [column] equals
   /// [value], or null when there is no such row or its `old_id` is NULL.
   /// [column] is a fixed literal (`id` or `new_id`), never user input.
-  int? _queuedOldId(String column, int value) => _access
-      .select('SELECT old_id FROM replacement_queue WHERE $column = ?', [value])
-      .map((Row r) => r['old_id'] as int?)
-      .firstOrNull;
+  ///
+  /// Throws a read-failure [StorageException] when `old_id` is neither an integer
+  /// nor NULL (e.g. text written with foreign keys off), including text that is
+  /// not valid UTF-8.
+  int? _queuedOldId(String column, int value) {
+    final Object? oldId = _decodeText(
+      () => _access
+          .select('SELECT old_id FROM replacement_queue WHERE $column = ?', [
+            value,
+          ])
+          .map((Row r) => r['old_id'])
+          .firstOrNull,
+    );
+    if (oldId is int?) return oldId;
+    throw StorageException(
+      '${_readFailure}column old_id holds ${oldId.runtimeType} instead of an integer',
+    );
+  }
 
   /// Frees the current slot of the key of [record] for a new row and returns the
   /// id of the row to queue as the old one (see [replace]). Throws a
@@ -341,9 +409,11 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   static String _atText(MappingRecord record) =>
       record.at.toUtc().toIso8601String();
 
-  /// Column text of `registered_at`: saved as local time without an offset.
+  /// Column text of `registered_at`: saved as local time without an offset. A UTC
+  /// value is converted to local time first, since its text would end with `Z`;
+  /// a local value is saved unchanged.
   static String _registeredAtText(MappingRecord record) =>
-      record.registeredAt.toIso8601String();
+      record.registeredAt.toLocal().toIso8601String();
 
   /// Inserts [record] as a new row with [notifyStatus]. Must run inside a transaction.
   void _insertRow(MappingRecord record, _NotifyStatus notifyStatus) {

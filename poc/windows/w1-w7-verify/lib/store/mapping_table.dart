@@ -29,7 +29,12 @@ abstract interface class MappingTable {
 
   /// Completes the removal queued as [queueId]: deletes the old record and makes the new (pending) record current.
   ///
-  /// The queue row stays, with its old record cleared. Throws a [StorageException] when the change fails.
+  /// The queue row stays, with its old record cleared.
+  ///
+  /// Does nothing (no row changes, no exception) when [queueId] does not exist or
+  /// its replacement is already completed.
+  ///
+  /// Throws a [StorageException] when the change fails.
   void completeRemoval(int queueId);
 
   /// Aborts the replacement queued as [queueId]: deletes the new (pending) record and its queue row, and makes the old record current again.

@@ -23,7 +23,7 @@ version: 1.0.0
 | Test Target           | Scenarios | Cases | Status      |
 | --------------------- | --------: | ----: | ----------- |
 | T-10: ARG parseArgs   |        38 |    82 | done        |
-| T-11: CLI run()       |        24 |    88 | in progress |
+| T-11: CLI run()       |        28 |    93 | in progress |
 | T-12: NID normalizeId |         6 |     6 | pending     |
 
 <!-- Status may be: pending | in progress | done -->
@@ -711,17 +711,17 @@ version: 1.0.0
 
 #### T-11-10: 例外から終了コードへの変換
 
-- [ ] **T-11-10-01**: `UsageException` が 1 になる
+- [x] **T-11-10-01**: `UsageException` が 1 になる
   - Target: `run`
   - Scenario: Given `add` から `--batch` を除いた引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 1 である
 
-- [ ] **T-11-10-02**: `ArgumentError` が 1 になる
+- [x] **T-11-10-02**: `ArgumentError` が 1 になる
   - Target: `run`
   - Scenario: Given add の処理中に `ArgumentError` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
   - Expected: Then 終了コードが 1 である
 
-- [ ] **T-11-10-03**: add の `UnavailableException` が 3 になる
+- [x] **T-11-10-03**: add の `UnavailableException` が 3 になる
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then 終了コードが 3 である
@@ -731,96 +731,96 @@ version: 1.0.0
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When `re-register-all --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 3 である (IDX-DD-13)
 
-- [ ] **T-11-10-05**: `NotFoundException` が 2 になる
+- [x] **T-11-10-05**: `NotFoundException` が 2 になる
   - Target: `run`
   - Scenario: Given `env.unregister` が `NotFoundException` を投げる Mock, When `unregister-reg --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (IDX-DD-06)
 
-- [ ] **T-11-10-06**: `DuplicateTagException` が 2 になる
+- [x] **T-11-10-06**: `DuplicateTagException` が 2 になる
   - Target: `run`
   - Scenario: Given Tag の重複が上限を超えて `DuplicateTagException` が出る Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である
 
-- [ ] **T-11-10-07**: `ScheduleException` が 2 になる
+- [x] **T-11-10-07**: `ScheduleException` が 2 になる
   - Target: `run`
   - Scenario: Given `scheduler.add` が `ScheduleException(hresult: 0x80070057)` を投げる Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である
 
-- [ ] **T-11-10-08**: `RegistryException` が 2 になる
+- [x] **T-11-10-08**: `RegistryException` が 2 になる
   - Target: `run`
   - Scenario: Given `env.register` が `RegistryException(win32Code: 5)` を投げる Mock, When `register-reg --aumid app.x --display-name Kallr` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である
 
-- [ ] **T-11-10-09**: `StorageException` が 2 になる
+- [x] **T-11-10-09**: `StorageException` が 2 になる
   - Target: `run`
   - Scenario: Given `openStore` が `StorageException` を投げる Fake, When `list --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である
 
-- [ ] **T-11-10-10**: 上記以外の例外が 2 になり、例外が `run` の外へ出ない
+- [x] **T-11-10-10**: 上記以外の例外が 2 になり、例外が `run` の外へ出ない
   - Target: `run`
   - Scenario: Given `openStore` が `StateError` を投げる Fake, When `list --aumid app.x` で `run` を呼ぶ
   - Expected: Then `run` が例外を投げず、終了コード 2 で完了する (IDX-DD-05)
 
 #### T-11-11: 標準エラーの内容
 
-- [ ] **T-11-11-01**: `UsageException` の message が出る
+- [x] **T-11-11-01**: `UsageException` の message が出る
   - Target: `run`
   - Scenario: Given `add` から `--batch` を除いた引数, When `run` を呼ぶ
   - Expected: Then `err` に `UsageException` の `message` が含まれる
 
-- [ ] **T-11-11-02**: `ArgumentError` の message が出る
+- [x] **T-11-11-02**: `ArgumentError` の message が出る
   - Target: `run`
   - Scenario: Given add の処理中に message `bad tag` の `ArgumentError` を投げる Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に `bad tag` が含まれる
 
-- [ ] **T-11-11-03**: `UnavailableException` の `availability.reason` が出る
+- [x] **T-11-11-03**: `UnavailableException` の `availability.reason` が出る
   - Target: `run`
   - Scenario: Given `env.check` が reason `AUMID is not registered` の `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に `AUMID is not registered` が含まれる
 
-- [ ] **T-11-11-04**: `NotFoundException` の message が出る
+- [x] **T-11-11-04**: `NotFoundException` の message が出る
   - Target: `run`
   - Scenario: Given `env.unregister` が message `not registered` の `NotFoundException` を投げる Mock, When `unregister-reg --aumid app.x` で `run` を呼ぶ
   - Expected: Then `err` に `not registered` が含まれる
 
-- [ ] **T-11-11-05**: `DuplicateTagException` の message が出る
+- [x] **T-11-11-05**: `DuplicateTagException` の message が出る
   - Target: `run`
   - Scenario: Given Tag の重複で `DuplicateTagException(attempts: 4)` が出る Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に例外の message (`toString()` が返す理由) が含まれる
 
-- [ ] **T-11-11-06**: `ScheduleException` の message に HRESULT が含まれる
+- [x] **T-11-11-06**: `ScheduleException` の message に HRESULT が含まれる
   - Target: `run`
   - Scenario: Given `scheduler.add` が `ScheduleException(hresult: 0x80070057)` を投げる Fake, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に message と HRESULT `0x80070057` が含まれる
 
-- [ ] **T-11-11-07**: `RegistryException` の message に Win32 コードが含まれる
+- [x] **T-11-11-07**: `RegistryException` の message に Win32 コードが含まれる
   - Target: `run`
   - Scenario: Given `env.register` が `RegistryException(win32Code: 5)` を投げる Mock, When `register-reg` で `run` を呼ぶ
   - Expected: Then `err` に message と Win32 コード `5` が含まれる
 
-- [ ] **T-11-11-08**: `StorageException` の message が出る
+- [x] **T-11-11-08**: `StorageException` の message が出る
   - Target: `run`
   - Scenario: Given `openStore` が message `db is corrupted` の `StorageException` を投げる Fake, When `list --aumid app.x` で `run` を呼ぶ
   - Expected: Then `err` に `db is corrupted` が含まれる
 
-- [ ] **T-11-11-09**: 上記以外の例外は `toString()` が出る
+- [x] **T-11-11-09**: 上記以外の例外は `toString()` が出る
   - Target: `run`
   - Scenario: Given `openStore` が `StateError('boom')` を投げる Fake, When `list --aumid app.x` で `run` を呼ぶ
   - Expected: Then `err` に `StateError('boom').toString()` の文字列が含まれる
 
 #### T-11-12: 通知できない状態での副作用
 
-- [ ] **T-11-12-01**: add が予約を追加しない
+- [x] **T-11-12-01**: add が予約を追加しない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `scheduler.add` が 1 回も呼ばれない (IDX-R-001)
 
-- [ ] **T-11-12-02**: add が HKCU へ書き込まない
+- [x] **T-11-12-02**: add が HKCU へ書き込まない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `env.register` が 1 回も呼ばれない
 
-- [ ] **T-11-12-03**: add が標準出力に何も出さない
+- [x] **T-11-12-03**: add が標準出力に何も出さない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `out` が空である (Tag を出さない)
@@ -869,22 +869,22 @@ version: 1.0.0
 
 #### T-11-14: show で ok が偽
 
-- [ ] **T-11-14-01**: 終了コードが 3 になる
+- [x] **T-11-14-01**: 終了コードが 3 になる
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 3 である (IDX-DD-12、ENV-E-23)
 
-- [ ] **T-11-14-02**: 終了コードを返す前に確認の結果を 5 行で表示する
+- [x] **T-11-14-02**: 終了コードを返す前に確認の結果を 5 行で表示する
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` (reason `AUMID is not registered`) を返す Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then `out` に `ok: false` を含む 5 行が出ている
 
-- [ ] **T-11-14-03**: 値による分岐であり、標準エラーに何も出さない
+- [x] **T-11-14-03**: 値による分岐であり、標準エラーに何も出さない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then `err` が空である (`UnavailableException` を使わない。ENV-R-018)
 
-- [ ] **T-11-14-04**: 確認の読み取りが失敗すると 2 になる
+- [x] **T-11-14-04**: 確認の読み取りが失敗すると 2 になる
   - Target: `run`
   - Scenario: Given `env.check` が `RegistryException` を投げる Mock, When `show --aumid app.x` で `run` を呼ぶ
   - Expected: Then 終了コードが 2 である (ENV-E-24。「通知できない」の 3 と区別する)
@@ -932,6 +932,25 @@ version: 1.0.0
   - Target: `run`
   - Scenario: Given 登録対象 1 件の `scheduler.add` が `ScheduleException` を投げる Fake, When `re-register-all --aumid app.x` で `run` を呼ぶ
   - Expected: Then `out` の先頭 4 行に `failed: 1` が含まれる
+
+#### T-11-25: 通知できない add は保存先を開かない
+
+- [x] **T-11-25-01**: add が `openStore` を呼ばない
+  - Target: `run`
+  - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
+  - Expected: Then `openStore` が 1 回も呼ばれない (IDX-R-001)
+
+#### T-11-27: `RangeError` は内部の不具合
+
+- [x] **T-11-27-01**: `RangeError` が 2 になる
+  - Target: `run`
+  - Scenario: Given add の処理中に `RangeError` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
+  - Expected: Then 終了コードが 2 である
+
+- [x] **T-11-27-02**: `RangeError` は `toString()` が出る
+  - Target: `run`
+  - Scenario: Given add の処理中に `RangeError` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
+  - Expected: Then `err` に例外の `toString()` の文字列が含まれる
 
 ### [エッジケース] Edge Cases
 
@@ -1019,10 +1038,24 @@ version: 1.0.0
 
 #### T-11-23: 成功時の標準エラー
 
-- [ ] **T-11-23-01**: add の成功時に標準エラーへ何も出さない
+- [x] **T-11-23-01**: add の成功時に標準エラーへ何も出さない
   - Target: `run`
   - Scenario: Given 成功する add, When `run` を呼ぶ
   - Expected: Then `err` が空である
+
+#### T-11-26: `err` が null
+
+- [x] **T-11-26-01**: 失敗しても例外を投げず、終了コードを返す
+  - Target: `run`
+  - Scenario: Given `add` から `--batch` を除いた引数と `err: null`, When `run` を呼ぶ
+  - Expected: Then `run` が例外を投げず、終了コード 1 で完了する
+
+#### T-11-28: message のない `ArgumentError`
+
+- [x] **T-11-28-01**: `toString()` が出る
+  - Target: `run`
+  - Scenario: Given add の処理中に `ArgumentError()` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
+  - Expected: Then `err` に例外の `toString()` の文字列が含まれる (`null` を出さない)
 
 ## T-12: NID normalizeId
 
@@ -1106,6 +1139,10 @@ version: 1.0.0
 | impl §4.3 `NotFoundException` / `DuplicateTagException` / `ScheduleException` → 2                             | T-11-10-05, T-11-10-06, T-11-10-07                                                                                                           |
 | impl §4.3 `RegistryException` / `StorageException` → 2                                                        | T-11-10-08, T-11-10-09                                                                                                                       |
 | impl §4.3 上記以外の例外 → 2 (`run` は例外を投げない、IDX-DD-05)                                              | T-11-10-10                                                                                                                                   |
+| impl §4.3 `RangeError` → 2、`toString()`                                                                      | T-11-27-01, T-11-27-02                                                                                                                       |
+| impl §4.3 `message` のない `ArgumentError` は `toString()`                                                    | T-11-28-01                                                                                                                                   |
+| impl §4.3 `err` が null                                                                                       | T-11-26-01                                                                                                                                   |
+| impl sched §4.1 通知不可の add は `openStore` を呼ばない                                                      | T-11-25-01                                                                                                                                   |
 | impl §4.3 標準エラーの内容 (message / reason / HRESULT / Win32 / toString)                                    | T-11-11-01〜T-11-11-09                                                                                                                       |
 | IDX-DD-04 終了コード 0/1/2/3 の 4 種                                                                          | T-11-01-*, T-11-10-*, T-11-14-01                                                                                                             |
 | IDX-DD-05 変換点は `run()` 1 か所                                                                             | T-11-10-01〜T-11-10-10                                                                                                                       |
@@ -1140,7 +1177,7 @@ version: 1.0.0
 | Test Target           | Normal | Error | Edge | Result |
 | --------------------- | -----: | ----: | ---: | ------ |
 | T-10: ARG parseArgs   |     30 |    26 |   26 | [OK]   |
-| T-11: CLI run()       |     31 |    42 |   15 | [OK]   |
+| T-11: CLI run()       |     31 |    45 |   17 | [OK]   |
 | T-12: NID normalizeId |      2 |     1 |    3 | [OK]   |
 
 <!--

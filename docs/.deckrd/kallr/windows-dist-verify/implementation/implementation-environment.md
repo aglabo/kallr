@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Environment)"
 based-on: specifications-environment.md v1.1.0
 status: Draft
-version: 1.4.1
+version: 1.5.0
 created: "2026-11-22"
 ---
 
@@ -144,11 +144,12 @@ W5Report w5Check(W5Input input, NotificationEnvironment env, PermissionProbe pro
 1. 各欄が未明確か判定する。値が null、または `trim()` した値が空か `記載なし` なら `unclear`。この欄は照合しない。
    空白を削除した値を `記載なし` と比較する。
 2. aumid 欄が明確なら、`recordedAumid` を `normalizeId` した値で `env.isRegistered` を呼ぶ。
-   真なら `match`、偽なら `mismatch` (`recorded` に `normalizeId` した値、`observed` に「登録なし」)。
+   真なら `match`、偽なら `mismatch` (`observed` に「登録なし」)。どちらも `recorded` に `normalizeId` した値を入れる。
 3. permission 欄が明確なら、`user` / `administrator` 以外の値は `UsageException`。
    照合は大文字小文字を区別する完全一致とし、`Administrator` も `UsageException` (ENV-DD-12)。
    `UsageException` にする値のときは、`probe.current()` を呼ばない。
    それ以外は `probe.current()` と比べて `match` / `mismatch`。
+   どちらも `recorded` に記録した値を入れ、`observed` は `mismatch` のときだけ観測した値を入れる (`match` では null)。
 4. install-method 欄が明確なら `status = notChecked` とし、記録した値を `recorded` に入れて「照合していない」と報告する (ENV-DD-04)。
 5. `exitCode` は、`unclear` または `mismatch` が 1 つでもあれば 2、そうでなければ 0。W5 の合否は変えず、報告するだけ (ENV-DD-05)。
 
@@ -176,8 +177,10 @@ W5Report w5Check(W5Input input, NotificationEnvironment env, PermissionProbe pro
   - `displayNameSet: true|false`
   - `setting: <name>|(not evaluated)`
   - `ok: true|false`
-  - `reason: <text>`
-- w5-check: 欄ごとに `field: status (recorded=..., observed=...)`。install-method は `not checked` と表示する。
+  - `reason: <text>`。`reason` が null (`ok` が真) のときは `-` を出す。
+- w5-check: 欄ごとに `field: status (recorded=..., observed=...)` を、aumid、permission、install-method の順に出す。
+  - `status` は `match` / `mismatch` / `unclear` を列挙値の名前で出す。`notChecked` (install-method) は `not checked` と表示する。
+  - `recorded` / `observed` が null のときは `-` を出す。
 
 ---
 
@@ -273,3 +276,4 @@ advapi32 の関数を FFI で呼ぶ。外部コマンドには頼らない。使
 | 2026-11-26 | 1.3.0   | Compare the trimmed value with 記載なし; an AUMID mismatch holds the normalized value in `recorded` (2.4; specifications-environment v1.1.0)                                                                                          |
 | 2026-11-28 | 1.4.0   | A rejected permission value throws without calling `probe.current()` (2.4)                                                                                                                                                            |
 | 2026-11-30 | 1.4.1   | Wrap two over-length list items in §4 (clarification)                                                                                                                                                                                 |
+| 2026-11-30 | 1.5.0   | A `match` also holds `recorded` (2.4); define the `-` for null values, the field order and the status text of the show / w5-check output (3.2)                                                                                        |

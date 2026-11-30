@@ -186,6 +186,16 @@ const _w5CheckWithoutRecordedAumid = <String>[
   'unpackaged',
 ];
 
+/// Returns [_w5Check] with [value] as the value of [option], which must be one
+/// of its options. The other recorded values still match the fakes.
+///
+/// Returns a new list on every call.
+List<String> _w5CheckWith(String option, String value) {
+  final args = [..._w5Check];
+  args[args.indexOf(option) + 1] = value;
+  return args;
+}
+
 /// Builds a mapping table that holds [records], put in their order.
 ///
 /// Returns a new table on every call.
@@ -324,6 +334,20 @@ class _ThrowingEnvironment extends MockNotificationEnvironment {
   /// Throws [error].
   @override
   void unregister(String aumid) => throw error;
+}
+
+/// Environment that has registered the AUMID `app.x` only, for the case of a
+/// recorded AUMID that is not registered.
+class _SingleAumidEnvironment extends MockNotificationEnvironment {
+  /// Creates the environment; [check] reports ok.
+  _SingleAumidEnvironment() : super(const Availability.ok());
+
+  /// Records the call and returns true for `app.x` only.
+  @override
+  bool isRegistered(String aumid) {
+    super.isRegistered(aumid);
+    return aumid == 'app.x';
+  }
 }
 
 /// Runs the CLI with [args] against fakes only: the environment [env] (one that
@@ -1107,5 +1131,58 @@ void main() {
       expect(await _run(_registerRegWithBlankDisplayName, env: env), 1);
       expect(env.registerCalls, isEmpty);
     });
+
+    test(
+      '[Error] T-WDV-CLI-77: w5-check without --recorded-aumid -> exit code 2',
+      () async {
+        expect(await _run(_w5CheckWithoutRecordedAumid), 2);
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-78: w5-check without --recorded-aumid -> report and 2',
+      () async {
+        final out = StringBuffer();
+        expect(await _run(_w5CheckWithoutRecordedAumid, out: out), 2);
+        expect(
+          out.toString(),
+          'aumid: unclear (recorded=-, observed=-)\n'
+          'permission: match (recorded=user, observed=-)\n'
+          'install-method: not checked (recorded=unpackaged, observed=-)\n',
+        );
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-79: w5-check with unregistered record -> exit code 2',
+      () async {
+        final args = _w5CheckWith('--recorded-aumid', 'app.y');
+        expect(await _run(args, env: _SingleAumidEnvironment()), 2);
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-80: w5-check with other permission -> exit code 2',
+      () async {
+        final args = _w5CheckWith('--recorded-permission', 'administrator');
+        expect(await _run(args), 2);
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-81: w5-check with install method 記載なし -> exit code 2',
+      () async {
+        final args = _w5CheckWith('--recorded-install-method', '記載なし');
+        expect(await _run(args), 2);
+      },
+    );
+
+    test(
+      '[Error] T-WDV-CLI-82: w5-check with invalid permission -> exit code 1',
+      () async {
+        final args = _w5CheckWith('--recorded-permission', 'root');
+        expect(await _run(args), 1);
+      },
+    );
   });
 }

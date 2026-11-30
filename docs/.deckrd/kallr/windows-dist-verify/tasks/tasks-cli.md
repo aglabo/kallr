@@ -825,44 +825,44 @@ version: 1.0.0
   - Scenario: Given `env.check` が `ok == false` を返す Mock, When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `out` が空である (Tag を出さない)
 
-- [ ] **T-11-12-04**: re-register-all が何も登録しない
+- [x] **T-11-12-04**: re-register-all が何も登録しない
   - Target: `run`
   - Scenario: Given `env.check` が `ok == false` を返す Mock と、対応表に未来の通知時刻の 1 件, When `re-register-all --aumid app.x` で `run` を呼ぶ
   - Expected: Then `scheduler.add` が 1 回も呼ばれない (IDX-R-007)
 
 #### T-11-13: 使い方の誤りでの副作用なし
 
-- [ ] **T-11-13-01**: add の `--batch` 欠落で openStore を呼ばない
+- [x] **T-11-13-01**: add の `--batch` 欠落で openStore を呼ばない
   - Target: `run`
   - Scenario: Given `add` から `--batch` を除いた引数, When `run` を呼ぶ
   - Expected: Then `openStore` が呼ばれない
 
-- [ ] **T-11-13-02**: add の `--batch` 欠落で予約を追加しない
+- [x] **T-11-13-02**: add の `--batch` 欠落で予約を追加しない
   - Target: `run`
   - Scenario: Given `add` から `--batch` を除いた引数, When `run` を呼ぶ
   - Expected: Then `scheduler.add` が呼ばれない (SCH-R-001 副作用なし)
 
-- [ ] **T-11-13-03**: add の `--at` が解釈できないとき 1 を返す
+- [x] **T-11-13-03**: add の `--at` が解釈できないとき 1 を返す
   - Target: `run`
   - Scenario: Given `--at not-a-date` を含む add の引数, When `run` を呼ぶ
   - Expected: Then 終了コードが 1 である (SCH-R-001 (c))
 
-- [ ] **T-11-13-04**: add の `--at` が解釈できないとき予約を追加しない
+- [x] **T-11-13-04**: add の `--at` が解釈できないとき予約を追加しない
   - Target: `run`
   - Scenario: Given `--at not-a-date` を含む add の引数, When `run` を呼ぶ
   - Expected: Then `scheduler.add` が呼ばれない
 
-- [ ] **T-11-13-05**: show の `--aumid` 欠落で `env.check` を呼ばない
+- [x] **T-11-13-05**: show の `--aumid` 欠落で `env.check` を呼ばない
   - Target: `run`
   - Scenario: Given `show` (オプションなし), When `run` を呼ぶ
   - Expected: Then 終了コードが 1 で、`env.check` が呼ばれない (ENV-E-22)
 
-- [ ] **T-11-13-06**: register-reg の `--display-name` 欠落で HKCU へ書き込まない
+- [x] **T-11-13-06**: register-reg の `--display-name` 欠落で HKCU へ書き込まない
   - Target: `run`
   - Scenario: Given `register-reg --aumid app.x` (`--display-name` なし), When `run` を呼ぶ
   - Expected: Then 終了コードが 1 で、`env.register` が呼ばれない (ENV-E-20)
 
-- [ ] **T-11-13-07**: register-reg の `--display-name` が空白だけのとき HKCU へ書き込まない
+- [x] **T-11-13-07**: register-reg の `--display-name` が空白だけのとき HKCU へ書き込まない
   - Target: `run`
   - Scenario: Given `register-reg --aumid app.x --display-name "   "`, When `run` を呼ぶ
   - Expected: Then 終了コードが 1 で、`env.register` が呼ばれない (ENV-E-21)

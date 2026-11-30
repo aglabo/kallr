@@ -118,4 +118,19 @@ final class SchedulingService {
           ScheduleEntry(state: EntryState.orphan, toast: t),
     ];
   }
+
+  /// Adds every table record to the OS schedule again, with its stored Tag, time and
+  /// title, and reports them as registered.
+  ReRegisterReport reRegisterAll({required String aumid}) {
+    final records = _table.all();
+    for (final r in records) {
+      _scheduler.add(tag: r.tag, group: kGroup, at: r.at, title: r.title);
+    }
+    return ReRegisterReport(
+      registered: records,
+      failed: const [],
+      skippedPast: const [],
+      alreadyPresent: const [],
+    );
+  }
 }

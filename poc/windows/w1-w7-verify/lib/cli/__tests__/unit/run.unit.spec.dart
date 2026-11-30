@@ -47,8 +47,11 @@ const _addWithoutDb = <String>[
 /// `add` command line with every required option and `--db`.
 const _add = <String>[..._addWithoutDb, '--db', 'd1.sqlite3'];
 
+/// `list` command line with every required option and no `--db`.
+const _listWithoutDb = <String>['list', '--aumid', 'app.x'];
+
 /// `list` command line with every required option and `--db`.
-const _list = <String>['list', '--aumid', 'app.x', '--db', 'd3.sqlite3'];
+const _list = <String>[..._listWithoutDb, '--db', 'd3.sqlite3'];
 
 /// [_add] without `--batch` and its value, for the usage error case.
 final _addWithoutBatch = <String>['add', ..._add.skip(3)];
@@ -101,8 +104,8 @@ final _storedRecord = MappingRecord(
   registeredAt: DateTime(2026, 11, 30, 12),
 );
 
-/// `cancel` command line for the key of [_storedRecord], with `--db`.
-const _cancel = <String>[
+/// `cancel` command line for the key of [_storedRecord], without `--db`.
+const _cancelWithoutDb = <String>[
   'cancel',
   '--batch',
   'b1',
@@ -110,9 +113,10 @@ const _cancel = <String>[
   'a1',
   '--aumid',
   'app.x',
-  '--db',
-  'd2.sqlite3',
 ];
+
+/// `cancel` command line for the key of [_storedRecord], with `--db`.
+const _cancel = <String>[..._cancelWithoutDb, '--db', 'd2.sqlite3'];
 
 /// `re-register-all` command line with every required option and `--db`.
 const _reRegisterAll = <String>[
@@ -162,10 +166,19 @@ const _w5CheckWithoutRecordedAumid = <String>[
   'unpackaged',
 ];
 
+/// Builds a mapping table that holds [records], put in their order.
+///
+/// Returns a new table on every call.
+FakeMappingTable _tableOf(List<MappingRecord> records) {
+  final table = FakeMappingTable([]);
+  records.forEach(table.put);
+  return table;
+}
+
 /// Builds a mapping table that holds [_storedRecord] only.
 ///
 /// Returns a new table on every call.
-FakeMappingTable _storedTable() => FakeMappingTable([])..put(_storedRecord);
+FakeMappingTable _storedTable() => _tableOf([_storedRecord]);
 
 /// Notification time of the `list` cases: 09:00 local time.
 final _localNine = DateTime(2026, 12, 1, 9);
@@ -242,6 +255,19 @@ final _writingCommands = <(String, List<String>, List<MappingRecord>)>[
   ('02', _list, [_storedRecord]),
   ('03', _show, const []),
   ('04', _w5Check, const []),
+];
+
+/// Command lines that must succeed without checking the environment, one row per
+/// command: ID branch, command line, records the table holds before the run.
+/// Each row is used twice: for the missing `env.check` call and for exit code
+/// 0, which shows that the command did not stop before it could check. The
+/// record of `cancel` is the one its command line names, for when
+/// `SchedulingService.cancel`, an empty stub now, is implemented.
+final _nonCheckingCommands = <(String, List<String>, List<MappingRecord>)>[
+  ('01', _cancelWithoutDb, [_storedRecord]),
+  ('02', _listWithoutDb, const []),
+  ('03', _registerReg, const []),
+  ('04', _unregisterReg, const []),
 ];
 
 /// Random source whose [randomHex64] always throws, for the cases of an error
@@ -405,11 +431,7 @@ Future<List<String>> _outputLines(
 Future<String> _listOutput({
   List<MappingRecord> records = const [],
   List<ScheduledToast> toasts = const [],
-}) {
-  final table = FakeMappingTable([]);
-  records.forEach(table.put);
-  return _output(_list, table: table, toasts: toasts);
-}
+}) => _output(_list, table: _tableOf(records), toasts: toasts);
 
 /// Splits the first line of [output] into its tab separated fields.
 List<String> _fields(String output) => output.split('\n').first.split('\t');
@@ -701,8 +723,7 @@ void main() {
       test(
         '[Edge] T-WDV-CLI-33-$branch: ${args.first} with out null -> exit code 0',
         () async {
-          final table = FakeMappingTable([]);
-          records.forEach(table.put);
+          final table = _tableOf(records);
           expect(await _run(args, table: table, withoutOut: true), 0);
         },
       );
@@ -983,5 +1004,25 @@ void main() {
         );
       },
     );
+
+    for (final (branch, args, records) in _nonCheckingCommands) {
+      test(
+        '[Edge] T-WDV-CLI-67-$branch: ${args.first} -> env.check is never called',
+        () async {
+          final env = MockNotificationEnvironment.ok();
+          await _run(args, env: env, table: _tableOf(records));
+          expect(env.checkCalls, isEmpty);
+        },
+      );
+    }
+
+    for (final (branch, args, records) in _nonCheckingCommands) {
+      test(
+        '[Edge] T-WDV-CLI-68-$branch: ${args.first} -> exit code 0',
+        () async {
+          expect(await _run(args, table: _tableOf(records)), 0);
+        },
+      );
+    }
   });
 }

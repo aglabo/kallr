@@ -10,6 +10,8 @@
 import 'package:test/test.dart';
 
 // test target
+import 'package:w1_w7_verify/environment/notification_environment.dart';
+import 'package:w1_w7_verify/errors.dart';
 import 'package:w1_w7_verify/models.dart';
 import 'package:w1_w7_verify/schedule/scheduling_service.dart';
 import 'package:w1_w7_verify/schedule/toast_scheduler.dart';
@@ -17,40 +19,78 @@ import 'package:w1_w7_verify/schedule/toast_scheduler.dart';
 // internal helpers
 import '../fakes.dart';
 
-/// Tag of the record `R`, whose toast is missing from the scheduler.
+/// Tag of the record `R`; its toast is in the scheduler only when a case seeds it.
 const String _old = '20261122090000-a1b2c3d4-0123456789abcdef';
 
 /// Application id passed to reRegisterAll.
 const String _aumid = 'Kallr.Test';
 
 /// Notification time of `R`, later than the clock of the fixture.
-final DateTime _a1 = DateTime.parse('2026-11-22T12:00:00+09:00');
+final DateTime _a1 = DateTime(2026, 11, 22, 12);
 
-/// The record `R` that the table holds in every case.
-final MappingRecord _r = MappingRecord(
+/// The record `R` that the table holds unless a case passes another one.
+final MappingRecord _r = _recordAt(_a1);
+
+/// The record whose notification time is earlier than the clock, for the skipped past cases.
+final MappingRecord _past = _recordAt(DateTime(2026, 11, 22, 9));
+
+/// The record whose notification time equals the clock, for the boundary case.
+final MappingRecord _atNow = _recordAt(DateTime(2026, 11, 22, 10));
+
+/// The toast of `R`: seeded for the already present cases, expected after a registration.
+final ScheduledToast _toast = ScheduledToast(
+  tag: _old,
+  group: 'kallr',
+  at: _a1.toUtc(),
+);
+
+/// Check result of an AUMID that is not registered, for the error cases.
+const Availability _unregistered = Availability(
+  registered: false,
+  displayNameSet: false,
+  ok: false,
+  reason: 'AUMID が未登録',
+);
+
+/// Builds a table record of the Tag [_old] that differs only in its notification time.
+///
+/// [at] is the local notification time; the returned record holds it in UTC.
+MappingRecord _recordAt(DateTime at) => MappingRecord(
   batchId: 'b1',
   alarmId: 'a1',
   tag: _old,
-  at: _a1.toUtc(),
+  at: at.toUtc(),
   title: 't1',
   registeredAt: DateTime(2026, 11, 22, 9),
 );
 
-/// Service under test with its fakes; the table holds `R` and the scheduler is empty.
+/// Service under test with its fakes; the table holds one record.
 class _Fixture {
-  /// Creates the fixture, puts `R` into the table and clears the log of that setup.
-  _Fixture() {
+  /// Creates the fixture, puts a record into the table and clears the log of that setup.
+  ///
+  /// [availability] is the result of the environment check (default: available).
+  /// [scheduled] puts the toast of `R` into the scheduler (default: the scheduler is empty).
+  /// [record] is the record put into the table (default: `R`).
+  /// [addFails] makes the next OS addition throw a `ScheduleException` (default: it succeeds).
+  _Fixture({
+    Availability availability = const Availability.ok(),
+    bool scheduled = false,
+    MappingRecord? record,
+    bool addFails = false,
+  }) {
     scheduler = MockToastScheduler(log);
+    if (scheduled) scheduler.seed(_toast);
+    if (addFails) scheduler.failNext(ToastOp.add, Hresult.invalidArgument);
     table = FakeMappingTable(log);
     service = SchedulingService(
-      env: FakeEnvironment(log),
+      env: FakeEnvironment(log, availability: availability),
       scheduler: scheduler,
       table: table,
       clock: FixedClock(DateTime(2026, 11, 22, 10)),
       random: FixedRandom('0123456789abcdef'),
       machineId: FixedMachineId('a1b2c3d4'),
     );
-    table.put(_r);
+    table.put(record ?? _r);
     log.clear();
   }
 
@@ -73,7 +113,8 @@ class _Fixture {
 /// Tests for SchedulingService.reRegisterAll.
 void main() {
   group('SchedulingService.reRegisterAll', () {
-    /// Registers again the table records whose toast the scheduler no longer holds.
+    /// Registers again the table records whose toast the scheduler no longer holds, skips
+    /// those whose notification time has passed, and reports those the OS rejects as failed.
     group('T-WDV-SVG: reRegisterAll', () {
       group('When: 正常系', () {
         test('[Normal] T-WDV-SVG-01: 予約が無い未来の record だけが registered に載る', () {
@@ -88,9 +129,7 @@ void main() {
           final f = _Fixture();
           f.reRegisterAll();
           expect(f.log.where((c) => c == 'scheduler.add'), hasLength(1));
-          expect(f.scheduler.list('kallr'), [
-            ScheduledToast(tag: _old, group: 'kallr', at: _a1),
-          ]);
+          expect(f.scheduler.list('kallr'), [_toast]);
           expect(f.scheduler.addedTitles, ['t1']);
         });
 
@@ -106,6 +145,112 @@ void main() {
         test('[Normal] T-WDV-SVG-04: 失敗が無ければ exitCode は 0 である', () {
           final report = _Fixture().reRegisterAll();
           expect(report.exitCode, 0);
+        });
+
+        test(
+          '[Normal] T-WDV-SVG-07: 予約が既にある record は alreadyPresent だけに載る',
+          () {
+            final report = _Fixture(scheduled: true).reRegisterAll();
+            expect(report.alreadyPresent, [_r]);
+            expect(report.registered, isEmpty);
+            expect(report.failed, isEmpty);
+            expect(report.skippedPast, isEmpty);
+          },
+        );
+
+        test('[Normal] T-WDV-SVG-08: 予約が既にある record は OS に追加せず重複を作らない', () {
+          final f = _Fixture(scheduled: true);
+          f.reRegisterAll();
+          expect(f.log, isNot(contains('scheduler.add')));
+        });
+
+        test('[Normal] T-WDV-SVG-17: 予約が既にある record の予約を削除しない', () {
+          final f = _Fixture(scheduled: true);
+          f.reRegisterAll();
+          expect(f.log, isNot(contains('scheduler.remove')));
+        });
+
+        test('[Normal] T-WDV-SVG-18: 予約が既にある record があっても対応表を変えない', () {
+          final f = _Fixture(scheduled: true);
+          final before = f.table.all();
+          f.reRegisterAll();
+          expect(f.table.all(), before);
+          expect(f.log, isNot(contains('table.put')));
+          expect(f.log, isNot(contains('table.replace')));
+        });
+
+        test('[Normal] T-WDV-SVG-09: 予約が無い過去の record は skippedPast だけに載る', () {
+          final report = _Fixture(record: _past).reRegisterAll();
+          expect(report.skippedPast, [_past]);
+          expect(report.registered, isEmpty);
+          expect(report.failed, isEmpty);
+          expect(report.alreadyPresent, isEmpty);
+        });
+
+        test('[Normal] T-WDV-SVG-10: 予約が無い過去の record は OS に追加しない', () {
+          final f = _Fixture(record: _past);
+          f.reRegisterAll();
+          expect(f.log, isNot(contains('scheduler.add')));
+        });
+
+        test('[Normal] T-WDV-SVG-11: 過去のため登録しなくても exitCode は 0 である', () {
+          final report = _Fixture(record: _past).reRegisterAll();
+          expect(report.exitCode, 0);
+        });
+      });
+
+      group('When: 異常系', () {
+        test('[Error] T-WDV-SVG-05: 通知できないと UnavailableException を投げる', () {
+          final f = _Fixture(availability: _unregistered);
+          expect(f.reRegisterAll, throwsA(isA<UnavailableException>()));
+        });
+
+        test('[Error] T-WDV-SVG-06: 通知できないと確認のほかに何も呼ばない', () {
+          final f = _Fixture(availability: _unregistered);
+          expect(f.reRegisterAll, throwsA(isA<UnavailableException>()));
+          expect(f.log, ['env.check']);
+        });
+
+        test(
+          '[Error] T-WDV-SVG-13: 追加が OS のエラーで失敗した record は理由とともに failed に載る',
+          () {
+            final report = _Fixture(addFails: true).reRegisterAll();
+            expect(report.failed, hasLength(1));
+            expect(report.failed.single.record, _r);
+            expect(
+              report.failed.single.reason,
+              contains(Hresult.invalidArgument.toRadixString(16)),
+            );
+          },
+        );
+
+        test('[Error] T-WDV-SVG-14: 追加が OS のエラーで失敗すると exitCode は 2 である', () {
+          final report = _Fixture(addFails: true).reRegisterAll();
+          expect(report.exitCode, 2);
+        });
+
+        test(
+          '[Error] T-WDV-SVG-15: 追加が OS のエラーで失敗した record は registered に載らない',
+          () {
+            final report = _Fixture(addFails: true).reRegisterAll();
+            expect(report.registered, isEmpty);
+          },
+        );
+
+        test('[Error] T-WDV-SVG-16: 追加が OS のエラーで失敗しても対応表を変えない', () {
+          final f = _Fixture(addFails: true);
+          final before = f.table.all();
+          f.reRegisterAll();
+          expect(f.table.all(), before);
+        });
+      });
+
+      group('When: エッジケース', () {
+        test('[Edge] T-WDV-SVG-12: 通知時刻が now と同じ record は skippedPast に載り OS に追加しない', () {
+          final f = _Fixture(record: _atNow);
+          final report = f.reRegisterAll();
+          expect(report.skippedPast, [_atNow]);
+          expect(f.log, isNot(contains('scheduler.add')));
         });
       });
     });

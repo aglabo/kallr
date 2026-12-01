@@ -21,14 +21,14 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target                                       | Scenarios | Cases | Status      |
-| ------------------------------------------------- | --------- | ----- | ----------- |
-| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done        |
-| T-14: SchedulingService: 保留の再開 (SVP)         | 13        | 34    | pending     |
-| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | pending     |
-| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending     |
-| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done        |
-| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending     |
+| Test Target                                       | Scenarios | Cases | Status  |
+| ------------------------------------------------- | --------- | ----- | ------- |
+| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done    |
+| T-14: SchedulingService: 保留の再開 (SVP)         | 13        | 34    | pending |
+| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | pending |
+| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending |
+| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done    |
+| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending |
 
 <!-- Status may be: pending | in progress | done -->
 

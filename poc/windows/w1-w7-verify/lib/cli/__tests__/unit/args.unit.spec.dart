@@ -23,7 +23,7 @@ const _addWithRequiredOptions = <String>[
   '--alarm',
   'a1',
   '--at',
-  '2026-12-01T09:00:00+09:00',
+  '2026-12-01T09:00:00',
   '--title',
   't',
   '--aumid',
@@ -392,7 +392,7 @@ const _addWithTitleValueOmitted = <String>[
   'a1',
   '--title',
   '--at',
-  '2026-12-01T09:00:00+09:00',
+  '2026-12-01T09:00:00',
   '--aumid',
   'app.x',
 ];
@@ -401,7 +401,7 @@ const _addWithTitleValueOmitted = <String>[
 final _addWithPaddedTitle = _addWithValue('--title', ' t ');
 
 /// `add` command line giving `--at` a value with surrounding whitespace.
-final _addWithPaddedAt = _addWithValue('--at', ' 2026-12-01T09:00:00+09:00 ');
+final _addWithPaddedAt = _addWithValue('--at', ' 2026-12-01T09:00:00 ');
 
 /// `add` command line giving `--title` a value of Japanese text and an emoji.
 final _addWithNonAsciiTitle = _addWithValue('--title', '会議🔔');
@@ -640,7 +640,7 @@ void main() {
             expect(result.options, {
               'batch': 'b1',
               'alarm': 'a1',
-              'at': '2026-12-01T09:00:00+09:00',
+              'at': '2026-12-01T09:00:00',
               'title': 't',
               'aumid': 'app.x',
               'db': 'd.sqlite3',
@@ -695,7 +695,7 @@ void main() {
             expect(result.options, {
               'batch': 'b1',
               'alarm': 'a1',
-              'at': '2026-12-01T09:00:00+09:00',
+              'at': '2026-12-01T09:00:00',
               'title': 't',
               'aumid': 'app.x',
             });
@@ -773,10 +773,10 @@ void main() {
             expect(result.options['title'], 't');
           });
 
-          test('[Normal] T-WDV-ARG-25: --at " 2026-12-01T09:00:00+09:00 " の options は 2026-12-01T09:00:00+09:00 になる', () {
+          test('[Normal] T-WDV-ARG-25: --at " 2026-12-01T09:00:00 " の options は 2026-12-01T09:00:00 になる', () {
             final result = parseArgs(_addWithPaddedAt);
 
-            expect(result.options['at'], '2026-12-01T09:00:00+09:00');
+            expect(result.options['at'], '2026-12-01T09:00:00');
           });
 
           test('[Normal] T-WDV-ARG-26: --db " d.sqlite3 " の options は d.sqlite3 になる', () {
@@ -915,9 +915,7 @@ void main() {
           test('[Edge] T-WDV-ARG-41: --title --at 日時 は日時が余分な引数でエラーになる', () {
             expect(
               () => parseArgs(_addWithTitleValueOmitted),
-              _throwsUsageError(
-                'unexpected argument: 2026-12-01T09:00:00+09:00',
-              ),
+              _throwsUsageError('unexpected argument: 2026-12-01T09:00:00'),
             );
           });
         });

@@ -250,7 +250,7 @@ String _localNineText() {
 }
 
 /// `add` command line of the stored record cases: every value differs from the
-/// others, and `--at` has an explicit offset.
+/// others, and `--at` is a local date-time.
 const _addDistinct = <String>[
   'add',
   '--batch',
@@ -258,7 +258,7 @@ const _addDistinct = <String>[
   '--alarm',
   'alarm-3',
   '--at',
-  '2026-12-02T18:45:00+09:00',
+  '2026-12-02T18:45:00',
   '--title',
   'Wake up',
   '--aumid',
@@ -274,7 +274,7 @@ final _storedFields =
       ('01', 'batchId', (r) => r.batchId, 'batch-7'),
       ('02', 'alarmId', (r) => r.alarmId, 'alarm-3'),
       ('03', 'title', (r) => r.title, 'Wake up'),
-      ('04', 'at', (r) => r.at, parseAt('2026-12-02T18:45:00+09:00')),
+      ('04', 'at', (r) => r.at, parseAt('2026-12-02T18:45:00')),
     ];
 
 /// Command lines that write to standard output, one row per command: ID branch,

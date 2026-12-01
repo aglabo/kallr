@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
 based-on: specifications-schedule.md v1.8.0
 status: Draft
-version: 1.7.0
+version: 1.7.1
 created: "2026-11-22"
 ---
 
@@ -169,7 +169,6 @@ SCH-R-002, 031 / SCH-DD-04, 14, 17。
    - `DateTime.parse` は日付のみをプラットフォームのローカル時刻として読むため、手順 1 には流さない。
    - 存在しない日付 (`2026-02-30`) は手順 3 と同じく `UsageException`。
 1. 末尾が `Z` または `±hh:mm` のオフセットなら、`DateTime.parse` の結果を絶対時刻として返す (UTC に変換して保持)。
-   - オフセットより前の年月日時分秒が範囲外 (`2026-02-30`、24 時など) なら、手順 3 と同じく `UsageException`。オフセット自体の値の範囲は検査しない。
 2. オフセットが無ければ、年月日時分秒を取り出して「ローカルの壁時計時刻」として扱い、次の手順で瞬間に解決する。`offsetAt(utc)` は、その瞬間のローカルのオフセットを返す関数で、テストでは夏時間の規則を差し替える。
    - 壁時計時刻を UTC の値として読んだものを `w` とする。
    - 候補のオフセットを `{offsetAt(w - 24h), offsetAt(w + 24h)}` とする。
@@ -399,3 +398,4 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | 2026-11-29 | 1.5.1   | Follow specifications-schedule v1.7.0 (the check of option values is in implementation-index 4.2)                                |
 | 2026-11-30 | 1.6.0   | Fix input and storage edge cases: offset `--at` range, list separators, completed `completeRemoval`, corrupt values, open errors |
 | 2026-12-01 | 1.7.0   | add opens the store only on first use, so an unavailable add creates no store file (4.1); follow specifications-schedule v1.8.0  |
+| 2026-12-01 | 1.7.1   | Move the `--at` out-of-range check out of this change set; it is handled in issue #41 (3.2)                                      |

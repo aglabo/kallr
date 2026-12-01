@@ -63,6 +63,7 @@ class MockToastScheduler implements ToastScheduler {
   final List<ScheduledToast> _toasts = [];
   final Map<ToastOp, int> _failures = {};
   final Map<ToastOp, Object> _errors = {};
+  final Map<String, int> _addFailures = {};
   final Set<String> _firedBeforeRemove = {};
 
   /// Makes the next [remove] of [tag] behave as if its toast fired just before the call
@@ -74,6 +75,10 @@ class MockToastScheduler implements ToastScheduler {
 
   /// Makes the next [op] throw [error] as is (once; the call is still logged).
   void failNextWith(ToastOp op, Object error) => _errors[op] = error;
+
+  /// Makes the [add] of [tag] throw `ScheduleException(hresult)`
+  /// (once; the call is still logged, the toast does not join the list).
+  void failAddOf(String tag, int hresult) => _addFailures[tag] = hresult;
 
   void _throwIfFailing(ToastOp op) {
     final error = _errors.remove(op);
@@ -92,6 +97,8 @@ class MockToastScheduler implements ToastScheduler {
     log.add('scheduler.add');
     addedTitles.add(title);
     _throwIfFailing(ToastOp.add);
+    final hresult = _addFailures.remove(tag);
+    if (hresult != null) throw ScheduleException(hresult);
     _toasts.add(ScheduledToast(tag: tag, group: group, at: at));
   }
 

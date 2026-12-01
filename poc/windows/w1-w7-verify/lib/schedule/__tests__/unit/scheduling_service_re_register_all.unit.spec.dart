@@ -37,12 +37,37 @@ final MappingRecord _past = _recordAt(DateTime(2026, 11, 22, 9));
 /// The record whose notification time equals the clock, for the boundary case.
 final MappingRecord _atNow = _recordAt(DateTime(2026, 11, 22, 10));
 
+/// The record whose notification time is one second after the clock, for the boundary case.
+final MappingRecord _atNextSecond = _recordAt(DateTime(2026, 11, 22, 10, 0, 1));
+
+/// The toast expected after [_atNextSecond] is registered.
+final ScheduledToast _atNextSecondToast = ScheduledToast(
+  tag: _old,
+  group: 'kallr',
+  at: _atNextSecond.at,
+);
+
 /// The toast of `R`: seeded for the already present cases, expected after a registration.
 final ScheduledToast _toast = ScheduledToast(
   tag: _old,
   group: 'kallr',
   at: _a1.toUtc(),
 );
+
+/// R1 of the mixed table: later than the clock and not scheduled.
+final MappingRecord _r1 = _numberedRecord(1, DateTime(2026, 11, 22, 12));
+
+/// R2 of the mixed table: earlier than the clock and not scheduled.
+final MappingRecord _r2 = _numberedRecord(2, DateTime(2026, 11, 22, 9));
+
+/// R3 of the mixed table: earlier than the clock, but its toast is scheduled.
+final MappingRecord _r3 = _numberedRecord(3, DateTime(2026, 11, 22, 9));
+
+/// R4 of the mixed table: later than the clock and not scheduled; its addition fails.
+final MappingRecord _r4 = _numberedRecord(4, DateTime(2026, 11, 22, 12));
+
+/// R5 of the mixed table: later than the clock and not scheduled, processed after R4.
+final MappingRecord _r5 = _numberedRecord(5, DateTime(2026, 11, 22, 12));
 
 /// Check result of an AUMID that is not registered, for the error cases.
 const Availability _unregistered = Availability(
@@ -64,18 +89,49 @@ MappingRecord _recordAt(DateTime at) => MappingRecord(
   registeredAt: DateTime(2026, 11, 22, 9),
 );
 
-/// Service under test with its fakes; the table holds one record.
+/// Builds the [n]th record of the mixed table; its keys, Tag and title end in [n].
+///
+/// [n] is a single digit. [at] is the local notification time; the returned record
+/// holds it in UTC.
+MappingRecord _numberedRecord(int n, DateTime at) => MappingRecord(
+  batchId: 'b$n',
+  alarmId: 'a$n',
+  tag: '20261122090000-a1b2c3d4-000000000000000$n',
+  at: at.toUtc(),
+  title: 't$n',
+  registeredAt: DateTime(2026, 11, 22, 9),
+);
+
+/// Builds a fixture whose table holds R1 to R5 in that order, with an empty log.
+///
+/// The scheduler holds the toast of R3 only, and the addition of R4 fails with
+/// `Hresult.invalidArgument`. Returns the fixture.
+_Fixture _mixedFixture() {
+  final f = _Fixture(record: _r1);
+  for (final record in [_r2, _r3, _r4, _r5]) {
+    f.table.put(record);
+  }
+  f.scheduler.seed(ScheduledToast(tag: _r3.tag, group: 'kallr', at: _r3.at));
+  f.scheduler.failAddOf(_r4.tag, Hresult.invalidArgument);
+  f.log.clear();
+  return f;
+}
+
+/// Service under test with its fakes; the table holds one record after construction,
+/// or none when the case asks for an empty table.
 class _Fixture {
-  /// Creates the fixture, puts a record into the table and clears the log of that setup.
+  /// Creates the fixture, fills the table and clears the log of that setup.
   ///
   /// [availability] is the result of the environment check (default: available).
   /// [scheduled] puts the toast of `R` into the scheduler (default: the scheduler is empty).
   /// [record] is the record put into the table (default: `R`).
+  /// [emptyTable] puts no record into the table, so [record] is ignored (default: false).
   /// [addFails] makes the next OS addition throw a `ScheduleException` (default: it succeeds).
   _Fixture({
     Availability availability = const Availability.ok(),
     bool scheduled = false,
     MappingRecord? record,
+    bool emptyTable = false,
     bool addFails = false,
   }) {
     scheduler = MockToastScheduler(log);
@@ -90,7 +146,7 @@ class _Fixture {
       random: FixedRandom('0123456789abcdef'),
       machineId: FixedMachineId('a1b2c3d4'),
     );
-    table.put(record ?? _r);
+    if (!emptyTable) table.put(record ?? _r);
     log.clear();
   }
 
@@ -251,6 +307,77 @@ void main() {
           final report = f.reRegisterAll();
           expect(report.skippedPast, [_atNow]);
           expect(f.log, isNot(contains('scheduler.add')));
+        });
+
+        test(
+          '[Edge] T-WDV-SVG-19: 通知時刻が now の 1 秒後の record は registered だけに載る',
+          () {
+            final report = _Fixture(record: _atNextSecond).reRegisterAll();
+            expect(report.registered, [_atNextSecond]);
+            expect(report.failed, isEmpty);
+            expect(report.skippedPast, isEmpty);
+            expect(report.alreadyPresent, isEmpty);
+          },
+        );
+
+        test(
+          '[Edge] T-WDV-SVG-27: 通知時刻が now の 1 秒後の record は OS に 1 回だけ追加して予約する',
+          () {
+            final f = _Fixture(record: _atNextSecond);
+            f.reRegisterAll();
+            expect(f.log.where((c) => c == 'scheduler.add'), hasLength(1));
+            expect(f.scheduler.list('kallr'), [_atNextSecondToast]);
+          },
+        );
+
+        test('[Edge] T-WDV-SVG-20: 混在する対応表では失敗の後の record も registered に載る', () {
+          final report = _mixedFixture().reRegisterAll();
+          expect(report.registered, [_r1, _r5]);
+        });
+
+        test('[Edge] T-WDV-SVG-21: 混在する対応表では追加が失敗した record だけが failed に載る', () {
+          final report = _mixedFixture().reRegisterAll();
+          expect(report.failed, hasLength(1));
+          expect(report.failed.single.record, _r4);
+        });
+
+        test(
+          '[Edge] T-WDV-SVG-22: 混在する対応表では予約が無い過去の record だけが skippedPast に載る',
+          () {
+            final report = _mixedFixture().reRegisterAll();
+            expect(report.skippedPast, [_r2]);
+          },
+        );
+
+        test(
+          '[Edge] T-WDV-SVG-23: 混在する対応表では予約がある record だけが alreadyPresent に載る',
+          () {
+            final report = _mixedFixture().reRegisterAll();
+            expect(report.alreadyPresent, [_r3]);
+          },
+        );
+
+        test('[Edge] T-WDV-SVG-24: 混在する対応表でも失敗が 1 件あれば exitCode は 2 である', () {
+          final report = _mixedFixture().reRegisterAll();
+          expect(report.exitCode, 2);
+        });
+
+        test(
+          '[Edge] T-WDV-SVG-26: 混在する対応表では失敗した record の後も対応表の順に OS に追加する',
+          () {
+            final f = _mixedFixture();
+            f.reRegisterAll();
+            expect(f.scheduler.addedTitles, ['t1', 't4', 't5']);
+          },
+        );
+
+        test('[Edge] T-WDV-SVG-25: 対応表が空なら 4 つの一覧はすべて空で exitCode は 0 である', () {
+          final report = _Fixture(emptyTable: true).reRegisterAll();
+          expect(report.registered, isEmpty);
+          expect(report.failed, isEmpty);
+          expect(report.skippedPast, isEmpty);
+          expect(report.alreadyPresent, isEmpty);
+          expect(report.exitCode, 0);
         });
       });
     });

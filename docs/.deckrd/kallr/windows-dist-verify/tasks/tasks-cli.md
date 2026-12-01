@@ -38,12 +38,12 @@ version: 1.0.0
 
 - [x] **T-10-01-01**: command が `add` になる
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x --db d.sqlite3`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x --db d.sqlite3`, When `parseArgs` を呼ぶ
   - Expected: Then `command` が `add` である
 
 - [x] **T-10-01-02**: options のキーが `--` を除いた名前になり値が対応する
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x --db d.sqlite3`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x --db d.sqlite3`, When `parseArgs` を呼ぶ
   - Expected: Then `options` が `batch`、`alarm`、`at`、`title`、`aumid`、`db` の 6 キーを持ち、値がそれぞれ指定した値と一致する
 
 #### T-10-02: add 以外の各コマンドを必須オプションだけで解析する
@@ -94,7 +94,7 @@ version: 1.0.0
 
 - [x] **T-10-04-01**: add で `--db` を省略しても `db` キーを作らない
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x` (`--db` なし), When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x` (`--db` なし), When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options` に `db` キーが含まれない
 
 - [x] **T-10-04-02**: w5-check で `--recorded-*` を省略しても `recorded-*` キーを作らない
@@ -106,49 +106,49 @@ version: 1.0.0
 
 - [x] **T-10-20-01**: `--batch " b1 "` は前後の空白を削除した値になる
   - Target: `parseArgs`
-  - Scenario: Given `add --batch " b1 " --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch " b1 " --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['batch']` が `b1` である
 
 #### T-10-21: `--alarm` の値の前後に空白がある
 
 - [x] **T-10-21-01**: `--alarm " a1 "` は前後の空白を削除した値になる
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm " a1 " --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm " a1 " --at 2026-12-01T09:00:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['alarm']` が `a1` である
 
 #### T-10-22: `--aumid` の値の前後に空白がある
 
 - [x] **T-10-22-01**: `--aumid " app.x "` は前後の空白を削除した値になる
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid " app.x "`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid " app.x "`, When `parseArgs` を呼ぶ
   - Expected: Then `options['aumid']` が `app.x` である
 
 #### T-10-23: `--` で始まる値
 
 - [x] **T-10-23-01**: `--name` の直後の語が `--` で始まっても、値として取る
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title --foo --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title --foo --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options['title']` が `--foo` である
 
 #### T-10-24: `=` を含む値 (`--name=value` 形式)
 
 - [x] **T-10-24-01**: `--title=a=b` は最初の `=` だけで分割する
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title=a=b --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title=a=b --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `a=b` である
 
 #### T-10-25: `=` を含む値 (`--name value` 形式)
 
 - [x] **T-10-25-01**: `--title a=b` の値は `a=b` のまま保持する
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title a=b --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title a=b --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `a=b` である
 
 #### T-10-26: 識別子の値が `--` で始まる
 
 - [x] **T-10-26-01**: `--batch --foo` は識別子 `--foo` として扱う
   - Target: `parseArgs`
-  - Scenario: Given `add --batch --foo --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch --foo --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 例外を投げず、`options['batch']` が `--foo` である (欠落とは扱わない)
 
 #### T-10-32: `--db` を受け付けるコマンドに `--db` を渡す
@@ -174,13 +174,13 @@ version: 1.0.0
 
 - [x] **T-10-35-01**: `--title` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title " t " --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title " t " --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `t` である (IDX-DD-14)
 
 - [x] **T-10-35-02**: `--at` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at " 2026-12-01T09:00:00+09:00 " --title t --aumid app.x`, When `parseArgs` を呼ぶ
-  - Expected: Then `options['at']` が `2026-12-01T09:00:00+09:00` である (IDX-DD-14)
+  - Scenario: Given `add --batch b1 --alarm a1 --at " 2026-12-01T09:00:00 " --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Expected: Then `options['at']` が `2026-12-01T09:00:00` である (IDX-DD-14)
 
 - [x] **T-10-35-03**: `--db` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
@@ -211,7 +211,7 @@ version: 1.0.0
 
 - [x] **T-10-37-01**: `"--title= t "` の値は前後の空白を削除した値になる
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 "--title= t " --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 "--title= t " --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `options['title']` が `t` である (IDX-DD-14)
 
 ### [異常] Error Cases
@@ -259,12 +259,12 @@ version: 1.0.0
 
 - [x] **T-10-07-01**: `--batch` が無い
   - Target: `parseArgs`
-  - Scenario: Given `add --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (既定値で補わない。IDX-DD-02)
 
 - [x] **T-10-07-02**: `--alarm` が無い
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --at 2026-12-01T09:00:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 - [x] **T-10-07-03**: `--at` が無い
@@ -274,12 +274,12 @@ version: 1.0.0
 
 - [x] **T-10-07-04**: `--title` が無い
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 - [x] **T-10-07-05**: `--aumid` が無い
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch b1 --alarm a1 --at 2026-12-01T09:00:00 --title t`, When `parseArgs` を呼ぶ
   - Expected: Then `UsageException` を投げる (IDX-DD-10)
 
 #### T-10-08: cancel の必須オプションの欠落
@@ -364,12 +364,12 @@ version: 1.0.0
 
 - [x] **T-10-15-01**: add の `--batch ""` (空文字)
   - Target: `parseArgs`
-  - Scenario: Given `add --batch "" --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch "" --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 欠落と同じく `UsageException` を投げる (SCH-R-001)
 
 - [x] **T-10-15-02**: add の `--batch "   "` (空白だけ)
   - Target: `parseArgs`
-  - Scenario: Given `add --batch "   " --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch "   " --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then `trim()` 後に空として `UsageException` を投げる
 
 - [x] **T-10-15-03**: cancel の `--alarm "   "` (空白だけ)
@@ -389,7 +389,7 @@ version: 1.0.0
 
 - [x] **T-10-15-06**: `=` 形式の空の値 `--batch=`
   - Target: `parseArgs`
-  - Scenario: Given `add --batch= --alarm a1 --at 2026-12-01T09:00:00+09:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
+  - Scenario: Given `add --batch= --alarm a1 --at 2026-12-01T09:00:00 --title t --aumid app.x`, When `parseArgs` を呼ぶ
   - Expected: Then 空の値として `UsageException` を投げる
 
 #### T-10-16: 非 ASCII の文字列を変換しない
@@ -424,8 +424,8 @@ version: 1.0.0
 
 - [x] **T-10-27-01**: `--title` の直後の `--at` は値になり、続く語が余分な引数でエラーになる
   - Target: `parseArgs`
-  - Scenario: Given `add --batch b1 --alarm a1 --title --at 2026-12-01T09:00:00+09:00 --aumid app.x` (`--title` の値を省略し、`--at` を続ける), When `parseArgs` を呼ぶ
-  - Expected: Then `--at` を title の値として取り、続く `2026-12-01T09:00:00+09:00` が `--` で始まらない余分な引数のため `UsageException` を投げる (T-10-06-04)
+  - Scenario: Given `add --batch b1 --alarm a1 --title --at 2026-12-01T09:00:00 --aumid app.x` (`--title` の値を省略し、`--at` を続ける), When `parseArgs` を呼ぶ
+  - Expected: Then `--at` を title の値として取り、続く `2026-12-01T09:00:00` が `--` で始まらない余分な引数のため `UsageException` を投げる (T-10-06-04)
 
 #### T-10-28: `--db` を受け付けないコマンドに `--db` を渡す
 

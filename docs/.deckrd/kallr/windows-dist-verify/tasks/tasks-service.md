@@ -816,29 +816,29 @@ version: 1.0.0
 
 #### T-17-02: Given: Tag が予約一覧に既にある項目を再登録する (SCH-R-023, SCH-E-22)
 
-- [ ] **T-17-02-01**: alreadyPresent の一覧に載る
+- [x] **T-17-02-01**: alreadyPresent の一覧に載る
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `b1`/`a1` の `OLD` が対応表と予約一覧の両方にある, When `reRegisterAll` を呼ぶ
   - Expected: Then `report.alreadyPresent` がその項目 1 件で、他の 3 つの一覧が空である
 
-- [ ] **T-17-02-02**: 重複を作らない
+- [x] **T-17-02-02**: 重複を作らない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `b1`/`a1` の `OLD` が対応表と予約一覧の両方にある, When `reRegisterAll` を呼ぶ
   - Expected: Then `scheduler.add` が 1 回も呼ばれない
 
 #### T-17-03: Given: Tag が予約一覧に無く、通知時刻が now より前の項目を再登録する (SCH-R-022, SCH-E-21, SCH-DD-08)
 
-- [ ] **T-17-03-01**: skippedPast の一覧に載る
+- [x] **T-17-03-01**: skippedPast の一覧に載る
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表に `b1`/`a1` (tag `OLD`、at `2026-11-22T09:00:00+09:00`) があり予約一覧は空, When `reRegisterAll` を呼ぶ
   - Expected: Then `report.skippedPast` がその項目 1 件である
 
-- [ ] **T-17-03-02**: OS に追加しない
+- [x] **T-17-03-02**: OS に追加しない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表に `b1`/`a1` (tag `OLD`、at `2026-11-22T09:00:00+09:00`) があり予約一覧は空, When `reRegisterAll` を呼ぶ
   - Expected: Then `scheduler.add` が 1 回も呼ばれない
 
-- [ ] **T-17-03-03**: 過去のため登録しないことは失敗ではない
+- [x] **T-17-03-03**: 過去のため登録しないことは失敗ではない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表に `b1`/`a1` (tag `OLD`、at `2026-11-22T09:00:00+09:00`) があり予約一覧は空, When `reRegisterAll` を呼ぶ
   - Expected: Then `report.exitCode` が 0 である
@@ -847,34 +847,34 @@ version: 1.0.0
 
 #### T-17-04: Given: 再登録で通知可否の確認が「通知できる」でない (SCH-R-034, SCH-E-27, SCH-DD-16, IDX-R-007)
 
-- [ ] **T-17-04-01**: UnavailableException を投げる
+- [x] **T-17-04-01**: UnavailableException を投げる
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `env.check` が `ok = false` を返し、対応表に再登録できる項目が 1 件ある, When `reRegisterAll` を呼ぶ
   - Expected: Then `UnavailableException` を投げる
 
-- [ ] **T-17-04-02**: 何も登録しない
+- [x] **T-17-04-02**: 何も登録しない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `env.check` が `ok = false` を返し、対応表に再登録できる項目が 1 件ある, When `reRegisterAll` を呼んで失敗した
   - Expected: Then `scheduler.add` が 1 回も呼ばれない
 
 #### T-17-05: Given: 再登録で 1 件の追加が OS のエラーで失敗する (SCH-R-035, SCH-E-28)
 
-- [ ] **T-17-05-01**: 失敗した項目が理由とともに failed の一覧に載る
+- [x] **T-17-05-01**: 失敗した項目が理由とともに failed の一覧に載る
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表の `b1`/`a1` の追加で `scheduler.add` が `ScheduleException(0x80070057)` を投げる設定, When `reRegisterAll` を呼ぶ
   - Expected: Then `report.failed` が `b1`/`a1` の項目と空でない理由の 1 件である
 
-- [ ] **T-17-05-02**: exitCode は 2 である
+- [x] **T-17-05-02**: exitCode は 2 である
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 同上, When `reRegisterAll` を呼ぶ
   - Expected: Then `report.exitCode` が 2 である
 
-- [ ] **T-17-05-03**: 失敗した項目は registered に載らない
+- [x] **T-17-05-03**: 失敗した項目は registered に載らない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 同上, When `reRegisterAll` を呼ぶ
   - Expected: Then `report.registered` が空である
 
-- [ ] **T-17-05-04**: 失敗しても対応表を変えない
+- [x] **T-17-05-04**: 失敗しても対応表を変えない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 同上, When `reRegisterAll` を呼ぶ
   - Expected: Then `table.all()` が呼び出し前と等しい
@@ -883,7 +883,7 @@ version: 1.0.0
 
 #### T-17-06: Given: 再登録で通知時刻が now と同じ項目 (境界。SCH-R-022)
 
-- [ ] **T-17-06-01**: now と同じ時刻は skippedPast に載る
+- [x] **T-17-06-01**: now と同じ時刻は skippedPast に載る
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given 対応表に at が `2026-11-22T10:00:00` (now と同じ) の項目があり予約一覧は空, When `reRegisterAll` を呼ぶ
   - Expected: Then `report.skippedPast` がその項目 1 件で、`scheduler.add` が 1 回も呼ばれない

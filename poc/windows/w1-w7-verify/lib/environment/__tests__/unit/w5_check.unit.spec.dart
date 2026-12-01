@@ -29,6 +29,13 @@ const _paddedUnclear = ' 記載なし ';
 /// is registered and where it is not.
 const _paddedAumid = ' com.kallr.app ';
 
+/// Permissions with surrounding whitespace, each with its branch ID and the
+/// permission observed in T-WDV-W5C-49.
+const _paddedPermissions = [
+  ('01', ' user ', 'user'),
+  ('02', 'administrator ', 'administrator'),
+];
+
 /// Runs w5Check on a W5 record with the AUMID [aumid], the permission
 /// [recorded] and the install method [installMethod], by default a clear one,
 /// against [env] and [probe].
@@ -147,11 +154,69 @@ W5Report _checkAllUnspecified({
   installMethod: null,
 );
 
+/// Recorded values that leave a field unclear, recorded in every field by
+/// T-WDV-W5C-48.
+const _unclearValues = ['記載なし', _paddedUnclear, '', '   '];
+
+/// Each W5 field with the helper that runs w5Check with a given value recorded
+/// in that field.
+const _fieldRunners = [
+  ('aumid', _checkAumidRecord),
+  ('permission', _checkRecordedPermission),
+  ('install-method', _checkInstallMethodRecord),
+];
+
+/// Every pair of a field of [_fieldRunners] and a value of [_unclearValues], one
+/// row per case of T-WDV-W5C-48.
+final _unclearRows = [
+  for (final (field, run) in _fieldRunners)
+    for (final value in _unclearValues) (field, run, value),
+];
+
+/// [MockNotificationEnvironment] whose [isRegistered] throws [error], for
+/// T-WDV-W5C-50.
+class _ThrowingNotificationEnvironment extends MockNotificationEnvironment {
+  /// Creates the mock throwing [error].
+  _ThrowingNotificationEnvironment(this.error) : super.ok();
+
+  /// Failure thrown by [isRegistered].
+  final RegistryException error;
+
+  /// Always throws [error] instead of answering for [aumid].
+  @override
+  bool isRegistered(String aumid) => throw error;
+}
+
+/// [PermissionProbe] whose [current] throws [error], for T-WDV-W5C-51.
+class _ThrowingPermissionProbe implements PermissionProbe {
+  /// Creates the fake throwing [error].
+  const _ThrowingPermissionProbe(this.error);
+
+  /// Failure thrown by [current].
+  final RegistryException error;
+
+  /// Always throws [error] instead of observing a permission.
+  @override
+  String current() => throw error;
+}
+
 /// Selects the results of [report] whose field name is [field].
 ///
 /// Returns every match, so a missing field shows up as an empty list.
 Iterable<W5FieldResult> _resultsOf(W5Report report, String field) =>
     report.fields.where((result) => result.field == field);
+
+/// Reads the status, recorded value and observed value of the results of
+/// [report] whose field name is [field].
+///
+/// Returns one record per match of [_resultsOf].
+Iterable<(W5FieldStatus, String?, String?)> _valuesOf(
+  W5Report report,
+  String field,
+) => _resultsOf(
+  report,
+  field,
+).map((result) => (result.status, result.recorded, result.observed));
 
 void main() {
   /// w5Check compares the recorded W5 fields with the observed state.
@@ -179,13 +244,9 @@ void main() {
           test('[Normal] T-WDV-W5C-03: インストール方式欄は notChecked で記録値を表示する', () {
             final report = _checkMatching('user');
 
-            expect(
-              _resultsOf(
-                report,
-                'install-method',
-              ).map((r) => (r.status, r.recorded, r.observed)),
-              [(W5FieldStatus.notChecked, 'unpackaged', null)],
-            );
+            expect(_valuesOf(report, 'install-method'), [
+              (W5FieldStatus.notChecked, 'unpackaged', null),
+            ]);
           });
 
           test(
@@ -206,6 +267,17 @@ void main() {
               'install-method',
             ]);
           });
+
+          test(
+            '[Normal] T-WDV-W5C-47: 実行権限欄の match は記録値を持ち、observed は null とする',
+            () {
+              final report = _checkMatching('user');
+
+              expect(_valuesOf(report, 'permission'), [
+                (W5FieldStatus.match, 'user', null),
+              ]);
+            },
+          );
         });
       });
 
@@ -240,13 +312,9 @@ void main() {
             () {
               final report = _checkUnregistered();
 
-              expect(
-                _resultsOf(
-                  report,
-                  'aumid',
-                ).map((r) => (r.status, r.recorded, r.observed)),
-                [(W5FieldStatus.mismatch, 'com.kallr.app', '登録なし')],
-              );
+              expect(_valuesOf(report, 'aumid'), [
+                (W5FieldStatus.mismatch, 'com.kallr.app', '登録なし'),
+              ]);
             },
           );
 
@@ -282,13 +350,9 @@ void main() {
               observed: 'user',
             );
 
-            expect(
-              _resultsOf(
-                report,
-                'permission',
-              ).map((r) => (r.status, r.recorded, r.observed)),
-              [(W5FieldStatus.mismatch, 'administrator', 'user')],
-            );
+            expect(_valuesOf(report, 'permission'), [
+              (W5FieldStatus.mismatch, 'administrator', 'user'),
+            ]);
           });
 
           test('[Error] T-WDV-W5C-12: 実行権限の不一致があれば exitCode は 2 とする', () {
@@ -306,13 +370,9 @@ void main() {
               observed: 'administrator',
             );
 
-            expect(
-              _resultsOf(
-                report,
-                'permission',
-              ).map((r) => (r.status, r.recorded, r.observed)),
-              [(W5FieldStatus.mismatch, 'user', 'administrator')],
-            );
+            expect(_valuesOf(report, 'permission'), [
+              (W5FieldStatus.mismatch, 'user', 'administrator'),
+            ]);
           });
         });
       });
@@ -496,6 +556,21 @@ void main() {
             );
             expect(probe.calls, 0);
           });
+
+          for (final (branch, recorded, observed) in _paddedPermissions) {
+            test(
+              '[Error] T-WDV-W5C-49-$branch: 実行権限欄の値が "$recorded" なら観測が $observed でも UsageException を送出する',
+              () {
+                expect(
+                  () => _checkRecordedPermission(
+                    recorded,
+                    probe: FakePermissionProbe(observed),
+                  ),
+                  throwsA(isA<UsageException>()),
+                );
+              },
+            );
+          }
         });
       });
 
@@ -575,6 +650,25 @@ void main() {
         });
       });
 
+      group('Given: 記録の欄の値が 記載なし または空白', () {
+        group('When: w5Check を呼ぶ', () {
+          for (final (index, (field, run, value)) in _unclearRows.indexed) {
+            final branch = '${index + 1}'.padLeft(2, '0');
+
+            test(
+              '[Error] T-WDV-W5C-48-$branch: $field 欄の値が "$value" なら unclear とし、recorded と observed は null とする',
+              () {
+                final report = run(value);
+
+                expect(_valuesOf(report, field), [
+                  (W5FieldStatus.unclear, null, null),
+                ]);
+              },
+            );
+          }
+        });
+      });
+
       group('Given: 3 欄すべてが指定なし', () {
         group('When: w5Check を呼ぶ', () {
           test('[Edge] T-WDV-W5C-38: 3 欄すべてを unclear とし、exitCode は 2 とする', () {
@@ -650,6 +744,14 @@ void main() {
               ]);
             },
           );
+
+          test('[Edge] T-WDV-W5C-46: AUMID 欄の match は前後の空白を削除した記録値を持ち、observed は null とする', () {
+            final report = _checkAumidRecord(_paddedAumid);
+
+            expect(_valuesOf(report, 'aumid'), [
+              (W5FieldStatus.match, 'com.kallr.app', null),
+            ]);
+          });
         });
       });
 
@@ -661,12 +763,38 @@ void main() {
             final report = _checkAumidRecord(_paddedAumid, env: env);
 
             expect(env.isRegisteredCalls, ['com.kallr.app']);
+            expect(_valuesOf(report, 'aumid'), [
+              (W5FieldStatus.mismatch, 'com.kallr.app', '登録なし'),
+            ]);
+          });
+        });
+      });
+
+      group('Given: AUMID の登録の照合がレジストリの失敗になる', () {
+        group('When: w5Check を呼ぶ', () {
+          test('[Error] T-WDV-W5C-50: RegistryException をそのまま送出する', () {
+            const error = RegistryException('access denied', win32Code: 5);
+            final env = _ThrowingNotificationEnvironment(error);
+
             expect(
-              _resultsOf(
-                report,
-                'aumid',
-              ).map((r) => (r.status, r.recorded, r.observed)),
-              [(W5FieldStatus.mismatch, 'com.kallr.app', '登録なし')],
+              () => _checkAumidRecord('com.kallr.app', env: env),
+              throwsA(same(error)),
+            );
+          });
+        });
+      });
+
+      group('Given: 実行権限の観測が失敗する', () {
+        group('When: w5Check を呼ぶ', () {
+          test('[Error] T-WDV-W5C-51: 権限の観測の RegistryException をそのまま送出する', () {
+            const error = RegistryException('access denied', win32Code: 5);
+
+            expect(
+              () => _checkRecordedPermission(
+                'user',
+                probe: const _ThrowingPermissionProbe(error),
+              ),
+              throwsA(same(error)),
             );
           });
         });

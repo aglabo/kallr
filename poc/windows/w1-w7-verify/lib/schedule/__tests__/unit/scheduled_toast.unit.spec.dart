@@ -57,6 +57,16 @@ final List<({String branch, String title, ScheduledToast other})> _differing = [
   ),
 ];
 
+/// Objects that are not a [ScheduledToast]: (ID branch, title, object).
+final List<({String branch, String title, Object other})> _otherTypes = [
+  (branch: '01', title: 'String', other: 'tag-a'),
+  (
+    branch: '02',
+    title: '同じフィールド値の Record',
+    other: (tag: 'tag-a', group: 'group-a', at: DateTime.utc(2026, 1, 1, 9)),
+  ),
+];
+
 /// Tests for ScheduledToast: value equality and hashCode.
 void main() {
   group('T-WDV-STO: ScheduledToast', () {
@@ -68,6 +78,12 @@ void main() {
 
       for (final (:branch, :title, :other) in _differing) {
         test('[Normal] T-WDV-STO-02-$branch: $title だけが違うと等しくない', () {
+          expect(_base == other, isFalse);
+        });
+      }
+
+      for (final (:branch, :title, :other) in _otherTypes) {
+        test('[Edge] T-WDV-STO-04-$branch: 別の型 ($title) とは等しくない', () {
           expect(_base == other, isFalse);
         });
       }

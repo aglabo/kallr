@@ -187,6 +187,34 @@ MappingRecord _shortTagRecord() => _sampleRecord(tag: 'a' * 39);
 /// Record whose Tag is 41 ASCII characters (rejected by `CHECK (length(tag) = 40)`).
 MappingRecord _longTagRecord() => _sampleRecord(tag: 'a' * 41);
 
+/// A UTC `registeredAt`, for the cases where the store converts it to local time.
+final DateTime _utcRegisteredAt = DateTime.utc(2026, 11, 22);
+
+/// Record for the key (b1, a1) with [_utcRegisteredAt] and a Tag differing from [_sampleRecord].
+MappingRecord _utcRegisteredRecord() => MappingRecord(
+  batchId: 'b1',
+  alarmId: 'a1',
+  tag: '20261122090000-a1b2c3d4-cccccccccccccccc',
+  at: DateTime.parse('2026-11-22T12:00:00+09:00'),
+  title: 't1',
+  registeredAt: _utcRegisteredAt,
+);
+
+/// Writes [_utcRegisteredRecord] with `put`.
+void _putUtcRegistered(SqliteStore store) => store.put(_utcRegisteredRecord());
+
+/// Puts [_sampleRecord], then replaces it with [_utcRegisteredRecord].
+void _replaceUtcRegistered(SqliteStore store) {
+  store.put(_sampleRecord());
+  store.replace(_utcRegisteredRecord());
+}
+
+/// Methods that write `registered_at`: (ID branch, method, write).
+final List<(String, String, void Function(SqliteStore))> _utcWriteCases = [
+  ('01', 'put', _putUtcRegistered),
+  ('02', 'replace', _replaceUtcRegistered),
+];
+
 /// Matcher for the [StorageException] thrown by a failed `put` (its message names the save).
 final Matcher _throwsSaveFailure = throwsA(
   isA<StorageException>().having(
@@ -286,6 +314,121 @@ List<List<Object?>> _readSettings(String path) {
     db.close();
   }
 }
+
+/// Message prefix of a failed read of the mapping table.
+const String _readFailurePrefix = 'Failed to read the mapping: ';
+
+/// A read of the mapping table, given as the method under test.
+typedef _Read = Object? Function(SqliteStore store);
+
+/// Calls [SqliteStore.all].
+Object? _readAll(SqliteStore store) => store.all();
+
+/// BLOB literals the schema accepts, by `notifications` column.
+const Map<String, String> _blobLiterals = {
+  'batch_id': "x'6231'",
+  'alarm_id': "x'6131'",
+  'tag': 'zeroblob(40)',
+  'at': "x'78'",
+  'title': "x'7431'",
+  'registered_at': "x'78'",
+};
+
+/// all() cases with one BLOB column: (ID branch, method, column, SQL literal, read).
+final List<(String, String, String, String, _Read)> _allBlobCases = [
+  for (final (int i, MapEntry<String, String> e)
+      in _blobLiterals.entries.indexed)
+    ('${i + 1}'.padLeft(2, '0'), 'all()', e.key, e.value, _readAll),
+];
+
+/// Puts [_sampleRecord], sets [column] of its row to the SQL [literal] through a
+/// raw connection, then expects [read] to fail without changing the DB file.
+///
+/// - [column]: a trusted `notifications` column name of the test.
+/// - [literal]: a trusted SQL expression stored in the column.
+/// - [read]: the store method under test.
+/// - [reason]: text the failure message must contain (default [column]).
+///
+/// Returns when every assertion has passed.
+Future<void> _expectReadFailure(
+  String column,
+  String literal,
+  _Read read, {
+  String? reason,
+}) => _withDbPath((String path) async {
+  await _withStore(path, (SqliteStore store) => store.put(_sampleRecord()));
+  _rawExecute(path, 'UPDATE notifications SET $column = $literal');
+  final List<int> bytesBefore = File(path).readAsBytesSync();
+
+  await _withStore(path, (SqliteStore store) {
+    expect(
+      () => read(store),
+      throwsA(
+        isA<StorageException>().having(
+          (StorageException e) => e.message,
+          'message',
+          allOf(startsWith(_readFailurePrefix), contains(reason ?? column)),
+        ),
+      ),
+    );
+  });
+
+  expect(File(path).readAsBytesSync(), bytesBefore);
+});
+
+/// Calls [SqliteStore.get] for the key of [_sampleRecord].
+Object? _readGet(SqliteStore store) => store.get('b1', 'a1');
+
+/// get() cases with one BLOB column: (ID branch, method, column, SQL literal,
+/// read). The key columns are left out: a BLOB key never matches the text key.
+final List<(String, String, String, String, _Read)> _getBlobCases = [
+  for (final (int i, String column) in [
+    'tag',
+    'at',
+    'title',
+    'registered_at',
+  ].indexed)
+    (
+      '${i + 1}'.padLeft(2, '0'),
+      'get()',
+      column,
+      _blobLiterals[column]!,
+      _readGet,
+    ),
+];
+
+/// Unparsable date text cases: (ID branch, method, column, SQL literal, read).
+const List<(String, String, String, String, _Read)> _badDateCases = [
+  ('01', 'get()', 'at', "'x'", _readGet),
+  ('02', 'get()', 'registered_at', "'x'", _readGet),
+  ('03', 'all()', 'at', "'x'", _readAll),
+  ('04', 'all()', 'registered_at', "'x'", _readAll),
+  ('05', 'all()', 'at', "''", _readAll),
+];
+
+/// Calls [SqliteStore.tags].
+Object? _readTags(SqliteStore store) => store.tags();
+
+/// tags() case with a BLOB tag: (ID branch, method, column, SQL literal, read).
+const List<(String, String, String, String, _Read)> _tagsBlobCases = [
+  ('01', 'tags()', 'tag', 'zeroblob(40)', _readTags),
+];
+
+/// SQL expression for TEXT that is not valid UTF-8.
+const String _invalidUtf8 = "CAST(x'ff' AS TEXT)";
+
+/// SQL expression for 40 characters of invalid UTF-8 TEXT (the `tag` CHECK).
+final String _invalidUtf8Tag = "CAST(x'${'ff' * 40}' AS TEXT)";
+
+/// get() / all() cases with invalid UTF-8 text: (ID branch, method, column,
+/// SQL literal, read).
+final List<(String, String, String, String, _Read)> _invalidUtf8Cases = [
+  ('01', 'get()', 'title', _invalidUtf8, _readGet),
+  ('02', 'get()', 'at', _invalidUtf8, _readGet),
+  ('03', 'all()', 'title', _invalidUtf8, _readAll),
+  ('04', 'all()', 'batch_id', _invalidUtf8, _readAll),
+  ('05', 'all()', 'tag', _invalidUtf8Tag, _readAll),
+];
 
 /// Reads `PRAGMA user_version` of [path] through a raw connection.
 ///
@@ -432,6 +575,114 @@ Object? Function(String) _failOn(Map<String, Object> bySql) =>
         .map((MapEntry<String, Object> e) => e.value)
         .firstOrNull;
 
+/// Builds a [_FakeDatabase.failOn] function that fails only the first `INSERT`.
+///
+/// Precondition: none. The returned function keeps state, so build one per fake.
+///
+/// Returns a function that returns a [SqliteException] for the first `INSERT`
+/// statement and null for every other statement.
+Object? Function(String) _failInsertOnce() {
+  bool failed = false;
+  return (String sql) {
+    if (failed || !sql.startsWith('INSERT')) return null;
+    failed = true;
+    return _blocked('insert blocked');
+  };
+}
+
+/// Third record for the key (b1, a1), put over the pending row that
+/// [_putThenReplace] leaves: its tag, at and title differ from both earlier ones.
+MappingRecord _putOnPendingRecord() => _sampleRecord(
+  tag: '20261122090000-a1b2c3d4-dddddddddddddddd',
+  at: '2026-11-25T15:45:00+09:00',
+  title: 't5',
+);
+
+/// Puts [_sampleRecord] and replaces it with [_overwritingRecord].
+///
+/// Precondition: [store] has no row for the key (b1, a1).
+/// - [store]: the store to write to.
+///
+/// Returns the queue id of the replacement.
+int _putThenReplace(SqliteStore store) {
+  store.put(_sampleRecord());
+  return store.replace(_overwritingRecord());
+}
+
+/// Leaves only a superseded row for the key (b1, a1): [_putThenReplace], then
+/// remove, which deletes the pending row (its queue row goes with it).
+///
+/// Precondition: [store] has no row for the key (b1, a1).
+/// - [store]: the store to write to.
+///
+/// Returns when the three writes are done.
+void _leaveOnlySupersededRow(SqliteStore store) {
+  _putThenReplace(store);
+  store.remove('b1', 'a1');
+}
+
+/// Matcher for the [StorageException] of a `replace` without a current row.
+final Matcher _throwsNoCurrentRow = throwsA(
+  isA<StorageException>().having(
+    (StorageException e) => e.message,
+    'message',
+    startsWith('Failed to replace the mapping: no current row'),
+  ),
+);
+
+/// Reads every `notifications` row as (id, tag, notify_status), ordered by id.
+///
+/// Precondition: [path] holds a DB with the schema, and no store on it holds an
+/// open transaction.
+/// - [path]: the DB file path.
+///
+/// Returns the rows, superseded ones included.
+List<(int, String, int)> _readStatusRows(String path) {
+  final Database db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    return db
+        .select('SELECT id, tag, notify_status FROM notifications ORDER BY id')
+        .map(
+          (Row r) =>
+              (r['id'] as int, r['tag'] as String, r['notify_status'] as int),
+        )
+        .toList();
+  } finally {
+    db.close();
+  }
+}
+
+/// Counts the `replacement_queue` rows through a raw connection.
+///
+/// Precondition: same as [_readStatusRows].
+/// - [path]: the DB file path.
+///
+/// Returns the number of queue rows.
+int _readQueueRowCount(String path) {
+  final Database db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    return db.select('SELECT count(*) AS n FROM replacement_queue').single['n']
+        as int;
+  } finally {
+    db.close();
+  }
+}
+
+/// SQLite failure cases (fake Database): (ID branch, method, prefix of the
+/// failing SQL, call, expected message prefix).
+const List<(String, String, String, _Read, String)> _sqliteFailureCases = [
+  ('01', 'get()', 'SELECT', _readGet, _readFailurePrefix),
+  ('02', 'all()', 'SELECT', _readAll, _readFailurePrefix),
+  ('03', 'tags()', 'SELECT', _readTags, _readFailurePrefix),
+  ('04', 'remove()', 'DELETE', _callRemove, 'Failed to remove the mapping: '),
+];
+
+/// Calls [SqliteStore.remove] for the key of [_sampleRecord].
+Object? _callRemove(SqliteStore store) {
+  store.remove('b1', 'a1');
+  return null;
+}
+
 /// Hand-written fake [Database]: only [execute] and [select] are implemented
 /// (any other call fails via [Fake]). Records every SQL string in
 /// [executedSql].
@@ -546,6 +797,25 @@ void main() {
         });
       },
     );
+
+    group('Given: registeredAt が UTC の項目 (SCH-DD-04)', () {
+      group('When: 正常系 (書き込んで notifications の行を直接読む)', () {
+        for (final (branch, method, write) in _utcWriteCases) {
+          test('[Normal] T-WDV-MAP-51-$branch: $method は registered_at を '
+              'Z の無いローカル日時にして保存する (SCH-DD-04)', () async {
+            await _withDbPath((String path) async {
+              await _withStore(path, write);
+
+              // The newest row is the one written with the UTC value.
+              final String stored = _readNotificationRows(path).last.$6;
+              // Fails an unconverted UTC value even where the zone is UTC.
+              expect(stored, isNot(endsWith('Z')));
+              expect(stored, _utcRegisteredAt.toLocal().toIso8601String());
+            });
+          });
+        }
+      });
+    });
 
     group('Given: at が 2026-11-22T12:00:00+09:00 の項目を put した (SCH-DD-02)', () {
       group('When: 正常系 (get(b1, a1) を呼ぶ)', () {
@@ -1068,27 +1338,6 @@ void main() {
     });
 
     group('Given: b1 / a1, b2 / a2, b3 / a3 の順に put 済み', () {
-      group('When: 正常系 (all() を呼ぶ)', () {
-        test('[Normal] T-WDV-MAP-42: put した順に返す', () async {
-          await _withDbPath((String path) async {
-            final List<MappingRecord> records = await _withStore(path, (
-              SqliteStore store,
-            ) {
-              store.put(_keyedRecord(1));
-              store.put(_keyedRecord(2));
-              store.put(_keyedRecord(3));
-              return store.all();
-            });
-
-            expect(records, [
-              _keyedRecord(1),
-              _keyedRecord(2),
-              _keyedRecord(3),
-            ]);
-          });
-        });
-      });
-
       group(
         'When: 正常系 (b1 / a1 を replace し completeRemoval してから all() を呼ぶ)',
         () {
@@ -1144,6 +1393,219 @@ void main() {
         });
       });
     });
+
+    group('Given: 1 列が BLOB の破損した行', () {
+      group('When: 異常系 (all() を呼ぶ)', () {
+        for (final (branch, method, column, literal, read) in _allBlobCases) {
+          test(
+            '[Error] T-WDV-MAP-45-$branch: $column が $literal なら $method は読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _expectReadFailure(column, literal, read);
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: 値の列が BLOB の破損した行', () {
+      group('When: 異常系 (get(b1, a1) を呼ぶ)', () {
+        for (final (branch, method, column, literal, read) in _getBlobCases) {
+          test(
+            '[Error] T-WDV-MAP-46-$branch: $column が $literal なら $method は読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _expectReadFailure(column, literal, read);
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: 日時の列が解釈できない文字列の破損した行', () {
+      group('When: 異常系 (get(b1, a1) / all() を呼ぶ)', () {
+        for (final (branch, method, column, literal, read) in _badDateCases) {
+          test(
+            '[Error] T-WDV-MAP-47-$branch: $column が $literal なら $method は読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _expectReadFailure(column, literal, read);
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: tag が BLOB の破損した行', () {
+      group('When: 異常系 (tags() を呼ぶ)', () {
+        for (final (branch, method, column, literal, read) in _tagsBlobCases) {
+          test(
+            '[Error] T-WDV-MAP-48-$branch: $column が $literal なら $method は読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _expectReadFailure(column, literal, read);
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: TEXT が正しい UTF-8 でない破損した行', () {
+      group('When: 異常系 (get(b1, a1) / all() を呼ぶ)', () {
+        for (final (branch, method, column, literal, read)
+            in _invalidUtf8Cases) {
+          test(
+            '[Error] T-WDV-MAP-49-$branch: $column が不正な UTF-8 なら $method は読み取り失敗の StorageException を投げ、DB は変わらない',
+            () async {
+              await _expectReadFailure(
+                column,
+                literal,
+                read,
+                reason: 'not valid UTF-8',
+              );
+            },
+          );
+        }
+      });
+    });
+
+    group('Given: tag が正しい UTF-8 でない破損した行', () {
+      group('When: 異常系 (tags() を呼ぶ)', () {
+        test(
+          '[Error] T-WDV-MAP-50: 読み取り失敗の StorageException を投げ、DB は変わらない',
+          () async {
+            await _expectReadFailure(
+              'tag',
+              _invalidUtf8Tag,
+              _readTags,
+              reason: 'not valid UTF-8',
+            );
+          },
+        );
+      });
+    });
+
+    group('Given: b1 / a1 が pending の行を持つ (put の後に replace)', () {
+      group('When: 正常系 (同じキーに別の tag・at・title で put する)', () {
+        test('[Normal] T-WDV-MAP-52: pending の行を id を変えずに上書きし、notify_status は 2 のままになる', () async {
+          await _withDbPath((String path) async {
+            await _withStore(path, _putThenReplace);
+            final rowsBefore = _readStatusRows(path);
+
+            await _withStore(
+              path,
+              (SqliteStore store) => store.put(_putOnPendingRecord()),
+            );
+
+            expect(rowsBefore, [
+              (1, _sampleRecord().tag, 0),
+              (2, _overwritingRecord().tag, 2),
+            ]);
+            expect(_readStatusRows(path), [
+              (1, _sampleRecord().tag, 0),
+              (2, _putOnPendingRecord().tag, 2),
+            ]);
+          });
+        });
+
+        test('[Normal] T-WDV-MAP-53: キューの行は残り、pendingRemovals の record は put した値になる', () async {
+          await _withDbPath((String path) async {
+            await _withStore(path, (SqliteStore store) {
+              final int queueId = _putThenReplace(store);
+
+              store.put(_putOnPendingRecord());
+
+              expect(
+                store.pendingRemovals().map(
+                  (PendingRemoval p) => (p.queueId, p.oldTag, p.record),
+                ),
+                [(queueId, _sampleRecord().tag, _putOnPendingRecord())],
+              );
+            });
+          });
+        });
+
+        test(
+          '[Normal] T-WDV-MAP-54: 上書き前の pending の tag は tags() から消える',
+          () async {
+            await _withDbPath((String path) async {
+              await _withStore(path, (SqliteStore store) {
+                _putThenReplace(store);
+
+                store.put(_putOnPendingRecord());
+
+                expect(store.tags(), {
+                  _sampleRecord().tag,
+                  _putOnPendingRecord().tag,
+                });
+              });
+            });
+          },
+        );
+      });
+    });
+
+    group('Given: b1 / a1 に superseded の行だけがある (put, replace, remove)', () {
+      group('When: 異常系 (同じキーに replace する)', () {
+        test('[Error] T-WDV-MAP-55: 現在の行が無い StorageException を投げる', () async {
+          await _withDbPath((String path) async {
+            await _withStore(path, (SqliteStore store) {
+              _leaveOnlySupersededRow(store);
+
+              expect(
+                () => store.replace(_putOnPendingRecord()),
+                _throwsNoCurrentRow,
+              );
+            });
+          });
+        });
+      });
+
+      group('When: 異常系 (replace して失敗した後)', () {
+        test('[Error] T-WDV-MAP-56: notifications とキューの行は変わらない', () async {
+          await _withDbPath((String path) async {
+            await _withStore(path, _leaveOnlySupersededRow);
+            final rowsBefore = _readStatusRows(path);
+
+            await _withStore(path, (SqliteStore store) {
+              expect(
+                () => store.replace(_putOnPendingRecord()),
+                _throwsNoCurrentRow,
+              );
+            });
+
+            expect(rowsBefore, [(1, _sampleRecord().tag, 0)]);
+            expect(_readStatusRows(path), rowsBefore);
+            expect(_readQueueRowCount(path), 0);
+          });
+        });
+      });
+    });
+
+    group('Given: SQL の実行が SqliteException で失敗する (fake Database)', () {
+      group('When: 異常系 (読み取りまたは remove を呼ぶ)', () {
+        for (final (branch, method, sqlPrefix, call, messagePrefix)
+            in _sqliteFailureCases) {
+          test(
+            '[Error] T-WDV-MAP-57-$branch: $method は "$messagePrefix" で始まる StorageException を投げる',
+            () {
+              final SqliteStore store = SqliteStore.fromDatabase(
+                _FakeDatabase(
+                  failOn: _failOn({sqlPrefix: _blocked('sql blocked')}),
+                ),
+              );
+
+              expect(
+                () => call(store),
+                throwsA(
+                  isA<StorageException>().having(
+                    (StorageException e) => e.message,
+                    'message',
+                    allOf(startsWith(messagePrefix), contains('sql blocked')),
+                  ),
+                ),
+              );
+            },
+          );
+        }
+      });
+    });
   });
 
   // SqliteStore.machineId: generates, saves, reads back and caches the machine
@@ -1151,7 +1613,7 @@ void main() {
   group('T-WDV-MID: machineId', () {
     group('Given: new DB whose settings has no machine_id row', () {
       group('When: 正常系 (machineId is called for the first time)', () {
-        test('[Normal] T-WDV-MID-01: returns 8 lowercase hex digits and saves it (TAG-R-009)', () async {
+        test('[Normal] T-WDV-MID-01: returns 8 lowercase hex digits and saves it as exactly one machine_id row (TAG-R-009, TAG-DD-03, IDX-DD-01)', () async {
           await _withDbPath((String path) async {
             final String id = await _withStore(
               path,
@@ -1162,25 +1624,6 @@ void main() {
             expect(_readSettings(path), [
               [1, 'machine_id', id],
             ]);
-          });
-        });
-
-        test('[Normal] T-WDV-MID-02: stores the value as exactly one machine_id row (TAG-R-009, TAG-DD-03, IDX-DD-01)', () async {
-          await _withDbPath((String path) async {
-            final String id = await _withStore(
-              path,
-              (SqliteStore store) => store.machineId(),
-            );
-
-            final Database db = sqlite3.open(path);
-            try {
-              final ResultSet rows = db.select(
-                "SELECT value FROM settings WHERE key = 'machine_id'",
-              );
-              expect(rows.map((Row r) => r['value']).toList(), [id]);
-            } finally {
-              db.close();
-            }
           });
         });
 
@@ -1277,21 +1720,6 @@ void main() {
 
     group('Given: new temp-file DB and one SqliteStore instance', () {
       group('When: 正常系 (machineId is called twice on the same instance)', () {
-        test(
-          '[Normal] T-WDV-MID-07: returns equal values (impl §3 step 4)',
-          () async {
-            await _withDbPath((String path) async {
-              final (String v1, String v2) = await _withStore(
-                path,
-                (SqliteStore store) => (store.machineId(), store.machineId()),
-              );
-
-              expect(v1, matches(_machineIdPattern));
-              expect(v2, v1);
-            });
-          },
-        );
-
         test('[Normal] T-WDV-MID-08: serves the second call from the instance cache even if the stored row changes (impl §3 step 4)', () async {
           await _withDbPath((String path) async {
             await _withStore(path, (SqliteStore store) {
@@ -1585,6 +2013,35 @@ void main() {
       });
     });
 
+    group('Given: the first INSERT of machine_id fails (fake Database)', () {
+      group('When: 正常系 (machineId is called again after the failure)', () {
+        test('[Normal] T-WDV-MID-46: saves a new id in a committed transaction and returns it (TAG-R-009)', () {
+          final _FakeDatabase fake = _FakeDatabase(failOn: _failInsertOnce());
+          final SqliteStore store = SqliteStore.fromDatabase(fake);
+          expect(() => store.machineId(), throwsA(isA<StorageException>()));
+          fake.executedSql.clear();
+
+          final String id = store.machineId();
+
+          expect(id, matches(_machineIdPattern));
+          expect(_writePath(fake), ['BEGIN', 'INSERT', 'COMMIT']);
+        });
+
+        test('[Normal] T-WDV-MID-47: caches the saved id, so the next call returns it without running SQL (impl §3 step 4)', () {
+          final _FakeDatabase fake = _FakeDatabase(failOn: _failInsertOnce());
+          final SqliteStore store = SqliteStore.fromDatabase(fake);
+          expect(() => store.machineId(), throwsA(isA<StorageException>()));
+          final String saved = store.machineId();
+          fake.executedSql.clear();
+
+          final String cached = store.machineId();
+
+          expect(cached, saved);
+          expect(fake.executedSql, isEmpty);
+        });
+      });
+    });
+
     group('Given: settings already has a machine_id row', () {
       group(
         'When: 異常系 (a second row with the same key machine_id is INSERTed)',
@@ -1685,7 +2142,10 @@ void main() {
         () {
           test('[Normal] T-WDV-MID-22: a new machine id is generated and saved (TAG-DD-04)', () async {
             await _withDbPath((String path) async {
-              await _withStore(path, (SqliteStore store) => store.machineId());
+              final String v1 = await _withStore(
+                path,
+                (SqliteStore store) => store.machineId(),
+              );
 
               for (final String suffix in ['', '-journal', '-wal', '-shm']) {
                 final File file = File('$path$suffix');
@@ -1700,6 +2160,9 @@ void main() {
               );
 
               expect(v2, matches(_machineIdPattern));
+              // The id source is random 32 bits and cannot be injected: a false
+              // failure needs a collision (probability 1 / 2^32).
+              expect(v2, isNot(v1));
               expect(_readSettings(path), [
                 [1, 'machine_id', v2],
               ]);

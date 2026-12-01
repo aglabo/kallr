@@ -51,6 +51,18 @@ class StorageException implements Exception {
   String toString() => 'StorageException: $message';
 }
 
+/// Thrown when the target of `cancel` or `unregister-reg` does not exist.
+class NotFoundException implements Exception {
+  /// Creates the exception with the failure [message].
+  const NotFoundException(this.message);
+
+  /// Reason nothing was found.
+  final String message;
+
+  @override
+  String toString() => 'NotFoundException: $message';
+}
+
 /// Thrown when a registry read or write fails, or the notification setting is
 /// an unknown value.
 class RegistryException implements Exception {

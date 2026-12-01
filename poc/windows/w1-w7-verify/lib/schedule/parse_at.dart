@@ -11,26 +11,21 @@ import '../errors.dart';
 /// Returns the system UTC offset in effect at [utc].
 Duration _systemOffsetAt(DateTime utc) => utc.toLocal().timeZoneOffset;
 
-/// Matches a trailing `Z` or `+hh:mm` / `-hh:mm` offset.
-final _explicitOffset = RegExp(r'(Z|[+-]\d{2}:?\d{2})$', caseSensitive: false);
-
-/// Matches a date without a time part (`yyyy-mm-dd`).
-final _dateOnly = RegExp(r'^\d{4}-\d{2}-\d{2}$');
-
-/// Captures the year, month, day and optional hour, minute, second of a date-time string.
-final _fields = RegExp(
-  r'^(\d{4})-?(\d{2})-?(\d{2})(?:[T ](\d{2}):?(\d{2})(?::?(\d{2}))?)?',
+/// Matches the accepted forms as a whole.
+///
+/// Captures the year, month, day, hour, minute and second (groups 1-6).
+final _accepted = RegExp(
+  r'^(\d{4})-(\d{2})-(\d{2})'
+  r'(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$',
 );
 
-/// Whether the numbers in [text] were rolled over when parsed into [wallClock].
+/// Whether the date and time fields captured by [match] differ from [wallClock], which was parsed from them.
 ///
 /// `DateTime.parse` rolls out-of-range fields over (month 13 becomes January of the next year),
-/// so the parsed fields are compared with the text to detect them.
-/// A text without a recognisable date prefix is not judged here; `DateTime.parse` already decided it.
-bool _isRolledOver(String text, DateTime wallClock) {
-  final m = _fields.firstMatch(text);
-  if (m == null) return false;
-  final written = [for (var i = 1; i <= 6; i++) int.parse(m.group(i) ?? '0')];
+/// so the written fields are compared with the parsed ones to detect them.
+/// A field that is not written counts as 0.
+bool _isRolledOver(RegExpMatch match, DateTime wallClock) {
+  final written = [for (var i = 1; i <= 6; i++) int.parse(match[i] ?? '0')];
   final parsed = [
     wallClock.year,
     wallClock.month,
@@ -46,12 +41,22 @@ bool _isRolledOver(String text, DateTime wallClock) {
 Never _cannotInterpret(String text) =>
     throw UsageException('cannot interpret --at value: "$text"');
 
-/// Parses [text] into an absolute time (UTC).
+/// Parses [text], a local date or date-time, into an absolute time (UTC).
 ///
-/// A string with an explicit offset (`+09:00`, `Z`) is interpreted as that absolute instant.
-/// A string without an offset is local time, resolved with [offsetAt],
+/// [text] is always local time, resolved with [offsetAt],
 /// which returns the UTC offset in effect at a given instant.
 ///
+/// The accepted forms are:
+///
+/// - `yyyy-mm-dd` (local 00:00:00)
+/// - `yyyy-mm-dd`, then `T` or one space, then `HH:mm` or `HH:mm:ss`
+///
+/// The year is an unsigned 4-digit year, and the `-` and `:` separators are required.
+/// Offsets (`Z`, `+hh:mm`, `-hh:mm` and the like), fractional seconds
+/// and surrounding whitespace are not accepted.
+/// A text that does not have an accepted form,
+/// or whose date or time fields are out of range,
+/// throws [UsageException].
 /// A local time that does not exist (skipped by a DST gap) throws [UsageException].
 /// A local time that occurs twice (a DST overlap) resolves to the earlier instant.
 /// A time in the past is not rejected.
@@ -59,16 +64,10 @@ DateTime parseAt(
   String text, {
   Duration Function(DateTime utc) offsetAt = _systemOffsetAt,
 }) {
-  final DateTime wallClock;
-  try {
-    if (_explicitOffset.hasMatch(text)) return DateTime.parse(text).toUtc();
-    wallClock = DateTime.parse(
-      '${_dateOnly.hasMatch(text) ? '${text}T00:00:00' : text}Z',
-    );
-  } on FormatException {
-    _cannotInterpret(text);
-  }
-  if (_isRolledOver(text, wallClock)) _cannotInterpret(text);
+  final match = _accepted.firstMatch(text) ?? _cannotInterpret(text);
+  final local = match[4] == null ? '${text}T00:00' : text;
+  final wallClock = DateTime.parse('${local}Z');
+  if (_isRolledOver(match, wallClock)) _cannotInterpret(text);
   final instant = _resolveLocal(wallClock, offsetAt);
   if (instant == null) {
     throw UsageException('local time does not exist: $text');

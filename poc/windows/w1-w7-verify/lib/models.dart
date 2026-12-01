@@ -102,6 +102,32 @@ final class PendingRemoval {
   int get hashCode => Object.hash(queueId, oldTag, group, record);
 }
 
+/// Result of registering the records of the mapping table again.
+final class ReRegisterReport {
+  /// Creates a report from its four lists.
+  const ReRegisterReport({
+    required this.registered,
+    required this.failed,
+    required this.skippedPast,
+    required this.alreadyPresent,
+  });
+
+  /// Records registered with the OS by this run.
+  final List<MappingRecord> registered;
+
+  /// Records whose registration failed, each with the reason.
+  final List<({MappingRecord record, String reason})> failed;
+
+  /// Records skipped because their notification time has passed.
+  final List<MappingRecord> skippedPast;
+
+  /// Records the OS already had scheduled.
+  final List<MappingRecord> alreadyPresent;
+
+  /// Process exit code: 0 when nothing failed, otherwise 2.
+  int get exitCode => failed.isEmpty ? 0 : 2;
+}
+
 /// How an entry of the OS schedule and the mapping table relate.
 enum EntryState {
   /// Present in both the table and the scheduler.

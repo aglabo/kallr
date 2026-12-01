@@ -23,7 +23,7 @@ const _addWithRequiredOptions = <String>[
   '--alarm',
   'a1',
   '--at',
-  '2026-12-01T09:00:00+09:00',
+  '2026-12-01T09:00:00',
   '--title',
   't',
   '--aumid',
@@ -202,28 +202,75 @@ const _requiredOptionCommands = <_ParseCase>[
 /// `list` command line giving `--aumid` in the `--name=value` form.
 const _listWithEqualsFormAumid = <String>['list', '--aumid=app.x'];
 
-/// One table row: an input `parseArgs` rejects, with its test ID branch.
-typedef _RejectCase = ({String branch, List<String> args});
+/// One table row: an input of `parseArgs`, with its test ID branch.
+typedef _LineCase = ({String branch, List<String> args});
+
+/// One table row: an input `parseArgs` rejects and the `reason` its message
+/// contains, with its test ID branch.
+typedef _ReasonCase = ({String branch, List<String> args, String reason});
 
 /// Command lines whose command name is missing or unknown.
-const _invalidCommandNames = <_RejectCase>[
-  (branch: '01', args: []),
-  (branch: '02', args: ['frobnicate', '--aumid', 'app.x']),
-  (branch: '03', args: ['--aumid', 'app.x']),
+const _invalidCommandNames = <_ReasonCase>[
+  (branch: '01', args: [], reason: 'missing command name'),
+  (
+    branch: '02',
+    args: ['frobnicate', '--aumid', 'app.x'],
+    reason: 'unknown command: frobnicate',
+  ),
+  (
+    branch: '03',
+    args: ['--aumid', 'app.x'],
+    reason: 'unknown command: --aumid',
+  ),
 ];
 
-/// `list` command lines whose options are malformed.
+/// Command lines whose options are malformed.
 ///
 /// In `05`, `xxaumid` reads as `--aumid` if its first two characters are
-/// dropped without checking that they are `--`.
-const _malformedOptionLines = <_RejectCase>[
-  (branch: '01', args: ['list', '--aumid', 'app.x', '--unknown', 'x']),
-  (branch: '02', args: ['list', '--aumid']),
-  (branch: '03', args: ['list', '--aumid', 'a', '--aumid', 'b']),
-  (branch: '04', args: ['list', '--aumid', 'app.x', 'extra']),
-  (branch: '05', args: ['list', 'xxaumid', 'app.x']),
-  (branch: '06', args: ['list', '--aumid', 'app.x', '--unknown=x']),
-  (branch: '07', args: ['list', '--aumid', 'a', '--aumid=b']),
+/// dropped without checking that they are `--`. In `08`, `--title` is the last
+/// word, and every other required option of `add` is given.
+final _malformedOptionLines = <_ReasonCase>[
+  (
+    branch: '01',
+    args: ['list', '--aumid', 'app.x', '--unknown', 'x'],
+    reason: 'unknown option: --unknown',
+  ),
+  (branch: '02', args: ['list', '--aumid'], reason: 'missing value: --aumid'),
+  (
+    branch: '03',
+    args: ['list', '--aumid', 'a', '--aumid', 'b'],
+    reason: 'duplicate option: --aumid',
+  ),
+  (
+    branch: '04',
+    args: ['list', '--aumid', 'app.x', 'extra'],
+    reason: 'unexpected argument: extra',
+  ),
+  (
+    branch: '05',
+    args: ['list', 'xxaumid', 'app.x'],
+    reason: 'unexpected argument: xxaumid',
+  ),
+  (
+    branch: '06',
+    args: ['list', '--aumid', 'app.x', '--unknown=x'],
+    reason: 'unknown option: --unknown',
+  ),
+  (
+    branch: '07',
+    args: ['list', '--aumid', 'a', '--aumid=b'],
+    reason: 'duplicate option: --aumid',
+  ),
+  (
+    branch: '08',
+    args: [..._addReplacing('--title', []), '--title'],
+    reason: 'missing value: --title',
+  ),
+  (
+    branch: '09',
+    args: [..._listWithAllOptions, '--db', 'e.sqlite3'],
+    reason: 'duplicate option: --db',
+  ),
 ];
 
 /// One table row: an input giving the option `unknown` (with `--`) to a command
@@ -345,7 +392,7 @@ const _addWithTitleValueOmitted = <String>[
   'a1',
   '--title',
   '--at',
-  '2026-12-01T09:00:00+09:00',
+  '2026-12-01T09:00:00',
   '--aumid',
   'app.x',
 ];
@@ -354,7 +401,7 @@ const _addWithTitleValueOmitted = <String>[
 final _addWithPaddedTitle = _addWithValue('--title', ' t ');
 
 /// `add` command line giving `--at` a value with surrounding whitespace.
-final _addWithPaddedAt = _addWithValue('--at', ' 2026-12-01T09:00:00+09:00 ');
+final _addWithPaddedAt = _addWithValue('--at', ' 2026-12-01T09:00:00 ');
 
 /// `add` command line giving `--title` a value of Japanese text and an emoji.
 final _addWithNonAsciiTitle = _addWithValue('--title', '会議🔔');
@@ -537,9 +584,19 @@ final _linesWithBlankValue = <_MissingOptionCase>[
   ),
 ];
 
+/// `add` command lines giving `--title` an empty value, in the `--name value`
+/// and the `--name=value` form.
+final _addLinesWithEmptyTitle = <_LineCase>[
+  (branch: '01', args: _addWithValue('--title', '')),
+  (
+    branch: '02',
+    args: _withEmptyEqualsValue(_addWithRequiredOptions, '--title'),
+  ),
+];
+
 /// `list` command lines giving the optional `--db` a value that is empty once
 /// surrounding whitespace is removed.
-final _linesWithBlankDb = <_RejectCase>[
+final _linesWithBlankDb = <_LineCase>[
   (branch: '01', args: _withValue(_listWithAllOptions, '--db', '')),
   (branch: '02', args: _withValue(_listWithAllOptions, '--db', '   ')),
 ];
@@ -583,7 +640,7 @@ void main() {
             expect(result.options, {
               'batch': 'b1',
               'alarm': 'a1',
-              'at': '2026-12-01T09:00:00+09:00',
+              'at': '2026-12-01T09:00:00',
               'title': 't',
               'aumid': 'app.x',
               'db': 'd.sqlite3',
@@ -632,37 +689,16 @@ void main() {
 
       group('Given: add を --db なしで指定した引数列', () {
         group('When: parseArgs を呼ぶ', () {
-          test('[Normal] T-WDV-ARG-05: options に db キーを作らない', () {
-            final result = parseArgs(_addWithRequiredOptions);
-
-            expect(result.options.keys, isNot(contains('db')));
-          });
-
           test('[Normal] T-WDV-ARG-07: options は指定した必須オプションだけを持つ', () {
             final result = parseArgs(_addWithRequiredOptions);
 
             expect(result.options, {
               'batch': 'b1',
               'alarm': 'a1',
-              'at': '2026-12-01T09:00:00+09:00',
+              'at': '2026-12-01T09:00:00',
               'title': 't',
               'aumid': 'app.x',
             });
-          });
-        });
-      });
-
-      group('Given: w5-check を --recorded-* なしで指定した引数列', () {
-        group('When: parseArgs を呼ぶ', () {
-          test('[Normal] T-WDV-ARG-06: options に recorded-* キーを作らない', () {
-            final result = parseArgs(_w5CheckWithRequiredOnly);
-
-            expect(result.options.keys, isNot(contains('recorded-aumid')));
-            expect(result.options.keys, isNot(contains('recorded-permission')));
-            expect(
-              result.options.keys,
-              isNot(contains('recorded-install-method')),
-            );
           });
         });
       });
@@ -737,10 +773,10 @@ void main() {
             expect(result.options['title'], 't');
           });
 
-          test('[Normal] T-WDV-ARG-25: --at " 2026-12-01T09:00:00+09:00 " の options は 2026-12-01T09:00:00+09:00 になる', () {
+          test('[Normal] T-WDV-ARG-25: --at " 2026-12-01T09:00:00 " の options は 2026-12-01T09:00:00 になる', () {
             final result = parseArgs(_addWithPaddedAt);
 
-            expect(result.options['at'], '2026-12-01T09:00:00+09:00');
+            expect(result.options['at'], '2026-12-01T09:00:00');
           });
 
           test('[Normal] T-WDV-ARG-26: --db " d.sqlite3 " の options は d.sqlite3 になる', () {
@@ -832,6 +868,21 @@ void main() {
         });
       });
 
+      group('Given: add の --title の値が空の引数列', () {
+        group('When: エッジケース', () {
+          for (final row in _addLinesWithEmptyTitle) {
+            test(
+              '[Edge] T-WDV-ARG-46-${row.branch}: ${row.args} -> title は空文字',
+              () {
+                final result = parseArgs(row.args);
+
+                expect(result.options['title'], '');
+              },
+            );
+          }
+        });
+      });
+
       group('Given: w5-check の任意オプションの値が空白だけの引数列', () {
         group('When: エッジケース', () {
           test(
@@ -864,9 +915,7 @@ void main() {
           test('[Edge] T-WDV-ARG-41: --title --at 日時 は日時が余分な引数でエラーになる', () {
             expect(
               () => parseArgs(_addWithTitleValueOmitted),
-              _throwsUsageError(
-                'unexpected argument: 2026-12-01T09:00:00+09:00',
-              ),
+              _throwsUsageError('unexpected argument: 2026-12-01T09:00:00'),
             );
           });
         });
@@ -876,11 +925,11 @@ void main() {
         group('When: 異常系', () {
           for (final row in _invalidCommandNames) {
             test(
-              '[Error] T-WDV-ARG-08-${row.branch}: ${row.args} -> UsageException',
+              '[Error] T-WDV-ARG-08-${row.branch}: ${row.args} -> UsageException (${row.reason})',
               () {
                 expect(
                   () => parseArgs(row.args),
-                  throwsA(isA<UsageException>()),
+                  _throwsUsageError(row.reason),
                 );
               },
             );
@@ -892,11 +941,11 @@ void main() {
         group('When: 異常系', () {
           for (final row in _malformedOptionLines) {
             test(
-              '[Error] T-WDV-ARG-09-${row.branch}: ${row.args} -> UsageException',
+              '[Error] T-WDV-ARG-09-${row.branch}: ${row.args} -> UsageException (${row.reason})',
               () {
                 expect(
                   () => parseArgs(row.args),
-                  throwsA(isA<UsageException>()),
+                  _throwsUsageError(row.reason),
                 );
               },
             );

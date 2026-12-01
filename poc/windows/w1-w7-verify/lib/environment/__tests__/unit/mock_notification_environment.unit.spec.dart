@@ -196,6 +196,16 @@ void main() {
             expect(settings.calls, 0);
           });
         });
+
+        group('When: check を呼ぶ', () {
+          test('[Normal] T-WDV-MNE-14: 呼び出しを記録するだけで、レジストリと OS を呼ばない', () {
+            env.check('com.kallr.app');
+
+            expect(env.checkCalls, ['com.kallr.app']);
+            expect(registry.calls, 0);
+            expect(settings.calls, 0);
+          });
+        });
       });
     });
   });

@@ -21,7 +21,7 @@ version: 1.2.0
 
 | Test Target                            | Scenarios | Cases | Status |
 | -------------------------------------- | --------- | ----- | ------ |
-| T-04: parseAt (ATP)                    | 18        | 28    | done   |
+| T-04: parseAt (ATP)                    | 21        | 54    | done   |
 | T-05: MappingTable / SqliteStore (MAP) | 22        | 44    | done   |
 | T-06: 置換キュー (RPQ)                 | 14        | 34    | done   |
 | T-19: SqliteAccess (SQA)               | 12        | 17    | done   |
@@ -39,32 +39,6 @@ version: 1.2.0
 
 ### [正常] Normal Cases
 
-#### T-04-01: Given: オフセット +09:00 付きの文字列
-
-- [x] **T-04-01-01**: +09:00 の文字列を同じ絶対時刻に解釈する
-  - Target: `parseAt`
-  - Scenario: Given `"2026-11-22T09:30:00+09:00"`, When `parseAt` を呼ぶ
-  - Expected: Then `2026-11-22T00:30:00Z` と同じ瞬間を返す
-
-- [x] **T-04-01-02**: オフセット付きの結果は UTC で保持する
-  - Target: `parseAt`
-  - Scenario: Given `"2026-11-22T09:30:00+09:00"`, When `parseAt` を呼ぶ
-  - Expected: Then 返した `DateTime` の `isUtc` が true である
-
-#### T-04-02: Given: `Z` 付きの文字列
-
-- [x] **T-04-02-01**: `Z` の文字列を UTC の絶対時刻に解釈する
-  - Target: `parseAt`
-  - Scenario: Given `"2026-11-22T00:30:00Z"`, When `parseAt` を呼ぶ
-  - Expected: Then `2026-11-22T00:30:00Z` と同じ瞬間を返す
-
-#### T-04-03: Given: 負のオフセット -05:00 付きの文字列
-
-- [x] **T-04-03-01**: -05:00 の文字列を同じ絶対時刻に解釈する
-  - Target: `parseAt`
-  - Scenario: Given `"2026-11-22T09:30:00-05:00"`, When `parseAt` を呼ぶ
-  - Expected: Then `2026-11-22T14:30:00Z` と同じ瞬間を返す
-
 #### T-04-04: Given: オフセット無しの文字列と、固定 +09:00 の `offsetAt` (SCH-R-002, SCH-DD-04)
 
 - [x] **T-04-04-01**: オフセット無しの文字列をローカル時刻として解決する
@@ -72,7 +46,7 @@ version: 1.2.0
   - Scenario: Given `"2026-11-22T09:30:00"` と固定 +09:00 の `offsetAt`, When `parseAt` を呼ぶ
   - Expected: Then `2026-11-22T00:30:00Z` と同じ瞬間を返す
 
-#### T-04-05: Given: オフセット無しの文字列と、固定 -05:00 の `offsetAt` (JST 前提でないこと。SCH-E-03)
+#### T-04-05: Given: オフセット無しの文字列と、固定 -05:00 の `offsetAt` (JST 前提でないこと)
 
 - [x] **T-04-05-01**: ローカルのオフセットに従い、JST を仮定しない
   - Target: `parseAt`
@@ -128,9 +102,178 @@ version: 1.2.0
   - Scenario: Given `"2026-02-30"`, When `parseAt` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [x] **T-04-17-02**: 日付にオフセットだけを付けた文字列は使い方の誤りになる
+#### T-04-19: Given: オフセット付きの文字列 (SCH-R-002, SCH-DD-04, SCH-E-03)
+
+- [x] **T-04-19-01**: +09:00 の文字列は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:30:00+09:00"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-19-02**: `Z` の文字列は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T00:30:00Z"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-19-03**: 負のオフセット -05:00 の文字列は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:30:00-05:00"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-19-04**: 日付にオフセットだけを付けた文字列は使い方の誤りになる
   - Target: `parseAt`
   - Scenario: Given `"2026-11-22+09:00"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+#### T-04-20: Given: 区切りの `-` や `:` を省略した文字列 (SCH-R-002)
+
+- [x] **T-04-20-01**: 区切りのない日付のみは使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"20261122"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-20-02**: 区切りのない日時は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"20261122T093000"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-20-03**: 月日の間の `-` がないは使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-1122T09:30"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-20-04**: 年月の間の `-` がないは使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"202611-22T09:30"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-20-05**: 時分の間の `:` がないは使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T0930"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-20-06**: 分秒の間の `:` がないは使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:3000"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+#### T-04-21: Given: 小数秒を含む文字列 (SCH-R-002)
+
+- [x] **T-04-21-01**: ミリ秒は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:30:15.500"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-21-02**: マイクロ秒は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:30:15.123456"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-21-03**: カンマの小数秒は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:30:15,5"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+#### T-04-22: Given: 時だけで分がない時刻 (SCH-R-002)
+
+- [x] **T-04-22-01**: `T` 区切りの 00 時は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T00"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-22-02**: 空白区切りの 00 時は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22 00"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-22-03**: 末尾に空白がある 00 時は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T00 "`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-22-04**: 区切りのない日付の 00 時は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"20261122T00"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-22-05**: 09 時は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+#### T-04-23: Given: 年が符号なしの 4 桁でない文字列 (SCH-R-002)
+
+- [x] **T-04-23-01**: 6 桁の年は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"120026-11-22T09:30"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-23-02**: 5 桁の年は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"12026-11-22T09:30"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-23-03**: `+` 符号の 6 桁の年は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"+002026-11-22T09:30"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-23-04**: `-` 符号の 4 桁の年は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"-2026-02-28T09:30"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-23-05**: `+` 符号の区切りのない日時は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"+0020261122T0930"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-23-06**: 6 桁の年の日付のみは使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"100010-11-22"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-23-07**: `+` 符号の 4 桁の年は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"+2026-11-22T09:30"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+#### T-04-24: Given: 前後に空白や改行がある文字列 (SCH-R-002)
+
+- [x] **T-04-24-01**: 前の空白は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `" 2026-11-22T09:30:00"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-24-02**: 末尾の空白 2 個は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:30:00  "`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-24-03**: 末尾の改行は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:30:00\n"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-24-04**: 日時の末尾の空白 1 個は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22T09:30 "`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-24-05**: 日付のみの末尾の空白 1 個は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22 "`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+#### T-04-25: Given: 日付と時刻の区切りが `T` でも空白 1 個でもない文字列 (SCH-R-002)
+
+- [x] **T-04-25-01**: 区切りの空白 2 個は使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22  09:30"`, When `parseAt` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-04-25-02**: 小文字の `t` の区切りは使い方の誤りになる
+  - Target: `parseAt`
+  - Scenario: Given `"2026-11-22t09:30"`, When `parseAt` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 ### [エッジケース] Edge Cases
@@ -142,18 +285,11 @@ version: 1.2.0
   - Scenario: Given `"2026-11-01T01:30:00"` と NY 規則の `offsetAt`, When `parseAt` を呼ぶ
   - Expected: Then 早いほうの `2026-11-01T05:30:00Z` と同じ瞬間を返す (遅いほうの `06:30:00Z` ではない)
 
-#### T-04-11: Given: 曖昧な時間帯の明示オフセット付き文字列 (T-04-10 との対比)
-
-- [x] **T-04-11-01**: 明示オフセットは夏時間の規則に左右されない
-  - Target: `parseAt`
-  - Scenario: Given `"2026-11-01T01:30:00-05:00"` と NY 規則の `offsetAt`, When `parseAt` を呼ぶ
-  - Expected: Then `2026-11-01T06:30:00Z` と同じ瞬間を返す (早いほうに寄せない)
-
 #### T-04-12: Given: 過去の時刻 (SCH-DD-05)
 
 - [x] **T-04-12-01**: 過去の時刻を検査しない
   - Target: `parseAt`
-  - Scenario: Given `"2000-01-01T00:00:00Z"`, When `parseAt` を呼ぶ
+  - Scenario: Given `"2000-01-01T00:00:00"` と固定 +00:00 の `offsetAt`, When `parseAt` を呼ぶ
   - Expected: Then 例外を投げず、`2000-01-01T00:00:00Z` と同じ瞬間を返す
 
 #### T-04-13: Given: 曖昧な時間帯の境界 (NY 規則)
@@ -850,23 +986,23 @@ version: 1.2.0
 
 ### 判定規則 (Section 4)
 
-| Source item                       | Task ID(s)                                                                                                             |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| SCH-R-002                         | T-04-01-01, T-04-01-02, T-04-02-01, T-04-03-01, T-04-04-01, T-04-05-01, T-04-16-01〜02, T-04-17-01〜02, T-04-18-01〜02 |
-| SCH-R-031                         | T-04-09-01, T-04-10-01, T-04-11-01, T-04-13-01〜04, T-04-14-01〜04, T-04-15-01                                         |
-| SCH-R-001 (c) の解釈不能な `--at` | T-04-06-01, T-04-07-01, T-04-08-01                                                                                     |
-| SCH-R-009                         | T-06-01-01〜04, T-06-05-01〜05                                                                                         |
-| SCH-R-010                         | T-06-06-01〜05                                                                                                         |
-| SCH-R-025                         | T-05-03-01〜03, T-05-11-01〜02                                                                                         |
-| SCH-R-026                         | T-05-11-02, T-05-12-02, T-05-12-04, T-06-07-01〜03, T-06-08-01〜02, T-19-08-01〜02, T-19-09-01〜02, T-19-10-01〜02     |
-| SCH-R-027                         | T-05-14-01〜02, T-05-15-01〜02, T-05-16-01〜02, T-05-22-01〜02                                                         |
-| SCH-R-029                         | T-05-09-01, T-05-10-01, T-05-17-01, T-05-20-01                                                                         |
+| Source item                       | Task ID(s)                                                                                                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SCH-R-002                         | T-04-04-01, T-04-05-01, T-04-16-01〜02, T-04-17-01, T-04-18-01〜02, T-04-19-01〜04, T-04-20-01〜06, T-04-21-01〜03, T-04-22-01〜05, T-04-23-01〜07, T-04-24-01〜05, T-04-25-01〜02 |
+| SCH-R-031                         | T-04-09-01, T-04-10-01, T-04-13-01〜04, T-04-14-01〜04, T-04-15-01                                                                                                                 |
+| SCH-R-001 (c) の解釈不能な `--at` | T-04-06-01, T-04-07-01, T-04-08-01                                                                                                                                                 |
+| SCH-R-009                         | T-06-01-01〜04, T-06-05-01〜05                                                                                                                                                     |
+| SCH-R-010                         | T-06-06-01〜05                                                                                                                                                                     |
+| SCH-R-025                         | T-05-03-01〜03, T-05-11-01〜02                                                                                                                                                     |
+| SCH-R-026                         | T-05-11-02, T-05-12-02, T-05-12-04, T-06-07-01〜03, T-06-08-01〜02, T-19-08-01〜02, T-19-09-01〜02, T-19-10-01〜02                                                                 |
+| SCH-R-027                         | T-05-14-01〜02, T-05-15-01〜02, T-05-16-01〜02, T-05-22-01〜02                                                                                                                     |
+| SCH-R-029                         | T-05-09-01, T-05-10-01, T-05-17-01, T-05-20-01                                                                                                                                     |
 
 ### 例外的なケース (Section 5)
 
 | Source item                          | Task ID(s)                                             |
 | ------------------------------------ | ------------------------------------------------------ |
-| SCH-E-03                             | T-04-04-01, T-04-05-01                                 |
+| SCH-E-03                             | T-04-19-01〜04                                         |
 | SCH-E-04                             | T-04-12-01                                             |
 | SCH-E-05                             | T-04-09-01, T-04-10-01, T-04-13-01〜04, T-04-14-01〜04 |
 | SCH-E-10                             | T-06-06-01〜05                                         |
@@ -874,7 +1010,7 @@ version: 1.2.0
 | SCH-E-20                             | T-05-14-01〜02                                         |
 | SCH-E-23                             | T-05-02-05                                             |
 | SCH-E-26                             | T-05-09-01                                             |
-| SCH-E-33                             | T-04-16-01〜02, T-04-17-01〜02, T-04-18-01〜02         |
+| SCH-E-33                             | T-04-16-01〜02, T-04-17-01, T-04-18-01〜02, T-04-19-04 |
 | 索引 5 章: 夏時間の曖昧 / 存在しない | T-04-09-01, T-04-10-01, T-04-13-01〜04, T-04-14-01〜04 |
 
 ### 設計判断 (Section 2.5)
@@ -883,11 +1019,11 @@ version: 1.2.0
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | SCH-DD-01 (置換の 4 段階)                      | T-06-01-01〜04, T-06-05-01〜05, T-06-06-01〜05                                                             |
 | SCH-DD-02 (対応表は SQLite)                    | T-05-01-01, T-05-02-01〜05, T-05-06-01〜04, T-05-07-01                                                     |
-| SCH-DD-04 (オフセット無しはローカル時刻)       | T-04-04-01, T-04-05-01                                                                                     |
+| SCH-DD-04 (ローカル時刻。オフセット不可)       | T-04-04-01, T-04-05-01, T-04-19-01〜03                                                                     |
 | SCH-DD-05 (過去は OS の 0x80070057)            | T-04-12-01                                                                                                 |
 | SCH-DD-12 (既定の保存先と `--db`)              | T-05-09-01, T-05-10-01                                                                                     |
 | SCH-DD-14 (夏時間)                             | T-04-09-01, T-04-10-01, T-04-13-01〜04, T-04-14-01〜04                                                     |
-| SCH-DD-17 (日付のみは 00:00:00 のローカル時刻) | T-04-16-01〜02, T-04-17-01〜02, T-04-18-01〜02                                                             |
+| SCH-DD-17 (日付のみは 00:00:00 のローカル時刻) | T-04-16-01〜02, T-04-17-01, T-04-18-01〜02                                                                 |
 | IDX-DD-01 (SQLite・トランザクション)           | T-05-06-01〜04, T-05-11-02, T-06-07-01〜03, T-19-02-01〜02, T-19-08-01〜02, T-19-09-01〜02, T-19-10-01〜02 |
 | IDX-DD-03 (`--at` はローカル時刻)              | T-04-04-01, T-04-05-01                                                                                     |
 | IDX-DD-11 (既定の保存先と `--db`)              | T-05-09-01, T-05-10-01                                                                                     |
@@ -903,7 +1039,7 @@ version: 1.2.0
 
 | Test Target                      | Normal     | Error     | Edge     | Result |
 | -------------------------------- | ---------- | --------- | -------- | ------ |
-| T-04: parseAt                    | Normal: 8  | Error: 6  | Edge: 14 | [OK]   |
+| T-04: parseAt                    | Normal: 4  | Error: 37 | Edge: 13 | [OK]   |
 | T-05: MappingTable / SqliteStore | Normal: 21 | Error: 15 | Edge: 8  | [OK]   |
 | T-06: 置換キュー                 | Normal: 19 | Error: 7  | Edge: 8  | [OK]   |
 | T-19: SqliteAccess               | Normal: 6  | Error: 7  | Edge: 4  | [OK]   |

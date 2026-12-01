@@ -20,6 +20,13 @@ import 'package:w1_w7_verify/errors.dart';
 /// LOCALAPPDATA value used as the sample input of the normal case.
 const String _localAppData = r'C:\Users\tester\AppData\Local';
 
+/// Matches the [StorageException] that names LOCALAPPDATA, used by the error cases.
+final Matcher _localAppDataError = isA<StorageException>().having(
+  (e) => e.message,
+  'message',
+  contains('LOCALAPPDATA'),
+);
+
 // test body
 
 /// defaultDbPath
@@ -40,20 +47,24 @@ void main() {
         });
       });
 
-      /// When: 異常系 -- LOCALAPPDATA is absent; fail first, no fallback path.
+      /// When: 異常系 -- LOCALAPPDATA is absent or empty; fail first, no fallback path.
       group('When: 異常系', () {
         test(
           '[Error] T-WDV-DDP-02: LOCALAPPDATA が無い -> StorageException を投げる',
           () {
             expect(
               () => defaultDbPath(<String, String>{}),
-              throwsA(
-                isA<StorageException>().having(
-                  (e) => e.message,
-                  'message',
-                  contains('LOCALAPPDATA'),
-                ),
-              ),
+              throwsA(_localAppDataError),
+            );
+          },
+        );
+
+        test(
+          '[Error] T-WDV-DDP-03: LOCALAPPDATA が空文字列 -> StorageException を投げる',
+          () {
+            expect(
+              () => defaultDbPath({'LOCALAPPDATA': ''}),
+              throwsA(_localAppDataError),
             );
           },
         );

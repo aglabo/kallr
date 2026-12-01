@@ -93,6 +93,11 @@ final class SchedulingService {
     return record;
   }
 
+  /// Cancels the notification of ([batchId], [alarmId]).
+  ///
+  /// Provisional stub: does nothing. The real implementation is task T-14 / T-15.
+  void cancel({required String batchId, required String alarmId}) {}
+
   /// Returns the merged view of the mapping table and the OS schedule.
   ///
   /// A toast the table does not know at all is an orphan (an earlier add stopped after the
@@ -117,5 +122,47 @@ final class SchedulingService {
         if (!recordTags.contains(t.tag) && !knownTags.contains(t.tag))
           ScheduleEntry(state: EntryState.orphan, toast: t),
     ];
+  }
+
+  /// Adds the table records whose Tag is not in the OS schedule and whose time is later
+  /// than now again, with their stored Tag, time and title, and reports them as registered.
+  ///
+  /// A record whose Tag is already scheduled is reported as already present, whatever its
+  /// time, and is not added, so no duplicate is created. A record that is not scheduled and
+  /// whose time is now or earlier is reported as skipped past and is not added; this is not
+  /// a failure.
+  ///
+  /// When the OS rejects an addition (ScheduleException), that record is reported as failed
+  /// with the reason instead, and the run continues with the remaining records. Any other
+  /// error of an addition is not caught. The mapping table is not changed in any case.
+  ///
+  /// Throws [UnavailableException] before any side effect when notifications cannot be shown.
+  ReRegisterReport reRegisterAll({required String aumid}) {
+    final availability = _env.check(aumid);
+    if (!availability.ok) throw UnavailableException(availability);
+    final scheduledTags = {for (final t in _scheduler.list(kGroup)) t.tag};
+    final now = _clock.now();
+    final records = _table.all();
+    bool isScheduled(MappingRecord r) => scheduledTags.contains(r.tag);
+    bool isPast(MappingRecord r) => !r.at.isAfter(now);
+    final alreadyPresent = records.where(isScheduled).toList();
+    final unscheduled = records.where((r) => !isScheduled(r)).toList();
+    final skippedPast = unscheduled.where(isPast).toList();
+    final registered = <MappingRecord>[];
+    final failed = <({MappingRecord record, String reason})>[];
+    for (final r in unscheduled.where((r) => !isPast(r))) {
+      try {
+        _scheduler.add(tag: r.tag, group: kGroup, at: r.at, title: r.title);
+        registered.add(r);
+      } on ScheduleException catch (e) {
+        failed.add((record: r, reason: e.toString()));
+      }
+    }
+    return ReRegisterReport(
+      registered: registered,
+      failed: failed,
+      skippedPast: skippedPast,
+      alreadyPresent: alreadyPresent,
+    );
   }
 }

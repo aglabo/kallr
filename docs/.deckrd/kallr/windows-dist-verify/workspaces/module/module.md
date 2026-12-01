@@ -35,3 +35,8 @@ Issue #19 の PoC-W (W1〜W5、W7) を、未パッケージ + HKCU 登録の配�
 | `STO` | `ScheduledToast`                                                                    |
 | `W5C` | `w5Check`                                                                           |
 | `ARG` | `parseArgs`                                                                         |
+| `CLI` | `run`                                                                               |
+| `FLL` | `formatListLine`                                                                    |
+| `MPR` | `MappingRecord`                                                                     |
+| `PRM` | `PendingRemoval`                                                                    |
+| `RRR` | `ReRegisterReport`                                                                  |

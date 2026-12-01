@@ -59,8 +59,31 @@ const Availability _unregistered = Availability(
 /// Title mixing CJK, a space, a non-BMP emoji (surrogate pair) and accented Latin (SVA-57, SVA-58).
 const String _mixedTitle = '会議 🔔 Ünï';
 
+/// Notification time given as a local DateTime (isUtc == false).
+final DateTime _localAt = DateTime(2026, 11, 22, 12);
+
+/// Paths that call scheduler.add: new registration and replacement.
+const _addPaths = [
+  (branch: '01', path: '新規登録', withOld: false),
+  (branch: '02', path: '置換', withOld: true),
+];
+
 /// Fixed registration time of the clock.
 final DateTime _now = DateTime(2026, 11, 22, 10);
+
+/// Mapping table whose abortReplacement always fails and leaves rows and queue unchanged.
+class _FailingAbortTable extends FakeMappingTable {
+  /// Creates an empty table; see [FakeMappingTable.new].
+  _FailingAbortTable(super.log, {super.firstQueueId});
+
+  /// Logs the call, records [queueId] in [aborted], then throws StorageException.
+  @override
+  void abortReplacement(int queueId) {
+    log.add('table.abortReplacement');
+    aborted.add(queueId);
+    throw const StorageException('abort failed');
+  }
+}
 
 /// Service under test with its fakes.
 class _Fixture {
@@ -72,6 +95,7 @@ class _Fixture {
   /// the table holds `OLD` superseded and `PND` pending, and the scheduler holds both.
   /// With [withDuplicateTag], the table already holds `ADD1` under b9/a9, so every
   /// Tag the fixed random source allocates for b1/a1 is a duplicate (table only).
+  /// With [failingAbort], every abortReplacement of the table throws StorageException.
   /// [firstQueueId] is the queue id the table assigns to the first replacement.
   /// [random] replaces the fixed random source (default: always `0123456789abcdef`).
   /// [availability] is what `env.check` returns.
@@ -80,6 +104,7 @@ class _Fixture {
     bool fired = false,
     bool stoppedBeforeStage3 = false,
     bool withDuplicateTag = false,
+    bool failingAbort = false,
     int firstQueueId = 1,
     DateTime? oldAt,
     String oldTitle = 't0',
@@ -88,7 +113,9 @@ class _Fixture {
   }) {
     env = FakeEnvironment(log, availability: availability);
     scheduler = MockToastScheduler(log);
-    table = FakeMappingTable(log, firstQueueId: firstQueueId);
+    table = failingAbort
+        ? _FailingAbortTable(log, firstQueueId: firstQueueId)
+        : FakeMappingTable(log, firstQueueId: firstQueueId);
     service = SchedulingService(
       env: env,
       scheduler: scheduler,
@@ -150,11 +177,11 @@ class _Fixture {
   late final FakeMappingTable table;
   late final SchedulingService service;
 
-  /// Runs `add('b1', 'a1', A1, title, 'Kallr.Test')`.
-  MappingRecord add({String title = 't1'}) => service.add(
+  /// Runs `add('b1', 'a1', at ?? A1, title, 'Kallr.Test')`.
+  MappingRecord add({String title = 't1', DateTime? at}) => service.add(
     batchId: 'b1',
     alarmId: 'a1',
-    at: _a1,
+    at: at ?? _a1,
     title: title,
     aumid: _aumid,
   );
@@ -356,6 +383,43 @@ void main() {
         );
       });
 
+      /// The toast of the current row already fired, while other kallr toasts are still scheduled (SCH-E-08).
+      group('When: 発火済みで、ほかの kallr の予約が残っている', () {
+        test('[Edge] T-WDV-SVA-64: 置換せず、新規登録の手順だけを行う', () {
+          final f = _Fixture(withOld: true, fired: true);
+          f.scheduler.seed(
+            ScheduledToast(tag: _pnd, group: 'kallr', at: _pndAt),
+          );
+          f.add();
+          const writes = {
+            'scheduler.add',
+            'scheduler.remove',
+            'table.put',
+            'table.replace',
+            'table.completeRemoval',
+          };
+          expect(f.log.where(writes.contains), ['scheduler.add', 'table.put']);
+        });
+      });
+
+      /// A local `at` is recorded as UTC, while the OS receives the value as the caller passed it.
+      group('When: ローカル時刻の at を渡す', () {
+        test('[Normal] T-WDV-SVA-65: 返り値の at は同じ時刻の UTC になる', () {
+          final record = _Fixture().add(at: _localAt);
+          expect(record.at, _localAt.toUtc());
+        });
+
+        for (final (:branch, :path, :withOld) in _addPaths) {
+          test(
+            '[Normal] T-WDV-SVA-66-$branch: $path の OS の追加には渡した at をそのまま渡す',
+            () {
+              final f = _Fixture(withOld: withOld)..add(at: _localAt);
+              expect(f.scheduler.list('kallr').single.at, _localAt);
+            },
+          );
+        }
+      });
+
       /// A failed availability check stops add before any side effect (SCH-R-003, SCH-E-06, IDX-R-001).
       group('When: 通知できない', () {
         test(
@@ -395,6 +459,44 @@ void main() {
           expect(f.add, throwsA(isA<UnavailableException>()));
           expect(f.table.pendingRemovals(), hasLength(1));
           expect(f.scheduler.list('kallr').map((t) => t.tag), [_old, _pnd]);
+        });
+      });
+
+      /// The OS schedule cannot be read; add propagates the error before writing anything.
+      group('When: 予約一覧の取得が失敗する', () {
+        _Fixture failingList() =>
+            _Fixture(withOld: true)
+              ..scheduler.failNext(ToastOp.list, Hresult.invalidArgument);
+
+        test('[Error] T-WDV-SVA-67: ScheduleException をそのまま投げる', () {
+          expect(
+            failingList().add,
+            throwsA(
+              isA<ScheduleException>().having(
+                (e) => e.hresult,
+                'hresult',
+                Hresult.invalidArgument,
+              ),
+            ),
+          );
+        });
+
+        test('[Error] T-WDV-SVA-68: 対応表に書き込まない', () {
+          final f = failingList();
+          expect(f.add, throwsA(isA<ScheduleException>()));
+          const writes = {
+            'table.put',
+            'table.replace',
+            'table.completeRemoval',
+            'table.abortReplacement',
+          };
+          expect(f.log.where(writes.contains), isEmpty);
+        });
+
+        test('[Error] T-WDV-SVA-69: OS の予約を追加しない', () {
+          final f = failingList();
+          expect(f.add, throwsA(isA<ScheduleException>()));
+          expect(f.log, isNot(contains('scheduler.add')));
         });
       });
 
@@ -512,6 +614,33 @@ void main() {
         });
       });
 
+      /// Every allocated Tag is a duplicate while the key has a scheduled toast; add gives up before stage 1 (SCH-R-007, SCH-E-15).
+      group('When: 置換で Tag の重複が上限の後も続く', () {
+        _Fixture exhausted() => _Fixture(withOld: true, withDuplicateTag: true);
+
+        test('[Error] T-WDV-SVA-72: DuplicateTagException を投げる', () {
+          expect(exhausted().add, throwsA(isA<DuplicateTagException>()));
+        });
+
+        test('[Error] T-WDV-SVA-73: table.replace を呼ばず、OLD の行をそのまま残す', () {
+          final f = exhausted();
+          final before = f.table.get('b1', 'a1');
+          expect(f.add, throwsA(isA<DuplicateTagException>()));
+          expect(f.log, isNot(contains('table.replace')));
+          expect(f.table.get('b1', 'a1'), before);
+        });
+
+        test('[Error] T-WDV-SVA-74: OS の予約を追加も削除もしない', () {
+          final f = exhausted();
+          expect(f.add, throwsA(isA<DuplicateTagException>()));
+          expect(
+            f.log.where({'scheduler.add', 'scheduler.remove'}.contains),
+            isEmpty,
+          );
+          expect(f.scheduler.list('kallr').map((t) => t.tag), [_old]);
+        });
+      });
+
       /// Stage 1 of a replacement (table.replace) fails; add propagates the error before touching the OS schedule (SCH-E-11, SCH-DD-01).
       group('When: 置換の段階 1 (DB への記録) が失敗する', () {
         _Fixture failingReplace() =>
@@ -614,6 +743,38 @@ void main() {
           expect(f.table.aborted, isEmpty);
           expect(f.log, isNot(contains('table.abortReplacement')));
           expect(f.table.pendingRemovals(), hasLength(1));
+        });
+      });
+
+      /// The OS rejects stage 2 and undoing stage 1 fails too; add propagates the table error and the pending row stays.
+      group('When: 置換の段階 2 の拒否後に abortReplacement も失敗する', () {
+        _Fixture failingAbort() =>
+            _Fixture(withOld: true, failingAbort: true)
+              ..scheduler.failNext(ToastOp.add, Hresult.invalidArgument);
+
+        test(
+          '[Error] T-WDV-SVA-70: abortReplacement の StorageException を投げる',
+          () {
+            expect(
+              failingAbort().add,
+              throwsA(
+                isA<StorageException>().having(
+                  (e) => e.message,
+                  'message',
+                  'abort failed',
+                ),
+              ),
+            );
+          },
+        );
+
+        test('[Error] T-WDV-SVA-71: 保留が置換キューに残る', () {
+          final f = failingAbort();
+          expect(f.add, throwsA(isA<StorageException>()));
+          expect(
+            f.table.pendingRemovals().map((p) => (p.oldTag, p.record.tag)),
+            [(_old, _add1)],
+          );
         });
       });
 

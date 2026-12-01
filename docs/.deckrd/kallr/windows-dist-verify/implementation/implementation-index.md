@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Index)"
 based-on: specifications-index.md v1.4.0
 status: Draft
-version: 1.8.0
+version: 1.8.1
 created: "2026-11-22"
 ---
 
@@ -21,7 +21,7 @@ created: "2026-11-22"
 - Specifications:
   - specifications-index.md (v1.1.5)
   - specifications-tag.md (v1.0.0)
-  - specifications-schedule.md (v1.8.0)
+  - specifications-schedule.md (v2.0.0)
   - specifications-environment.md (v1.0.0)
   - specifications-verification.md (v1.0.3)
 - Prior Art: `poc/windows/w0-3-dartffi/src/w03.dart` (WinRT の FFI)
@@ -424,3 +424,4 @@ Future<int> run(
 | 2026-11-25 | 1.6.0   | MNE also covers `isRegistered` (5.2; follows implementation-environment v1.2.0)                                                                                                                         |
 | 2026-11-29 | 1.7.0   | parseArgs trims every option value and rejects a blank `--db` (3.3, 4.2, 5.3); follow specifications-index v1.4.0                                                                                       |
 | 2026-12-01 | 1.8.0   | `ScheduleException` holds only `hresult` (3.1, 4.3); `RangeError` exits with 2, `ArgumentError` without a message prints `toString()`, null `err` (4.3); follow specifications-schedule v1.8.0          |
+| 2026-12-01 | 1.8.1   | Follow specifications-schedule v2.0.0 (`--at` takes local date-times only; implementation-schedule 3.2)                                                                                                 |

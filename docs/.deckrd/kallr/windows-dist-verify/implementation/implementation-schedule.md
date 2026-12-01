@@ -1,8 +1,8 @@
 ---
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
-based-on: specifications-schedule.md v1.8.0
+based-on: specifications-schedule.md v2.0.0
 status: Draft
-version: 1.7.0
+version: 2.0.0
 created: "2026-11-22"
 ---
 
@@ -165,20 +165,19 @@ DateTime parseAt(String text, {Duration Function(DateTime utc) offsetAt = _syste
 
 SCH-R-002, 031 / SCH-DD-04, 14, 17。
 
-0. 前後の空白を除いた文字列が日付のみ (`^\d{4}-\d{2}-\d{2}$`) なら、`T00:00:00` を補って手順 2 へ進む。
-   - `DateTime.parse` は日付のみをプラットフォームのローカル時刻として読むため、手順 1 には流さない。
-   - 存在しない日付 (`2026-02-30`) は手順 3 と同じく `UsageException`。
-1. 末尾が `Z` または `±hh:mm` のオフセットなら、`DateTime.parse` の結果を絶対時刻として返す (UTC に変換して保持)。
-   - オフセットより前の年月日時分秒が範囲外 (`2026-02-30`、24 時など) なら、手順 3 と同じく `UsageException`。オフセット自体の値の範囲は検査しない。
-2. オフセットが無ければ、年月日時分秒を取り出して「ローカルの壁時計時刻」として扱い、次の手順で瞬間に解決する。`offsetAt(utc)` は、その瞬間のローカルのオフセットを返す関数で、テストでは夏時間の規則を差し替える。
-   - 壁時計時刻を UTC の値として読んだものを `w` とする。
+1. 文字列全体が次の形式に一致しなければ `UsageException`。前後の空白は CLI が削除するので、`parseAt` は受け付けない。
+   - 日付のみ: `yyyy-mm-dd`
+   - 日時: `yyyy-mm-dd` + (`T` か空白 1 個) + `HH:mm` または `HH:mm:ss`
+   - オフセット (`Z`、`±hh:mm` など)、小数秒、符号付きの年、5 桁以上の年、区切りの省略は一致しない。
+2. 日付のみなら `T00:00` を補う。末尾に `Z` を付けて `DateTime.parse` で読み、「ローカルの壁時計時刻を UTC の値として読んだもの」`w` を得る。
+3. 書かれた年月日時分秒と `w` の各項目が異なれば (`2026-02-30`、24 時などの繰り上げ)、`UsageException`。書かれていない項目は 0 とする。
+4. `w` を次の手順で瞬間に解決する。`offsetAt(utc)` は、その瞬間のローカルのオフセットを返す関数で、テストでは夏時間の規則を差し替える。
    - 候補のオフセットを `{offsetAt(w - 24h), offsetAt(w + 24h)}` とする。
    - 各候補 `o` について、瞬間 `i = w - o` を作り、`offsetAt(i) == o` なら有効とする。
    - 有効な候補が 0 個なら (夏時間の進みで存在しない時刻) `UsageException`。
    - 有効な候補が 2 個なら (夏時間の戻りで曖昧) 早いほうの瞬間を使う。
    - 1 個ならその瞬間を使う。
-3. 解釈できない文字列は `UsageException`。
-4. 過去の時刻は検査しない。OS のエラー (0x80070057) をそのまま失敗とする (SCH-DD-05)。
+5. 過去の時刻は検査しない。OS のエラー (0x80070057) をそのまま失敗とする (SCH-DD-05)。
 
 ### 3.3 `SchedulingService` (`scheduling_service.dart`)
 
@@ -357,7 +356,7 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | MAP  | put/get/remove/all (有効な行 `notify_status` が 1 または 2 だけが対象)、同じキーへの `put` で `id` が不変、新規の行の `group_name` が `kGroup`、別の通知と同じ (Group, Tag) で `StorageException` かつ変更なし、`PRAGMA foreign_keys` が ON、`user_version` が 1 以外または壊れたファイルで `StorageException` かつファイル不変、`--db` 指定、親ディレクトリの作成                                                                                                                                                                     |
 | RPQ  | `replace` で新しい行が pending (2) で追加され旧行が superseded (0) になる、キューに `(new_id, old_id)` が入る、`replace` の途中で失敗するとどちらも変わらない、`pendingRemovals` が旧行の Tag と Group と置換後の値を `id` 順に返す、`completeRemoval` で旧行が消え新行が current (1) になり `old_id` が NULL になる、完了済みの行が `pendingRemovals` に出ない、`abortReplacement` で新行とキューの行が消え旧行が current に戻る、新行の削除でキューの行も消える、`tags` が旧行の Tag を含む、`all` が旧行を含まず pending の行を含む |
 | SQA  | `guard` が戻り値をそのまま返し、`SqliteException` を prefix 付きの `StorageException` に変え、それ以外の例外は変えない、`transact` が成功でコミットし、`SqliteException` で `ROLLBACK` して `StorageException` に変え、それ以外の例外で `ROLLBACK` して同じ例外を投げ直す、すでに開いているトランザクションの中の `BEGIN` の失敗で `ROLLBACK` せず外側を保つ、`select` が値をバインドして行を返し (行が無ければ空、`params` を省略できる)、`execute` の後の `updatedRows` と `lastInsertRowId`                                         |
-| ATP  | オフセット付き、オフセットなし (ローカル)、解釈できない文字列、夏時間で曖昧 (早いほう)、存在しない時刻で `UsageException` (`offsetAt` を差し替えて)                                                                                                                                                                                                                                                                                                                                                                                    |
+| ATP  | ローカルの日時と日付のみ、解釈できない形式 (オフセット付き、小数秒、区切りの省略、4 桁でない年)、範囲外の項目、夏時間で曖昧 (早いほう)、存在しない時刻で `UsageException` (`offsetAt` を差し替えて)                                                                                                                                                                                                                                                                                                                                    |
 | SVA  | add 新規/置換/発火後の新規、`Unavailable` で副作用なし、置換の呼び出し順序 (`replace` → 予約の追加 → 旧 Tag の予約の削除 → `completeRemoval`)、3.5 の各段階の失敗状態 (段階 1 の失敗、段階 2 の拒否で `abortReplacement`、段階 3 の失敗、段階 4 の失敗)、Tag の重複の再生成                                                                                                                                                                                                                                                            |
 | SVP  | 止まった保留を次の add と reRegisterAll が先に処理し (置換後の Tag が OS に既にあれば追加しない。置換後の `at` が `now` 以前なら追加せず、旧行へ戻さずに完了する。`at == now` も含む)、cancel が保留の処理 → 対象の読み直し → 予約の削除 → 行の削除の順で動くこと (再開で `abortReplacement` が走っても、戻った旧行の Tag の予約を削除する)、再開の各段階 (P2 / P3 / P4) の失敗                                                                                                                                                        |
 | SVX  | cancel の予約の削除 → 対応表の削除の順序と `NotFound`、発火済みでも成功すること、各段階の失敗、`Unavailable` でも通知可否の確認を呼ばないこと                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -399,3 +398,4 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | 2026-11-29 | 1.5.1   | Follow specifications-schedule v1.7.0 (the check of option values is in implementation-index 4.2)                                |
 | 2026-11-30 | 1.6.0   | Fix input and storage edge cases: offset `--at` range, list separators, completed `completeRemoval`, corrupt values, open errors |
 | 2026-12-01 | 1.7.0   | add opens the store only on first use, so an unavailable add creates no store file (4.1); follow specifications-schedule v1.8.0  |
+| 2026-12-01 | 2.0.0   | parseAt takes local date-times only and rejects offsets (3.2, 5); follow specifications-schedule v2.0.0                          |

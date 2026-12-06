@@ -21,14 +21,14 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target                                       | Scenarios | Cases | Status  |
-| ------------------------------------------------- | --------- | ----- | ------- |
-| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done    |
-| T-14: SchedulingService: 保留の再開 (SVP)         | 13        | 34    | pending |
-| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | pending |
-| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending |
-| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done    |
-| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending |
+| Test Target                                       | Scenarios | Cases | Status      |
+| ------------------------------------------------- | --------- | ----- | ----------- |
+| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done        |
+| T-14: SchedulingService: 保留の再開 (SVP)         | 14        | 38    | in progress |
+| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | pending     |
+| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending     |
+| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done        |
+| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending     |
 
 <!-- Status may be: pending | in progress | done -->
 
@@ -372,39 +372,39 @@ version: 1.0.0
 
 #### T-14-01: Given: 段階 2 の前で止まった保留 (P2) があり、別のキーで add する (SCH-R-036, DR-07 再開)
 
-- [ ] **T-14-01-01**: 置換後の予約が OS に追加される
+- [x] **T-14-01-01**: 置換後の予約が OS に追加される
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態, When `b2`/`a2` で `add` する
   - Expected: Then `scheduler.add` が tag `PND`、group `kallr`、at `2026-11-22T13:00:00+09:00`、title `再開後` で呼ばれる
 
-- [ ] **T-14-01-02**: 置換前の予約が OS から削除される
+- [x] **T-14-01-02**: 置換前の予約が OS から削除される
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態, When `b2`/`a2` で `add` する
   - Expected: Then `scheduler.remove('OLD', 'kallr')` が呼ばれる
 
-- [ ] **T-14-01-03**: 保留が完了して残らない
+- [x] **T-14-01-03**: 保留が完了して残らない
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態, When `b2`/`a2` で `add` する
   - Expected: Then `table.pendingRemovals()` が空で、`table.get('b1','a1')` が tag `PND` の MappingRecord を返す
 
-- [ ] **T-14-01-04**: 保留の処理が、add の分類と追加より先である
+- [x] **T-14-01-04**: 保留の処理が、add の分類と追加より先である
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態, When `b2`/`a2` で `add` する
   - Expected: Then 呼び出し順が `scheduler.add(PND)` → `scheduler.remove(OLD)` → `table.completeRemoval` → `scheduler.add(ADD1)` である
 
 #### T-14-02: Given: 段階 3 の前で止まった保留 (P3。両方が残る) があり、別のキーで add する (SCH-R-036, DR-07 再開)
 
-- [ ] **T-14-02-01**: 置換後の Tag が予約一覧に既にあるので追加しない
+- [x] **T-14-02-01**: 置換後の Tag が予約一覧に既にあるので追加しない
   - Target: `SchedulingService.add`
   - Scenario: Given P3 の状態, When `b2`/`a2` で `add` する
   - Expected: Then tag `PND` での `scheduler.add` が 1 回も呼ばれない
 
-- [ ] **T-14-02-02**: 置換前の予約が OS から削除される
+- [x] **T-14-02-02**: 置換前の予約が OS から削除される
   - Target: `SchedulingService.add`
   - Scenario: Given P3 の状態, When `b2`/`a2` で `add` する
   - Expected: Then `scheduler.remove('OLD', 'kallr')` が呼ばれる
 
-- [ ] **T-14-02-03**: 保留が完了して残らない
+- [x] **T-14-02-03**: 保留が完了して残らない
   - Target: `SchedulingService.add`
   - Scenario: Given P3 の状態, When `b2`/`a2` で `add` する
   - Expected: Then `table.pendingRemovals()` が空である
@@ -571,6 +571,30 @@ version: 1.0.0
   - Target: `SchedulingService.cancel`
   - Scenario: Given 同上, When `cancel('b1','a1')` を呼ぶ
   - Expected: Then `table.get('b1','a1')` が null を返す
+
+#### T-14-14: Given: 保留が複数ある (どちらも P2。b1/a1 は OLD1 → PND1、b3/a3 は OLD3 → PND3)。別のキーで add する (SCH-R-036, implementation-schedule 保留の再開 手順 2)
+
+> `table.pendingRemovals()` が返す順に、1 行ずつ段階 2 から段階 4 まで終える。PND1 と PND3 の at は now より後とする。
+
+- [ ] **T-14-14-01**: 2 件の置換後の予約が OS に追加される
+  - Target: `SchedulingService.add`
+  - Scenario: Given 保留が 2 件 (P2), When `b2`/`a2` で `add` する
+  - Expected: Then `scheduler.list('kallr')` が `PND1` と `PND3` を含む
+
+- [ ] **T-14-14-02**: 2 件の置換前の予約が OS から削除される
+  - Target: `SchedulingService.add`
+  - Scenario: Given 保留が 2 件 (P2), When `b2`/`a2` で `add` する
+  - Expected: Then `scheduler.list('kallr')` が `OLD1` と `OLD3` を含まない
+
+- [ ] **T-14-14-03**: 2 件とも完了して保留が残らない
+  - Target: `SchedulingService.add`
+  - Scenario: Given 保留が 2 件 (P2), When `b2`/`a2` で `add` する
+  - Expected: Then `table.pendingRemovals()` が空である
+
+- [ ] **T-14-14-04**: 保留を 1 行ずつ、`pendingRemovals` の順に終えてから add の追加に進む
+  - Target: `SchedulingService.add`
+  - Scenario: Given 保留が 2 件 (P2。`pendingRemovals()` の順は b1/a1、b3/a3), When `b2`/`a2` で `add` する
+  - Expected: Then 呼び出し順が `scheduler.add('PND1')` → `scheduler.remove('OLD1')` → `table.completeRemoval` → `scheduler.add('PND3')` → `scheduler.remove('OLD3')` → `table.completeRemoval` → `scheduler.add('ADD1')` である
 
 ---
 
@@ -1194,6 +1218,7 @@ version: 1.0.0
 | 3.5 段階 4 の完了 (失敗状態ではない)                           | T-07-02-01〜05                                 |
 | 3.5 段階 3 の後・段階 4 の前 (置換後の予約だけが残る)          | T-14-03-01〜02                                 |
 | 3.5 再開時の置換後の時刻が過去                                 | T-14-09-01〜04, T-14-10-01〜02, T-14-11-01     |
+| SCH-R-036 (保留が複数あるときの再開。1 行ずつ順に終える)       | T-14-14-01〜04                                 |
 | IDX-R-001 (add の最初に通知可否の確認)                         | T-07-05-01〜04                                 |
 | IDX-R-002 / IDX-R-003 (分類と Tag の生成)                      | T-07-01-01, T-07-02-01, T-07-04-01, T-07-09-01 |
 | IDX-R-004 (新規は追加してから対応表)                           | T-07-01-04                                     |
@@ -1206,7 +1231,7 @@ version: 1.0.0
 | Test Target                                 | Normal     | Error     | Edge     | Result |
 | ------------------------------------------- | ---------- | --------- | -------- | ------ |
 | T-07: SchedulingService.add: 新規・置換     | Normal: 15 | Error: 32 | Edge: 7  | [OK]   |
-| T-14: SchedulingService: 保留の再開         | Normal: 14 | Error: 9  | Edge: 11 | [OK]   |
+| T-14: SchedulingService: 保留の再開         | Normal: 14 | Error: 9  | Edge: 15 | [OK]   |
 | T-15: SchedulingService.cancel              | Normal: 3  | Error: 9  | Edge: 5  | [OK]   |
 | T-16: SchedulingService.list                | Normal: 8  | Error: 2  | Edge: 5  | [OK]   |
 | T-17: SchedulingService.reRegisterAll       | Normal: 9  | Error: 6  | Edge: 8  | [OK]   |

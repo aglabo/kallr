@@ -27,6 +27,7 @@ Issue #19 の PoC-W (W1〜W5、W7) を、未パッケージ + HKCU 登録の配�
 | `TAL` | `allocateTag`                                                                       |
 | `SVA` | `SchedulingService.add` (新規・置換)                                                |
 | `SVL` | `SchedulingService.list`                                                            |
+| `SVP` | `SchedulingService` の保留の再開 (add / cancel / reRegisterAll)                     |
 | `AVL` | `evaluateAvailability`                                                              |
 | `MNE` | `MockNotificationEnvironment` (`check` / `register` / `unregister`)                 |
 | `NSV` | `notificationSettingFromValue`                                                      |

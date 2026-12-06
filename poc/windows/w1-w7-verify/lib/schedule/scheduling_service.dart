@@ -43,6 +43,9 @@ final class SchedulingService {
   ///
   /// Throws [UnavailableException] before any side effect when notifications cannot be shown.
   ///
+  /// After that check, [add] first resumes the pending replacements of the table, and only
+  /// then looks up the key and registers the requested notification.
+  ///
   /// When the key already has a toast in the scheduler, the toast is replaced in four stages
   /// (table.replace, scheduler.add, scheduler.remove, table.completeRemoval).
   /// When the OS rejects stage 2 (ScheduleException), stage 1 is aborted and the error is rethrown;
@@ -56,6 +59,7 @@ final class SchedulingService {
   }) {
     final availability = _env.check(aumid);
     if (!availability.ok) throw UnavailableException(availability);
+    _resumePending();
     final current = _table.get(batchId, alarmId);
     final toasts = _scheduler.list(kGroup);
     final registeredAt = _clock.now();
@@ -93,32 +97,30 @@ final class SchedulingService {
     return record;
   }
 
-  /// Cancels the notification of ([batchId], [alarmId]).
-  ///
-  /// Provisional stub: does nothing. The real implementation is task T-14 / T-15.
-  void cancel({required String batchId, required String alarmId}) {}
+  /// Resumes the pending replacements of the table, oldest first, from stage 2: adds the
+  /// replacing toast unless it is already scheduled, removes the superseded one, then
+  /// completes the removal.
+  void _resumePending() {
+    for (final PendingRemoval(:queueId, :oldTag, :record)
+        in _table.pendingRemovals()) {
+      final scheduled = _scheduler.list(kGroup).any((t) => t.tag == record.tag);
+      if (!scheduled) {
+        _scheduler.add(
+          tag: record.tag,
+          group: kGroup,
+          at: record.at,
+          title: record.title,
+        );
+      }
+      _scheduler.remove(oldTag, kGroup);
+      _table.completeRemoval(queueId);
+    }
+  }
 
   /// Cancels the notification of ([batchId], [alarmId]).
   ///
   /// Provisional stub: does nothing. The real implementation is task T-14 / T-15.
   void cancel({required String batchId, required String alarmId}) {}
-
-  /// Cancels the notification of ([batchId], [alarmId]).
-  ///
-  /// Provisional stub: does nothing. The real implementation is task T-14 / T-15.
-  void cancel({required String batchId, required String alarmId}) {}
-
-  /// Registers the records of the mapping table again for [aumid] and reports the result.
-  ///
-  /// Provisional stub: registers nothing and returns a report whose lists are all empty.
-  /// The real implementation is task T-14 / T-17.
-  ReRegisterReport reRegisterAll({required String aumid}) =>
-      const ReRegisterReport(
-        registered: [],
-        failed: [],
-        skippedPast: [],
-        alreadyPresent: [],
-      );
 
   /// Returns the merged view of the mapping table and the OS schedule.
   ///

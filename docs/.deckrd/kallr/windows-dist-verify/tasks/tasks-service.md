@@ -411,12 +411,12 @@ version: 1.0.0
 
 #### T-14-03: Given: 段階 4 の前で止まった保留 (P4。置換後の予約だけが残る) があり、別のキーで add する (SCH-R-036, SCH-R-030, DR-07 再開)
 
-- [ ] **T-14-03-01**: 置換前の予約が既に無くても例外を投げない
+- [x] **T-14-03-01**: 置換前の予約が既に無くても例外を投げない
   - Target: `SchedulingService.add`
   - Scenario: Given P4 の状態 (`scheduler.remove('OLD')` が false を返す), When `b2`/`a2` で `add` する
   - Expected: Then 例外を投げずに `MappingRecord` を返す
 
-- [ ] **T-14-03-02**: 保留が完了して残らない
+- [x] **T-14-03-02**: 保留が完了して残らない
   - Target: `SchedulingService.add`
   - Scenario: Given P4 の状態, When `b2`/`a2` で `add` する
   - Expected: Then `table.completeRemoval` が呼ばれ、`table.pendingRemovals()` が空である

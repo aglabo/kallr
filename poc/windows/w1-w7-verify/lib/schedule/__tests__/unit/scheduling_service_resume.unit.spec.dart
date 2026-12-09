@@ -92,7 +92,10 @@ class _Fixture {
   ///
   /// With [pndScheduled] the replacing toast `PND` is also scheduled: the state P3,
   /// where the replacement stopped before stage 3 and both toasts remain.
-  _Fixture({bool pndScheduled = false}) {
+  ///
+  /// With [pndScheduled] and without [oldScheduled] only `PND` is scheduled: the state P4,
+  /// where the replacement stopped before stage 4 and the superseded toast is already gone.
+  _Fixture({bool pndScheduled = false, bool oldScheduled = true}) {
     scheduler = _TagLoggingScheduler(log);
     table = FakeMappingTable(log);
     service = SchedulingService(
@@ -105,7 +108,9 @@ class _Fixture {
     );
     table.put(_oldRecord);
     table.replace(_pndRecord);
-    scheduler.seed(ScheduledToast(tag: _old, group: 'kallr', at: _oldAt));
+    if (oldScheduled) {
+      scheduler.seed(ScheduledToast(tag: _old, group: 'kallr', at: _oldAt));
+    }
     if (pndScheduled) {
       scheduler.seed(ScheduledToast(tag: _pnd, group: 'kallr', at: _pndAt));
     }
@@ -210,6 +215,23 @@ void main() {
           expect(f.table.pendingRemovals(), isEmpty);
           // The replacing record is now the current one.
           expect(f.table.get('b1', 'a1')?.tag, _pnd);
+        });
+
+        test(
+          '[Normal] T-WDV-SVP-08: 段階 4 の前で止まった保留は置換前の予約が既に無くても例外なく add の記録を返す',
+          () {
+            final f = _Fixture(pndScheduled: true, oldScheduled: false);
+            expect(f.add, returnsNormally);
+            // The superseded toast is still asked to be removed, though the OS reports it gone.
+            expect(f.log, contains('scheduler.remove($_old)'));
+            expect(f.table.get('b2', 'a2')?.tag, _add1);
+          },
+        );
+
+        test('[Normal] T-WDV-SVP-09: 段階 4 の前で止まった保留は完了して残らない', () {
+          final f = _Fixture(pndScheduled: true, oldScheduled: false)..add();
+          expect(f.log, contains('table.completeRemoval'));
+          expect(f.table.pendingRemovals(), isEmpty);
         });
       });
     });

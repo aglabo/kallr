@@ -42,7 +42,7 @@ jobs:
     name: Ghalint
     permissions:
       contents: read
-    uses: aglabo/ci-platform/.github/workflows/ru-qa-ghalint.yml@v0.9.3
+    uses: aglabo/ci-platform/.github/workflows/ru-qa-ghalint.yml@v0.9.4
 
   actions-lock:
     name: Actions Lock

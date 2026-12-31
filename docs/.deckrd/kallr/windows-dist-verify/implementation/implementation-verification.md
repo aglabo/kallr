@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Verification)"
 based-on: specifications-verification.md v1.0.3
 status: Draft
-version: 1.0.3
+version: 1.0.4
 created: "2026-11-22"
 ---
 
@@ -40,9 +40,15 @@ Future<void> main(List<String> args) async {
       permissionProbe: WinPermissionProbe(),
       clock: SystemClock(),
       random: SecureRandomSource(),
-      openStore: SqliteStore.open));
+      openStore: (path) {
+        final store = SqliteStore.open(path);
+        return (table: store, machineId: store);
+      }));
 }
 ```
+
+`openStore` は `SqliteStoreFactory` の形で渡す。`SqliteStore` は `MappingTable` と `MachineIdProvider` の両方を実装するので、
+開いた 1 つのインスタンスを両方のフィールドに入れて返す。
 
 `schedulerFor` は `--aumid` の値を受けて `ToastScheduler` を作る。
 `run()` は、`parseArgs` が `trim()` した値を渡す。AUMID の正規化と検査は、上層の各メソッドも行う (implementation-index.md §3.3)。
@@ -111,3 +117,4 @@ CLI は `parseArgs` が先に `trim()` するため、CLI 経由では確かめ�
 | 2026-11-22 | 1.0.1   | Follow specifications-verification v1.0.3 (DR-08 citation)                                                  |
 | 2026-11-22 | 1.0.2   | Add the manual check of the NotificationEnvironment normalization (4); fix the note on the AUMID check in 3 |
 | 2026-11-22 | 1.0.3   | The manual check of the normalization runs last, after the automated test with a Mock registry              |
+| 2026-12-01 | 1.0.4   | Fix the sample of `bin/kallr_verify.dart`: `openStore` returns the `(table, machineId)` record (3)          |

@@ -1,7 +1,7 @@
 // src: configs/commitlint.config.mjs
 // @(#) : commitlint basic configuration
 //
-// Copyright (c) 2025- atsushifx <http://github.com/atsushifx>
+// Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 //
 // This software is released under the MIT License.
 // https://opensource.org/licenses/MIT
@@ -32,6 +32,7 @@ const BaseConfig = {
       'refactor', // Code change without fixing a bug or adding a feature
       'perf', // Performance improvement
       'ci', // CI/CD related change
+      'revert', // for revert commit
 
       // === Custom additions ===
       'config', // (custom) For configuration changes

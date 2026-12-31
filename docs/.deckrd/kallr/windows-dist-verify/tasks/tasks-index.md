@@ -2,7 +2,7 @@
 title: "Implementation Tasks (Index): Windows Distribution Verify"
 module: kallr/windows-dist-verify
 status: Active
-version: 1.17.0
+version: 1.17.1
 created: "2026-11-22 00:00:00"
 source: specifications-index.md
 ---
@@ -35,7 +35,9 @@ source: specifications-index.md
 | T-19        | SQA      | tasks-schedule.md    |        12 |    17 |
 | T-20        | NSV      | tasks-environment.md |         3 |     8 |
 | T-21        | ERR      | tasks-environment.md |         2 |     2 |
-| 合計        |          |                      |           |   691 |
+| T-22        | NEV      | tasks-environment.md |         1 |     2 |
+| T-23        | NEV      | tasks-environment.md |         1 |     3 |
+| 合計        |          |                      |           |   696 |
 
 テスト ID (`T-WDV-<略語>-NN`) は、bdd-coder が実装するときに採番する。
 
@@ -145,7 +147,7 @@ source: specifications-index.md
 - [tasks-tag.md](./tasks-tag.md): T-01〜T-03
 - [tasks-schedule.md](./tasks-schedule.md): T-04〜T-06、T-19
 - [tasks-service.md](./tasks-service.md): T-07、T-14〜T-18
-- [tasks-environment.md](./tasks-environment.md): T-08〜T-09、T-13、T-20〜T-21
+- [tasks-environment.md](./tasks-environment.md): T-08〜T-09、T-13、T-20〜T-23
 - [tasks-cli.md](./tasks-cli.md): T-10〜T-12
 
 ## Change History
@@ -172,3 +174,4 @@ source: specifications-index.md
 | 2026-12-01 | 1.15.0  | T-04: replace the offset acceptance cases with rejection cases T-04-19, and add the format rejection cases T-04-20 to T-04-25 (specifications-schedule v2.0.0)               |
 | 2026-12-06 | 1.16.0  | Add T-14-14 (4 cases): several pending replacements are resumed one row at a time in `pendingRemovals` order (SCH-R-036)                                                     |
 | 2026-12-31 | 1.17.0  | Add T-14-05-03 and 04: reRegisterAll resumes before it lists the schedule and keeps the replacing toast (SCH-R-036)                                                          |
+| 2027-01-01 | 1.17.1  | Add T-22 and T-23 (NEV, gaps found by checklist-builder; 5 cases) to the Task Summary and the Files list                                                                     |

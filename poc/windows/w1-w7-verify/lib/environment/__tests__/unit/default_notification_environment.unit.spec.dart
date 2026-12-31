@@ -200,6 +200,60 @@ void main() {
         });
       });
 
+      group('Given: displayName が空文字', () {
+        group('When: register を呼ぶ', () {
+          group('Then: [T-23-01] - UsageException を投げ書き込まない', () {
+            test('[Edge] T-WDV-NEV-17: UsageException を投げ書き込まない', () {
+              expect(
+                () => environment.register('app.x', ''),
+                _throwsUsageException,
+              );
+
+              expect(registry.writeArgs, isEmpty);
+            });
+          });
+        });
+      });
+
+      group('Given: aumid が登録されている', () {
+        group('When: 別の displayName で register を呼ぶ', () {
+          group('Then: [T-23-01] - DisplayName を上書きする', () {
+            test('[Normal] T-WDV-NEV-18: DisplayName を新しい値に上書きする', () {
+              environment.register('app.x', _newDisplayName);
+
+              expect(registry.readDisplayName('app.x'), _newDisplayName);
+            });
+          });
+        });
+      });
+
+      group('Given: registry.write が失敗する', () {
+        group('When: register を呼ぶ', () {
+          group('Then: [T-23-01] - RegistryException を伝播する', () {
+            test(
+              '[Error] T-WDV-NEV-19: win32Code を保った RegistryException を投げる',
+              () {
+                registry.writeError = const RegistryException(
+                  'access denied',
+                  win32Code: 5,
+                );
+
+                expect(
+                  () => environment.register('app.x', _displayName),
+                  throwsA(
+                    isA<RegistryException>().having(
+                      (e) => e.win32Code,
+                      'win32Code',
+                      5,
+                    ),
+                  ),
+                );
+              },
+            );
+          });
+        });
+      });
+
       group('Given: aumid が登録されていない', () {
         group('When: unregister を呼ぶ', () {
           group('Then: [T-22-01] - NotFoundException を投げる', () {

@@ -29,6 +29,9 @@ class FakeAumidRegistry implements AumidRegistry {
   /// Failure thrown by [readDisplayName]; null to answer from the entries.
   Exception? readDisplayNameError;
 
+  /// Failure thrown by [write]; null to store the entry.
+  Exception? writeError;
+
   /// AUMIDs passed to [exists], in call order.
   final List<String> existsArgs = [];
 
@@ -58,6 +61,7 @@ class FakeAumidRegistry implements AumidRegistry {
   @override
   void write(String aumid, String displayName) {
     writeArgs.add(aumid);
+    if (writeError case final error?) throw error;
     _entries[aumid] = displayName;
   }
 

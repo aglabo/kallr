@@ -7,7 +7,9 @@
 // https://opensource.org/licenses/MIT
 
 import '../environment/notification_environment.dart';
+import '../environment/require_aumid.dart';
 import '../errors.dart';
+import '../ids.dart';
 import '../models.dart';
 import '../store/mapping_table.dart';
 import '../tag/providers.dart';
@@ -41,9 +43,12 @@ final class SchedulingService {
 
   /// Registers a notification for ([batchId], [alarmId]) at [at] and returns its record.
   ///
-  /// Throws [UnavailableException] before any side effect when notifications cannot be shown.
+  /// [batchId], [alarmId] and [aumid] are trimmed, and the trimmed values are used.
   ///
-  /// After that check, [add] first resumes the pending replacements of the table, and only
+  /// Throws [UsageException] when one of them is empty after that, and then
+  /// [UnavailableException] when notifications cannot be shown; both before any side effect.
+  ///
+  /// After these checks, [add] first resumes the pending replacements of the table, and only
   /// then looks up the key and registers the requested notification.
   ///
   /// When the key already has a toast in the scheduler, the toast is replaced in four stages
@@ -57,7 +62,9 @@ final class SchedulingService {
     required String title,
     required String aumid,
   }) {
-    final availability = _env.check(aumid);
+    batchId = _requireId(batchId, 'batchId');
+    alarmId = _requireId(alarmId, 'alarmId');
+    final availability = _env.check(requireAumid(aumid));
     if (!availability.ok) throw UnavailableException(availability);
     _resumePending();
     final current = _table.get(batchId, alarmId);
@@ -97,6 +104,15 @@ final class SchedulingService {
     return record;
   }
 
+  /// Returns the normalized [raw].
+  ///
+  /// Throws [UsageException] naming the argument [name] when it is empty.
+  String _requireId(String raw, String name) {
+    final id = normalizeId(raw);
+    if (id.isEmpty) throw UsageException('$name must not be empty');
+    return id;
+  }
+
   /// Tells whether the time of [record] is [now] or earlier, so it must not be added.
   bool _isDue(MappingRecord record, DateTime now) => !record.at.isAfter(now);
 
@@ -133,14 +149,21 @@ final class SchedulingService {
 
   /// Cancels the notification of ([batchId], [alarmId]).
   ///
+  /// [batchId] and [alarmId] are trimmed, and the trimmed values are used.
+  ///
   /// Resumes the pending replacements of the table first, then reads the record again,
   /// because an aborted replacement restores the superseded Tag. It then removes the toast
   /// and the table record. A toast that is already gone is not an error. When the removal
   /// of the toast throws, the record is kept and the error is passed on.
   ///
+  /// Throws [UsageException] before any side effect when [batchId] or [alarmId] is empty
+  /// after trimming.
+  ///
   /// Throws [NotFoundException] when the table has no record for the key, before the
   /// resume (nothing is changed) or after it.
   void cancel({required String batchId, required String alarmId}) {
+    batchId = _requireId(batchId, 'batchId');
+    alarmId = _requireId(alarmId, 'alarmId');
     MappingRecord find() =>
         _table.get(batchId, alarmId) ??
         (throw NotFoundException('no notification for $batchId/$alarmId'));
@@ -192,9 +215,12 @@ final class SchedulingService {
   /// with the reason instead, and the run continues with the remaining records. Any other
   /// error of an addition is not caught. These additions do not change the mapping table.
   ///
-  /// Throws [UnavailableException] before any side effect when notifications cannot be shown.
+  /// [aumid] is trimmed.
+  ///
+  /// Throws [UsageException] when [aumid] is empty after trimming, and
+  /// [UnavailableException] when notifications cannot be shown; both before any side effect.
   ReRegisterReport reRegisterAll({required String aumid}) {
-    final availability = _env.check(aumid);
+    final availability = _env.check(requireAumid(aumid));
     if (!availability.ok) throw UnavailableException(availability);
     _resumePending();
     final scheduledTags = {for (final t in _scheduler.list(kGroup)) t.tag};

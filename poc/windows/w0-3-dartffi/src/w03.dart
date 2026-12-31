@@ -1,5 +1,5 @@
 // PoC-W0-3 (run: dart run src/w03.dart <command>): the W0-1 operations (add / list / cancel / show / register-reg) from Dart FFI.
-// No WinRT binding package is used: the WinRT COM vtables are called by hand through dart:ffi.
+// No WinRT binding package is used: each WinRT COM method is called by hand through its vtable with dart:ffi.
 // Usage:
 //   add  --at <datetime> --title <text> [--aumid <id>] [--batch B] [--alarm A]
 //   show [--aumid <id>]
@@ -91,8 +91,8 @@ String readHstr(int h) {
 
 // ---- COM vtable calls ------------------------------------------------------
 Pointer<NativeFunction<T>> _slot<T extends Function>(Pointer obj, int index) {
-  final vtbl = obj.cast<Pointer<Pointer>>().value;
-  return vtbl[index].cast<NativeFunction<T>>();
+  final vtable = obj.cast<Pointer<Pointer>>().value;
+  return vtable[index].cast<NativeFunction<T>>();
 }
 
 int release(Pointer obj) => _slot<Uint32 Function(Pointer)>(obj, 2)

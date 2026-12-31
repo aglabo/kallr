@@ -28,7 +28,7 @@ version: 1.0.0
 | T-15: SchedulingService.cancel (SVX)              | 7         | 17    | done    |
 | T-16: SchedulingService.list (SVL)                | 10        | 15    | pending |
 | T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done    |
-| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending |
+| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | done    |
 
 <!-- Status may be: pending | in progress | done -->
 
@@ -973,47 +973,47 @@ version: 1.0.0
 
 #### T-18-01: Given: add の batchId の前後に空白がある (契約。仕様 3.3)
 
-- [ ] **T-18-01-01**: 返り値の batchId は前後の空白を削除した値になる
+- [x] **T-18-01-01**: 返り値の batchId は前後の空白を削除した値になる
   - Target: `SchedulingService.add`
   - Scenario: Given `batchId` が `" b1 "`、`alarmId` が `a1`, When `add` を呼ぶ
   - Expected: Then 返り値の `batchId` が `b1` である
 
-- [ ] **T-18-01-02**: 対応表は前後の空白を削除したキーで保存される
+- [x] **T-18-01-02**: 対応表は前後の空白を削除したキーで保存される
   - Target: `SchedulingService.add`
   - Scenario: Given `batchId` が `" b1 "`、`alarmId` が `a1`, When `add` を呼ぶ
   - Expected: Then `table.get('b1','a1')` が項目を返す
 
 #### T-18-02: Given: add の alarmId の前後に空白がある (契約。仕様 3.3)
 
-- [ ] **T-18-02-01**: 返り値の alarmId は前後の空白を削除した値になる
+- [x] **T-18-02-01**: 返り値の alarmId は前後の空白を削除した値になる
   - Target: `SchedulingService.add`
   - Scenario: Given `batchId` が `b1`、`alarmId` が `" a1 "`, When `add` を呼ぶ
   - Expected: Then 返り値の `alarmId` が `a1` である
 
 #### T-18-03: Given: cancel の batchId の前後に空白がある (契約。仕様 3.3)
 
-- [ ] **T-18-03-01**: 前後の空白を削除したキーの項目を取り消す
+- [x] **T-18-03-01**: 前後の空白を削除したキーの項目を取り消す
   - Target: `SchedulingService.cancel`
   - Scenario: Given 対応表と予約一覧に `b1`/`a1` の項目と予約があり、`batchId` が `" b1 "`, When `cancel` を呼ぶ
   - Expected: Then `table.get('b1','a1')` が null になり、予約一覧から該当の予約が消える
 
 #### T-18-04: Given: cancel の alarmId の前後に空白がある (契約。仕様 3.3)
 
-- [ ] **T-18-04-01**: 前後の空白を削除したキーの項目を取り消す
+- [x] **T-18-04-01**: 前後の空白を削除したキーの項目を取り消す
   - Target: `SchedulingService.cancel`
   - Scenario: Given 対応表と予約一覧に `b1`/`a1` の項目と予約があり、`alarmId` が `" a1 "`, When `cancel` を呼ぶ
   - Expected: Then `table.get('b1','a1')` が null になり、予約一覧から該当の予約が消える
 
 #### T-18-05: Given: add の aumid の前後に空白がある (契約。specifications-index 3.1)
 
-- [ ] **T-18-05-01**: 前後の空白を削除した aumid で通知可否の確認をする
+- [x] **T-18-05-01**: 前後の空白を削除した aumid で通知可否の確認をする
   - Target: `SchedulingService.add`
   - Scenario: Given `aumid` が `" Kallr.Test "`、ほかは有効な値, When `add` を呼ぶ
   - Expected: Then `env.check` が `Kallr.Test` で呼ばれる
 
 #### T-18-06: Given: reRegisterAll の aumid の前後に空白がある (契約。specifications-index 3.1)
 
-- [ ] **T-18-06-01**: 前後の空白を削除した aumid で通知可否の確認をする
+- [x] **T-18-06-01**: 前後の空白を削除した aumid で通知可否の確認をする
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `aumid` が `" Kallr.Test "`, When `reRegisterAll` を呼ぶ
   - Expected: Then `env.check` が `Kallr.Test` で呼ばれる
@@ -1022,85 +1022,85 @@ version: 1.0.0
 
 #### T-18-07: Given: add の batchId が空文字 (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
 
-- [ ] **T-18-07-01**: `UsageException` を投げる
+- [x] **T-18-07-01**: `UsageException` を投げる
   - Target: `SchedulingService.add`
   - Scenario: Given `batchId` が `""`、ほかは有効な値, When `add` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-18-07-02**: `env.check` を呼ばない
+- [x] **T-18-07-02**: `env.check` を呼ばない
   - Target: `SchedulingService.add`
   - Scenario: Given `batchId` が `""`、呼び出しを記録する Fake `env`, When `add` を呼ぶ
   - Expected: Then `env.check` が 1 度も呼ばれない
 
-- [ ] **T-18-07-03**: `table` と `scheduler` に触れない
+- [x] **T-18-07-03**: `table` と `scheduler` に触れない
   - Target: `SchedulingService.add`
   - Scenario: Given `batchId` が `""`, When `add` を呼ぶ
   - Expected: Then `table` と `scheduler` の呼び出し記録が空である
 
 #### T-18-08: Given: add の alarmId が空文字 (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
 
-- [ ] **T-18-08-01**: `UsageException` を投げる
+- [x] **T-18-08-01**: `UsageException` を投げる
   - Target: `SchedulingService.add`
   - Scenario: Given `alarmId` が `""`、ほかは有効な値, When `add` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-18-09: Given: add の batchId が空白だけ (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
 
-- [ ] **T-18-09-01**: `UsageException` を投げる
+- [x] **T-18-09-01**: `UsageException` を投げる
   - Target: `SchedulingService.add`
   - Scenario: Given `batchId` が `"   "`、ほかは有効な値, When `add` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-18-10: Given: add の alarmId が空白だけ (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
 
-- [ ] **T-18-10-01**: `UsageException` を投げる
+- [x] **T-18-10-01**: `UsageException` を投げる
   - Target: `SchedulingService.add`
   - Scenario: Given `alarmId` が `"   "`、ほかは有効な値, When `add` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-18-11: Given: cancel の batchId が空文字 (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
 
-- [ ] **T-18-11-01**: `UsageException` を投げる
+- [x] **T-18-11-01**: `UsageException` を投げる
   - Target: `SchedulingService.cancel`
   - Scenario: Given `batchId` が `""`, When `cancel` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [ ] **T-18-11-02**: `table` に触れない
+- [x] **T-18-11-02**: `table` に触れない
   - Target: `SchedulingService.cancel`
   - Scenario: Given `batchId` が `""`, When `cancel` を呼ぶ
   - Expected: Then `table` の呼び出し記録が空で、`NotFoundException` ではない
 
 #### T-18-12: Given: cancel の alarmId が空文字 (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
 
-- [ ] **T-18-12-01**: `UsageException` を投げる
+- [x] **T-18-12-01**: `UsageException` を投げる
   - Target: `SchedulingService.cancel`
   - Scenario: Given `alarmId` が `""`, When `cancel` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-18-13: Given: cancel の batchId が空白だけ (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
 
-- [ ] **T-18-13-01**: `UsageException` を投げる
+- [x] **T-18-13-01**: `UsageException` を投げる
   - Target: `SchedulingService.cancel`
   - Scenario: Given `batchId` が `"   "`, When `cancel` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-18-14: Given: cancel の alarmId が空白だけ (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
 
-- [ ] **T-18-14-01**: `UsageException` を投げる
+- [x] **T-18-14-01**: `UsageException` を投げる
   - Target: `SchedulingService.cancel`
   - Scenario: Given `alarmId` が `"   "`, When `cancel` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-18-15: Given: add の aumid が空白だけ (契約。specifications-index 3.1)
 
-- [ ] **T-18-15-01**: `UsageException` を投げ、`env.check` を呼ばない
+- [x] **T-18-15-01**: `UsageException` を投げ、`env.check` を呼ばない
   - Target: `SchedulingService.add`
   - Scenario: Given `aumid` が `"   "`、ほかは有効な値, When `add` を呼ぶ
   - Expected: Then `UsageException` を投げ、`env.check` が 1 度も呼ばれない
 
 #### T-18-16: Given: reRegisterAll の aumid が空白だけ (契約。specifications-index 3.1)
 
-- [ ] **T-18-16-01**: `UsageException` を投げ、何も登録しない
+- [x] **T-18-16-01**: `UsageException` を投げ、何も登録しない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `aumid` が `"   "`, When `reRegisterAll` を呼ぶ
   - Expected: Then `UsageException` を投げ、`scheduler` の呼び出し記録が空である
@@ -1109,7 +1109,7 @@ version: 1.0.0
 
 #### T-18-17: Given: 対応表に `b1`/`a1` があり、前後に空白のある `" b1 "` で add する (契約。仕様 3.3)
 
-- [ ] **T-18-17-01**: 空白を削除した同じキーなので、新規ではなく置換として扱う
+- [x] **T-18-17-01**: 空白を削除した同じキーなので、新規ではなく置換として扱う
   - Target: `SchedulingService.add`
   - Scenario: Given 対応表と予約一覧に `b1`/`a1` の項目と予約があり、`batchId` が `" b1 "`, When `add` を呼ぶ
   - Expected: Then 置換の手順になり、`scheduler.add` の後に `scheduler.remove(OLD)` が呼ばれる

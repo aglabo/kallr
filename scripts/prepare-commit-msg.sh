@@ -63,10 +63,9 @@ set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 readonly REPO_ROOT
 
-##
-# @description Script directory path
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly SCRIPT_DIR
+_AGLA_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/libs"
+# shellcheck source=libs/args.lib.sh disable=SC1091
+. "${_AGLA_LIB_DIR}/args.lib.sh"
 
 # ============================================================================
 # Script Configuration
@@ -122,7 +121,7 @@ Arguments:
 
 Options:
   --output FILE, -o FILE      Write commit message to FILE instead of stdout
-  --model MODEL               AI model name (default: gpt-6-luna)
+  --model MODEL               AI model name (default: ${DEFAULT_AI_MODEL})
                               Supported: gpt-*, o1-*, claude-*, haiku, sonnet, opus, fable,
                               copilot/<model>, <provider>/<model> (OpenCode)
   -h, --help                  Show this help message
@@ -145,67 +144,49 @@ EOF
 }
 
 ##
-# @description Parse command-line options and set configuration
+# @description Parse command-line arguments and set configuration
 # @arg $@ string Command-line arguments to parse
 # @option --output FILE|-o FILE Write commit message to FILE instead of stdout
-# @option --model MODEL Specify AI model name (default: gpt-6-luna)
-# @option -h|--help Display usage information
+# @option --model MODEL Specify AI model name
+# @option -h|--help Set OPTIONS[SHOW_HELP] (handled by the caller)
 # @arg $1 string When symlinked as a git hook: commit message file (used as output file)
 # @arg $2 string When symlinked as a git hook: message source (ignored)
 # @arg $3 string When symlinked as a git hook: commit SHA (ignored)
 # @example
-#   parse_options "$@"
-#   parse_options --model claude-sonnet-4-5 --output .git/COMMIT_EDITMSG
-#   parse_options .git/COMMIT_EDITMSG message   # git hook invocation
+#   _parse_args "$@"
+#   _parse_args --model claude-sonnet-4-5 --output .git/COMMIT_EDITMSG
+#   _parse_args .git/COMMIT_EDITMSG message   # git hook invocation
 # @exitcode 0 If parsing succeeds
 # @exitcode 1 If unknown option provided or required argument missing
 # @global OUTPUT_FILE
 # @global AI_MODEL
-parse_options() {
-  while [[ $# -gt 0 ]]; do
-    case $1 in
-      --output | -o)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --output requires an argument" >&2
-          exit 1
-        fi
-        OUTPUT_FILE="$2"
-        shift 2
-        ;;
-      --model)
-        if [[ -z ${2:-} ]]; then
-          echo "Error: --model requires an argument" >&2
-          exit 1
-        fi
-        AI_MODEL="$2"
-        shift 2
-        ;;
-      --help | -h)
-        display_help
-        exit 0
-        ;;
-      -*)
-        echo "Error: Unknown option: $1" >&2
-        exit 1
-        ;;
-      *)
-        # Git hook interface: $1 = commit message file, $2 = message source, $3 = SHA.
-        # Take the first positional as the output file, drop the remaining metadata.
-        if [[ -z $OUTPUT_FILE ]]; then
-          OUTPUT_FILE="$1"
-        fi
-        shift
-        ;;
-    esac
-  done
+_parse_args() {
+  args_init
+  args_value OUTPUT "" --output -o
+  args_value MODEL "$AI_MODEL" --model
+  # Git hook interface: $1 = commit message file, $2 = message source, $3 = SHA
+  args_positional HOOK_FILE HOOK_SOURCE HOOK_SHA
+  args_rest # extra arguments are ignored
+
+  if ! parse_args "$@"; then
+    echo "Error: ${ARGS_ERROR}" >&2
+    return 1
+  fi
+
+  # --output wins over the message file passed by git
+  OUTPUT_FILE="${OPTIONS[OUTPUT]:-${OPTIONS[HOOK_FILE]:-$OUTPUT_FILE}}"
+  AI_MODEL="${OPTIONS[MODEL]}"
 }
 
 ##
 # @description Check if an existing commit message is present in file
-# Filters out comment lines (starting with #) and empty lines, then checks for content
+# Filters out comment lines (starting with #) and empty lines, then checks for content.
+# Reading stops at git's scissors line (`# ` + 24 dashes + ` >8 ` + 24 dashes) written by
+# `git commit -v`: it and everything below it (the diff) are not part of the message.
+# Only the exact line cuts; a trailing CR (CRLF files) is ignored when matching.
 # @arg $1 string Path to commit message file
-# @return 0 If file exists and non-comment, non-empty content found
-# @return 1 If file not found, or only comments/empty lines found
+# @return 0 If file exists and non-comment, non-empty content found above the scissors line
+# @return 1 If file not found, or only comments/empty lines found above the scissors line
 # @example
 #   if has_existing_message ".git/COMMIT_EDITMSG"; then
 #     echo "Message already exists"
@@ -218,8 +199,12 @@ has_existing_message() {
     return 1
   fi
 
-  # Check for non-comment, non-empty lines
-  grep -vE '^\s*(#|$)' "$file" | grep -q '.'
+  awk -v cut="# ------------------------ >8 ------------------------" '
+    { sub(/\r$/, "") }
+    $0 == cut { exit }
+    $0 !~ /^[[:space:]]*(#|$)/ { found = 1 }
+    END { exit !found }
+  ' "$file"
 }
 
 ##
@@ -261,7 +246,7 @@ make_context_block() {
 # - All model names validated before array creation
 # - Unknown models exit with error
 #
-# @arg $1 string AI model name (default: gpt-6-luna)
+# @arg $1 string AI model name (default: ${DEFAULT_AI_MODEL})
 # @return 0 If model is supported and AI_COMMAND is set
 # @return 1 If model is unsupported
 # @global AI_COMMAND Array populated with (command arg1 arg2 ...)
@@ -306,13 +291,58 @@ get_model_command() {
 }
 
 ##
+# @description Print the lines from the first line matching $2 to the next line matching $3,
+#              without those two lines. A block whose closing line is missing is truncated,
+#              so nothing is printed for it
+# @arg $1 string Text to search
+# @arg $2 string Opening line (sed -E regex, without "/")
+# @arg $3 string Closing line (sed -E regex, without "/")
+# @stdout Lines between the two markers
+# @return 0 Always
+_block_between() {
+  local block
+  block=$(echo "$1" | sed -nE "/$2/,/$3/p")
+  if grep -qE "$3" <<< "${block##*$'\n'}"; then
+    sed '1d;$d' <<< "$block"
+  fi
+}
+
+##
+# @description Extract the commit message from an AI reply.
+#              Anything up to an echoed "===== END DIFF =====" line is skipped. The message is taken
+#              from between the header and footer markers (optionally backtick-wrapped),
+#              or else from a ```text, ```yaml or plain ``` code block
+# @arg $1 string AI reply without CR
+# @stdout Commit message; nothing when the reply holds no complete one
+# @return 0 Always
+_extract_commit_message() {
+  local reply="$1"
+  if grep -q "^===== END DIFF =====$" <<< "$reply"; then
+    reply=$(echo "$reply" | sed -n '/^===== END DIFF =====$/,$p' | sed '1d')
+  fi
+
+  local message
+  # shellcheck disable=SC2016
+  message=$(_block_between "$reply" '^`?=== commit header ===`?' '^`?=== commit footer ===`?')
+  if [[ -z $message ]]; then
+    # shellcheck disable=SC2016
+    message=$(_block_between "$reply" '^```(text|yaml)?$' '^```$')
+  fi
+
+  if [[ -n $message ]]; then
+    echo "$message"
+  fi
+}
+
+##
 # @description Generate commit message using configured AI model
 #
 # **Execution Contract:**
-# 1. Loads commit-message-generator.md template
+# 1. Loads the template at AGENT_TEMPLATE_PATH (relative to the cwd); a missing,
+#    unreadable or non-regular path stops generation before the AI is called
 # 2. Appends git context (logs + diff) as AI input
 # 3. Pipes combined input to AI command
-# 4. Extracts message from either markdown code blocks or header markers
+# 4. Extracts message with _extract_commit_message()
 # 5. Validates markers exist and message is non-empty
 #
 # **Input Format to AI:**
@@ -334,8 +364,9 @@ get_model_command() {
 #
 # @arg $1 string Optional test message (for testing/debugging only)
 # @return 0 If generation and validation succeeds
-# @return 1 If model setup fails, markers missing, or message empty
+# @return 1 If model setup fails, the template is missing or unreadable, markers missing, or message empty
 # @stdout Generated Conventional Commits format message
+# @stderr Error message naming AGENT_TEMPLATE_PATH when the template cannot be read
 # @global AI_MODEL Used to determine AI command
 # @global AI_COMMAND Populated by get_model_command()
 # @example
@@ -355,48 +386,29 @@ generate_commit_message() {
 
   # Set up AI command for the configured model
   get_model_command "${AI_MODEL}" || return 1
+
+  if [[ ! -f $AGENT_TEMPLATE_PATH || ! -r $AGENT_TEMPLATE_PATH ]]; then
+    echo "Error: commit message template not found or unreadable: ${AGENT_TEMPLATE_PATH}" >&2
+    return 1
+  fi
+
   local diff_output
 
   diff_output=$({
-    cat .claude/agents/commit-message-generator.md
+    cat "$AGENT_TEMPLATE_PATH" || exit 1
     echo ""
     make_context_block
-  })
+  }) || return 1
 
   local full_output
 
-  full_output=$(echo "$diff_output" | "${AI_COMMAND[@]}")
+  full_output=$(echo "$diff_output" | "${AI_COMMAND[@]}") || return 1
+  # a CRLF reply would miss the $-anchored patterns and leak CR into the message
+  full_output=${full_output//$'\r'/}
 
-  # Extract the commit message from AI response
-  # Skip context output and extract only the message between markers
-  local after_diff
-  if echo "$full_output" | grep -q "^===== END DIFF =====$"; then
-    after_diff=$(echo "$full_output" | sed -n '/^===== END DIFF =====$/,$p' | sed '1d')
-  else
-    after_diff="$full_output"
-  fi
+  local extracted_msg
+  extracted_msg=$(_extract_commit_message "$full_output")
 
-  local extracted_msg=""
-
-  # Format 1: Try extracting from standard markers (traditional format)
-  # Also handles backtick-wrapped markers: `=== commit header ===`
-  # shellcheck disable=SC2016
-  if echo "$after_diff" | grep -qE '^`?=== commit header ===`?'; then
-    # shellcheck disable=SC2016
-    extracted_msg=$(echo "$after_diff" \
-      | sed -n '/^`\?=== commit header ===`\?/,/^`\?=== commit footer ===`\?/p' \
-      | sed '1d;$d')
-  fi
-
-  # Format 2: If not found, try markdown code blocks (```text, ```yaml, or plain ```)
-  # shellcheck disable=SC2016
-  if [[ -z $extracted_msg ]] && echo "$after_diff" | grep -qE '^```(text|yaml)?$'; then
-    extracted_msg=$(echo "$after_diff" \
-      | sed -nE '/^```(text|yaml)?$/,/^```$/p' \
-      | sed '1d;$d')
-  fi
-
-  # If still not found, report error
   if [[ -z $extracted_msg ]]; then
     echo "Error: commit message not found in AI output" >&2
     echo 'Expected format: either === commit header === markers or ```text code blocks' >&2
@@ -440,7 +452,12 @@ if [[ ${BASH_SOURCE[0]} == "${0}" ]]; then
   cd "$REPO_ROOT"
 
   # Parse command-line options
-  parse_options "$@"
+  _parse_args "$@" || exit 1
+
+  if [[ ${OPTIONS[SHOW_HELP]} == true ]]; then
+    display_help
+    exit 0
+  fi
 
   # Check for existing message in Git buffer mode
   # Skip generation if commit message was previously generated

@@ -115,6 +115,11 @@
 
 ## Flutter / Dart workspace
 ## details: apps/.gitignore, packages/.gitignore
+!apps/
+!apps/**/
+!packages/
+!packages/**/
+
 
 # pubspec:
 !pubspec.yaml

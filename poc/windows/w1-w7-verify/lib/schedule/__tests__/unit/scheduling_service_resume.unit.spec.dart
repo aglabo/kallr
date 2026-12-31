@@ -170,16 +170,25 @@ class _Fixture {
     title: 't1',
     aumid: 'Kallr.Test',
   );
+
+  /// Cancels the notification of b1/a1, the key of the pending replacement.
+  void cancel() => service.cancel(batchId: 'b1', alarmId: 'a1');
+
+  /// Registers the unscheduled records of the table again and returns the report.
+  ReRegisterReport reRegisterAll() =>
+      service.reRegisterAll(aumid: 'Kallr.Test');
 }
 
-/// Tells whether [call], a log entry, belongs to the order of the resume and the add:
-/// a Tag-carrying addition or removal, or the completion of a removal.
+/// Tells whether [call], a log entry, belongs to the order of the resume and the
+/// requested operation: a Tag-carrying addition or removal, the completion of a
+/// removal, or the removal of a table record.
 ///
 /// Returns false for every other entry, including the entries without a Tag.
 bool _isOrderedCall(String call) =>
     call.startsWith('scheduler.add(') ||
     call.startsWith('scheduler.remove(') ||
-    call == 'table.completeRemoval';
+    call == 'table.completeRemoval' ||
+    call == 'table.remove';
 
 /// Tests for SchedulingService resuming pending replacements.
 void main() {
@@ -265,6 +274,68 @@ void main() {
           final f = _Fixture(pndScheduled: true, oldScheduled: false)..add();
           expect(f.log, contains('table.completeRemoval'));
           expect(f.table.pendingRemovals(), isEmpty);
+        });
+
+        group('Then: [T-14-04] - 保留があるキーを cancel する', () {
+          /// State P3, after the cancel of b1/a1.
+          _Fixture cancelled() => _Fixture(pndScheduled: true)..cancel();
+
+          test('[Normal] T-WDV-SVP-32: 保留があるキーを cancel すると置換前後の予約が両方消える', () {
+            final f = cancelled();
+            expect(f.scheduler.list('kallr'), isEmpty);
+          });
+
+          test('[Normal] T-WDV-SVP-33: 保留があるキーを cancel すると対応表の項目も保留も残らない', () {
+            final f = cancelled();
+            expect(f.table.get('b1', 'a1'), isNull);
+            expect(f.table.pendingRemovals(), isEmpty);
+            // The cascade drops the queue entry, but not an unfinished superseded row.
+            expect(f.table.tags(), isEmpty);
+          });
+
+          test('[Normal] T-WDV-SVP-34: cancel は保留の処理の後に予約を削除してから行を削除する', () {
+            final f = cancelled();
+            expect(f.log.where(_isOrderedCall), [
+              'scheduler.remove($_old)',
+              'table.completeRemoval',
+              'scheduler.remove($_pnd)',
+              'table.remove',
+            ]);
+          });
+        });
+
+        group('Then: [T-14-05] - 保留があるときに再登録する', () {
+          /// State P3, after a re-register-all.
+          _Fixture reRegistered() =>
+              _Fixture(pndScheduled: true)..reRegisterAll();
+
+          test('[Normal] T-WDV-SVP-35: 再登録は置換前の予約を OS から削除する', () {
+            final f = reRegistered();
+            expect(f.log, contains('scheduler.remove($_old)'));
+          });
+
+          test('[Normal] T-WDV-SVP-36: 再登録は保留を完了して残さない', () {
+            final f = reRegistered();
+            expect(f.table.pendingRemovals(), isEmpty);
+          });
+
+          test('[Normal] T-WDV-SVP-39: 再登録は保留を再開してから予約一覧を読み二重に追加しない', () {
+            final f = _Fixture();
+            final report = f.reRegisterAll();
+            expect(
+              f.scheduler.list('kallr').where((t) => t.tag == _pnd),
+              hasLength(1),
+            );
+            expect(report.alreadyPresent.map((r) => r.tag), [_pnd]);
+            expect(report.registered, isEmpty);
+          });
+
+          test('[Normal] T-WDV-SVP-40: 再登録は置換後の予約を削除せず予約済みのまま残す', () {
+            final f = _Fixture(pndScheduled: true);
+            final report = f.reRegisterAll();
+            expect(f.scheduler.list('kallr').map((t) => t.tag), [_pnd]);
+            expect(report.alreadyPresent.map((r) => r.tag), [_pnd]);
+          });
         });
       });
 
@@ -465,6 +536,28 @@ void main() {
               'table.completeRemoval',
               'scheduler.add($_add1)',
             ]);
+          });
+        });
+
+        group('Then: [T-14-13] - cancel の再開が OS に拒否されたら置換前を削除する', () {
+          /// State P2 where the OS rejects the addition of `PND` once, after the
+          /// cancel of b1/a1.
+          _Fixture cancelled() => _Fixture()
+            ..scheduler.failAddOf(_pnd, Hresult.invalidArgument)
+            ..cancel();
+
+          test(
+            '[Edge] T-WDV-SVP-37: 再開が拒否された cancel は読み直した置換前の Tag の予約を削除する',
+            () {
+              final f = cancelled();
+              expect(f.log, contains('scheduler.remove($_old)'));
+              expect(f.log, isNot(contains('scheduler.remove($_pnd)')));
+            },
+          );
+
+          test('[Edge] T-WDV-SVP-38: 再開が拒否された cancel は対応表の項目を削除する', () {
+            final f = cancelled();
+            expect(f.table.get('b1', 'a1'), isNull);
           });
         });
       });

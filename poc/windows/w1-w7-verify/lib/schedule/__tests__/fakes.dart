@@ -126,7 +126,8 @@ class MockToastScheduler implements ToastScheduler {
   }
 }
 
-/// In-memory [MappingTable] that logs calls. Only the methods the add path needs are implemented.
+/// In-memory [MappingTable] that logs calls. Only the methods the service paths under test need are
+/// implemented.
 ///
 /// Superseded rows stay in [tags] until the removal completes, like the real table.
 class FakeMappingTable implements MappingTable {
@@ -216,7 +217,8 @@ class FakeMappingTable implements MappingTable {
       _completeRemovalFailure = null;
       throw failure;
     }
-    _queue.remove(queueId);
+    // Like the real table, an id that is no longer queued changes no row.
+    if (_queue.remove(queueId) == null) return;
     _superseded.remove(queueId);
   }
 
@@ -227,10 +229,24 @@ class FakeMappingTable implements MappingTable {
   void abortReplacement(int queueId) {
     log.add('table.abortReplacement');
     aborted.add(queueId);
-    final pending = _queue.remove(queueId);
+    // Like the real table, an id that is no longer queued changes no row.
+    if (_queue.remove(queueId) == null) return;
     final old = _superseded.remove(queueId);
-    if (pending == null || old == null) return;
+    if (old == null) return;
     _rows[(old.batchId, old.alarmId)] = old;
+  }
+
+  /// Removes the current row of the key and, like the cascade of the real table,
+  /// the queue entries of that key. A superseded row stays, so its Tag stays in [tags].
+  @override
+  void remove(String batchId, String alarmId) {
+    log.add('table.remove');
+    _rows.remove((batchId, alarmId));
+    final queueIds = [
+      for (final MapEntry(:key, :value) in _queue.entries)
+        if (value.batchId == batchId && value.alarmId == alarmId) key,
+    ];
+    queueIds.forEach(_queue.remove);
   }
 
   @override

@@ -133,8 +133,22 @@ final class SchedulingService {
 
   /// Cancels the notification of ([batchId], [alarmId]).
   ///
-  /// Provisional stub: does nothing. The real implementation is task T-14 / T-15.
-  void cancel({required String batchId, required String alarmId}) {}
+  /// Resumes the pending replacements of the table first, then reads the record again,
+  /// because an aborted replacement restores the superseded Tag. It then removes the toast
+  /// and the table record. A toast that is already gone is not an error. When the removal
+  /// of the toast throws, the record is kept and the error is passed on.
+  ///
+  /// Throws [NotFoundException] when the table has no record for the key, before the
+  /// resume (nothing is changed) or after it.
+  void cancel({required String batchId, required String alarmId}) {
+    MappingRecord find() =>
+        _table.get(batchId, alarmId) ??
+        (throw NotFoundException('no notification for $batchId/$alarmId'));
+    find();
+    _resumePending();
+    _scheduler.remove(find().tag, kGroup);
+    _table.remove(batchId, alarmId);
+  }
 
   /// Returns the merged view of the mapping table and the OS schedule.
   ///
@@ -165,6 +179,10 @@ final class SchedulingService {
   /// Adds the table records whose Tag is not in the OS schedule and whose time is later
   /// than now again, with their stored Tag, time and title, and reports them as registered.
   ///
+  /// After the availability check, the pending replacements of the table are resumed, before
+  /// the schedule is listed. That step completes or aborts them, so it changes the table.
+  /// A failure of it, other than a rejected replacing toast, is passed on.
+  ///
   /// A record whose Tag is already scheduled is reported as already present, whatever its
   /// time, and is not added, so no duplicate is created. A record that is not scheduled and
   /// whose time is now or earlier is reported as skipped past and is not added; this is not
@@ -172,12 +190,13 @@ final class SchedulingService {
   ///
   /// When the OS rejects an addition (ScheduleException), that record is reported as failed
   /// with the reason instead, and the run continues with the remaining records. Any other
-  /// error of an addition is not caught. The mapping table is not changed in any case.
+  /// error of an addition is not caught. These additions do not change the mapping table.
   ///
   /// Throws [UnavailableException] before any side effect when notifications cannot be shown.
   ReRegisterReport reRegisterAll({required String aumid}) {
     final availability = _env.check(aumid);
     if (!availability.ok) throw UnavailableException(availability);
+    _resumePending();
     final scheduledTags = {for (final t in _scheduler.list(kGroup)) t.tag};
     final now = _clock.now();
     final records = _table.all();

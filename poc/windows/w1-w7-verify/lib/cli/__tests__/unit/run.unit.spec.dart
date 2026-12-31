@@ -291,8 +291,8 @@ final _writingCommands = <(String, List<String>, List<MappingRecord>)>[
 /// command: ID branch, command line, records the table holds before the run.
 /// Each row is used twice: for the missing `env.check` call and for exit code
 /// 0, which shows that the command did not stop before it could check. The
-/// record of `cancel` is the one its command line names, for when
-/// `SchedulingService.cancel`, an empty stub now, is implemented.
+/// record of `cancel` is the one its command line names, which
+/// `SchedulingService.cancel` must find.
 final _nonCheckingCommands = <(String, List<String>, List<MappingRecord>)>[
   ('01', _cancelWithoutDb, [_storedRecord]),
   ('02', _listWithoutDb, const []),

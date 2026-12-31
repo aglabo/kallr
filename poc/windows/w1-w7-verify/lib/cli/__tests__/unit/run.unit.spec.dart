@@ -393,7 +393,7 @@ class _SingleAumidEnvironment extends MockNotificationEnvironment {
 /// goes to [err] (a discarded buffer when omitted); [withoutErr] passes a null
 /// `err` to `run` instead. Each path
 /// `openStore` receives is appended to [openedPaths], and each AUMID
-/// `schedulerFor` receives to [schedulerAumids], both in call order. [random]
+/// `schedulerFor` receives to [schedulerAumidLog], both in call order. [random]
 /// replaces the fixed random source. With [addHresult], the first `add` of each
 /// scheduler fails with that HRESULT; [removeHresult] does the same for the
 /// first `remove`, and [listHresult] for the first `list`. [openStore] replaces
@@ -410,7 +410,7 @@ Future<int> _run(
   StringBuffer? out,
   bool withoutOut = false,
   List<String>? openedPaths,
-  List<String>? schedulerAumids,
+  List<String>? schedulerAumidLog,
   RandomSourceProvider? random,
   int? addHresult,
   int? removeHresult,
@@ -426,7 +426,7 @@ Future<int> _run(
     args,
     env: env ?? MockNotificationEnvironment.ok(),
     schedulerFor: (aumid) {
-      schedulerAumids?.add(aumid);
+      schedulerAumidLog?.add(aumid);
       final scheduler = MockToastScheduler(callLog);
       toasts.forEach(scheduler.seed);
       if (addHresult != null) scheduler.failNext(ToastOp.add, addHresult);
@@ -669,9 +669,9 @@ void main() {
     test(
       '[Normal] T-WDV-CLI-19: add -> calls schedulerFor with --aumid',
       () async {
-        final schedulerAumids = <String>[];
-        await _run(_add, schedulerAumids: schedulerAumids);
-        expect(schedulerAumids, ['app.x']);
+        final schedulerAumidLog = <String>[];
+        await _run(_add, schedulerAumidLog: schedulerAumidLog);
+        expect(schedulerAumidLog, ['app.x']);
       },
     );
 

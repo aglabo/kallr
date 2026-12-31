@@ -189,6 +189,12 @@ importers:
         specifier: ^21.3.0
         version: 21.3.0
 
+  poc/windows/w0-3-dartffi: {}
+
+  poc/windows/w0-4-httpserver: {}
+
+  poc/windows/w1-w7-verify: {}
+
 packages:
 
   '@commitlint/config-conventional@21.3.0':

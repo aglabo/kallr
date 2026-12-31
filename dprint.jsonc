@@ -15,13 +15,14 @@
   "newLineKind": "lf",
   // Include/Exclude patterns
   "includes": [
+    // --  Shell Scripts
+    // bash
+    "**/*.sh",
+    "**/*.bash",
     // --  Programming languages
     // typescript/javascript
     "**/*.js",
     "**/*.ts",
-    // shell
-    "**/*.sh",
-    "**/*.bash",
     // --  Config files
     "**/*.json",
     "**/*.jsonc",
@@ -49,12 +50,12 @@
   ],
   // Plugins
   "plugins": [
-    "npm:@dprint/typescript@0.101.0",
-    "npm:@dprint/json@0.26.0",
-    "npm:@dprint/markdown@0.29.0",
+    "npm:@dprint/typescript@0.104.2",
+    "npm:@dprint/json@0.28.3",
+    "npm:@dprint/markdown@0.31.1",
     "npm:dprint-plugin-yaml@0.6.0",
-    "npm:@dprint/toml@0.10.0",
-    "npm:@dprint/shfmt@0.2.0",
+    "npm:@dprint/toml@0.11.3",
+    "npm:@dprint/shfmt@0.4.0",
   ],
   // -- Language-specific settings
   "typescript": {
@@ -74,6 +75,7 @@
     "functionNextLine": false,
     "minify": false,
   },
+  // -- Configuration Files
   "json": {},
   "markdown": {
     "associations": [
@@ -81,6 +83,13 @@
       "**/*.mdx",
     ],
     "emphasisKind": "asterisks",
+    // Leave shell code blocks as written (shfmt breaks snippets in docs)
+    "tags": {
+      "bash": "txt",
+      "sh": "txt",
+      "shell": "txt",
+      "zsh": "txt",
+    },
   },
   "yaml": {},
 }

@@ -1,8 +1,8 @@
 ---
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
-based-on: specifications-schedule.md v2.0.0
+based-on: specifications-schedule.md v2.0.1
 status: Draft
-version: 2.0.0
+version: 2.0.1
 created: "2026-11-22"
 ---
 
@@ -233,10 +233,12 @@ final class SchedulingService {
 
 `add` と `reRegisterAll` は、`env.check` の後に `resumePending()` を呼ぶ。`cancel` も、対象の前に呼ぶ。
 
-1. `toasts = scheduler.list(kGroup)`、`now = clock.now()` を得る。
-2. `table.pendingRemovals()` の各行について、次を行う。
+1. `now = clock.now()` を得る。
+2. `table.pendingRemovals()` の各行について、`toasts = scheduler.list(kGroup)` を得て、次を行う。
+   予約一覧は行ごとに取得する。`add` は保留をすべて再開してから置換するので、通常の使い方では保留は最大 1 件であり、呼び出し回数は増えない。
    1. 置換後の `at` が `now` 以前なら、追加しない。発火済みか未登録かは区別しない (3.5)。次の手順 3 へ進む。
       `abortReplacement` で旧行へ戻すと、旧い時刻に同じ通知が再び鳴るため、戻さない。
+      注記: 旧い時刻がまだ未来でも旧予約を削除するので、どちらの通知も鳴らないことがある (仕様。specifications-schedule.md 3.5)。
    2. `at` が `now` より後で、置換後の Tag が `toasts` に無ければ、`scheduler.add` で追加する (置換後の `MappingRecord` の値を使う)。
       OS が拒否したら `table.abortReplacement(queueId)` を呼び、例外を投げずにその行の再開を終える (SCH-R-036)。
    3. `scheduler.remove(oldTag, kGroup)` を呼ぶ (false でも成功扱い)。
@@ -399,3 +401,4 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | 2026-11-30 | 1.6.0   | Fix input and storage edge cases: offset `--at` range, list separators, completed `completeRemoval`, corrupt values, open errors |
 | 2026-12-01 | 1.7.0   | add opens the store only on first use, so an unavailable add creates no store file (4.1); follow specifications-schedule v1.8.0  |
 | 2026-12-01 | 2.0.0   | parseAt takes local date-times only and rejects offsets (3.2, 5); follow specifications-schedule v2.0.0                          |
+| 2026-12-31 | 2.0.1   | Fetch the OS schedule per pending row on resume; note that neither notification can fire                                         |

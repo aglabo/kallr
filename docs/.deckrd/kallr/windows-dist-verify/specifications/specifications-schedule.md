@@ -2,7 +2,7 @@
 title: "Design Specification: Windows Distribution Verify (schedule)"
 based-on: requirements.md v1.2.0
 status: Draft
-version: 2.0.0
+version: 2.0.1
 created: "2026-11-20"
 ---
 
@@ -322,6 +322,8 @@ cancel で対応表に無いキー (見つからない) は終了コード 2 と
   - 置換後の予約が発火済みか、登録されないまま時刻を過ぎたかは区別しない
   - どちらも置換前の予約を削除して完了する
   - 置換前の行へ戻すと、置換前の時刻に同じ通知が再び鳴るため、戻さない
+  - 注記: 早い時刻への置換が段階 2 の前で止まり、置換後の時刻を過ぎてから再開すると、置換前の時刻がまだ未来でも置換前の予約を削除する。このとき、どちらの通知も鳴らない。これは仕様とする
+    - 例: 15:00 の予約を 13:00 に置換する途中で止まり、14:00 に再開すると、15:00 の予約も削除される
 
 ---
 
@@ -527,3 +529,4 @@ SCH-R-014 の成功後は、OS の予約一覧にその Tag の要素が含ま�
 | 2026-11-29 | 1.7.0   | The CLI trims option values; a blank `--db` is a usage error: SCH-R-029, SCH-E-23, SCH-E-34 (specifications-index v1.4.0)                |
 | 2026-12-01 | 1.8.0   | An unavailable add opens no store; `RangeError` exits with 2 (3.2)                                                                       |
 | 2026-12-01 | 2.0.0   | `--at` takes local time only and rejects offsets; require `yyyy-mm-dd` and `HH:mm[:ss]` without fractions: SCH-R-002, 3.1                |
+| 2026-12-31 | 2.0.1   | Note that resuming a replacement with a passed time can leave neither notification (3.5)                                                 |

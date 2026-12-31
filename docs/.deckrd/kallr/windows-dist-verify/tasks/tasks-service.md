@@ -454,51 +454,51 @@ version: 1.0.0
 
 #### T-14-06: Given: add の保留の再開 (P2) で、置換後の予約の追加を OS が拒否する (SCH-R-036, SCH-R-010)
 
-- [ ] **T-14-06-01**: 置換前の行が current に戻る
+- [x] **T-14-06-01**: 置換前の行が current に戻る
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態で `scheduler.add` が `ScheduleException(0x80070057)` を投げる設定 (PND の at は now より後), When `b2`/`a2` で `add` を呼ぶ
   - Expected: Then `table.get('b1','a1')` が tag `OLD` の MappingRecord を返す
 
-- [ ] **T-14-06-02**: 保留が残らない
+- [x] **T-14-06-02**: 保留が残らない
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼ぶ
   - Expected: Then `table.abortReplacement` が呼ばれ、`table.pendingRemovals()` が空である
 
-- [ ] **T-14-06-03**: 拒否された置換後の予約は予約一覧に無い
+- [x] **T-14-06-03**: 拒否された置換後の予約は予約一覧に無い
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼ぶ
   - Expected: Then `scheduler.list('kallr')` が `PND` を含まない
 
-- [ ] **T-14-06-04**: 拒否されても `add` は例外を投げない
+- [x] **T-14-06-04**: 拒否されても `add` は例外を投げない
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼ぶ
   - Expected: Then `add` が `ScheduleException` を投げずに完了する (SCH-R-036: 拒否は abortReplacement で戻し、例外にしない)
 
 #### T-14-07: Given: add の保留の再開 (P3) で、置換前の予約の削除が失敗する (SCH-R-036)
 
-- [ ] **T-14-07-01**: ScheduleException をそのまま伝える
+- [x] **T-14-07-01**: ScheduleException をそのまま伝える
   - Target: `SchedulingService.add`
   - Scenario: Given P3 の状態で `scheduler.remove` が `ScheduleException` を投げる設定, When `b2`/`a2` で `add` を呼ぶ
   - Expected: Then `ScheduleException` を投げる
 
-- [ ] **T-14-07-02**: 保留が残る
+- [x] **T-14-07-02**: 保留が残る
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼んで失敗した
   - Expected: Then `table.pendingRemovals()` が 1 件を返す
 
-- [ ] **T-14-07-03**: 要求された add の追加に進まない
+- [x] **T-14-07-03**: 要求された add の追加に進まない
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼んで失敗した
   - Expected: Then tag `ADD1` での `scheduler.add` が 1 回も呼ばれない
 
 #### T-14-08: Given: add の保留の再開 (P4) で、DB の完了が失敗する (SCH-R-036)
 
-- [ ] **T-14-08-01**: StorageException をそのまま伝える
+- [x] **T-14-08-01**: StorageException をそのまま伝える
   - Target: `SchedulingService.add`
   - Scenario: Given P4 の状態で `table.completeRemoval` が `StorageException` を投げる設定, When `b2`/`a2` で `add` を呼ぶ
   - Expected: Then `StorageException` を投げる
 
-- [ ] **T-14-08-02**: 保留が残る
+- [x] **T-14-08-02**: 保留が残る
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼んで失敗した
   - Expected: Then `table.pendingRemovals()` が 1 件を返す
@@ -509,53 +509,53 @@ version: 1.0.0
 
 > PND の at を `2026-11-22T09:59:59+09:00` (now の 1 秒前) とする。
 
-- [ ] **T-14-09-01**: 置換後の予約を追加しない
+- [x] **T-14-09-01**: 置換後の予約を追加しない
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態で PND の at が now の 1 秒前, When `b2`/`a2` で `add` を呼ぶ
   - Expected: Then tag `PND` での `scheduler.add` が 1 回も呼ばれない
 
-- [ ] **T-14-09-02**: 置換前の予約を削除する
+- [x] **T-14-09-02**: 置換前の予約を削除する
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼ぶ
   - Expected: Then `scheduler.remove('OLD', 'kallr')` が呼ばれる
 
-- [ ] **T-14-09-03**: 置換前の行へ戻さず置換後の行を current にする
+- [x] **T-14-09-03**: 置換前の行へ戻さず置換後の行を current にする
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼ぶ
   - Expected: Then `table.abortReplacement` が呼ばれず、`table.get('b1','a1')` が tag `PND` の MappingRecord を返す
 
-- [ ] **T-14-09-04**: 保留が完了して残らない
+- [x] **T-14-09-04**: 保留が完了して残らない
   - Target: `SchedulingService.add`
   - Scenario: Given 同上, When `add` を呼ぶ
   - Expected: Then `table.pendingRemovals()` が空である
 
 #### T-14-10: Given: 再開のとき、置換後の通知時刻が now と同じ (境界。P2)
 
-- [ ] **T-14-10-01**: now と同じ時刻は過去として扱い追加しない
+- [x] **T-14-10-01**: now と同じ時刻は過去として扱い追加しない
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態で PND の at が `2026-11-22T10:00:00` (now と同じ), When `b2`/`a2` で `add` を呼ぶ
   - Expected: Then tag `PND` での `scheduler.add` が 1 回も呼ばれない
 
-- [ ] **T-14-10-02**: 保留が完了して残らない
+- [x] **T-14-10-02**: 保留が完了して残らない
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態で PND の at が `2026-11-22T10:00:00` (now と同じ), When `b2`/`a2` で `add` を呼ぶ
   - Expected: Then `table.pendingRemovals()` が空である
 
 #### T-14-11: Given: 再開のとき、置換後の通知時刻が now の 1 秒後 (境界。P2)
 
-- [ ] **T-14-11-01**: now より後の時刻は追加する
+- [x] **T-14-11-01**: now より後の時刻は追加する
   - Target: `SchedulingService.add`
   - Scenario: Given P2 の状態で PND の at が `2026-11-22T10:00:01` (now の 1 秒後), When `b2`/`a2` で `add` を呼ぶ
   - Expected: Then tag `PND` での `scheduler.add` が 1 回呼ばれる
 
 #### T-14-12: Given: 保留 (P3) があるキーと同じキーで add する (SCH-R-036)
 
-- [ ] **T-14-12-01**: 保留を処理してから新たに置換し、予約が 1 件になる
+- [x] **T-14-12-01**: 保留を処理してから新たに置換し、予約が 1 件になる
   - Target: `SchedulingService.add`
   - Scenario: Given P3 の状態, When 同じ `b1`/`a1` で `add` する
   - Expected: Then `scheduler.list('kallr')` が tag `ADD1` の 1 件だけを返す
 
-- [ ] **T-14-12-02**: 保留が残らない
+- [x] **T-14-12-02**: 保留が残らない
   - Target: `SchedulingService.add`
   - Scenario: Given P3 の状態, When 同じ `b1`/`a1` で `add` する
   - Expected: Then `table.pendingRemovals()` が空である
@@ -576,22 +576,22 @@ version: 1.0.0
 
 > `table.pendingRemovals()` が返す順に、1 行ずつ段階 2 から段階 4 まで終える。PND1 と PND3 の at は now より後とする。
 
-- [ ] **T-14-14-01**: 2 件の置換後の予約が OS に追加される
+- [x] **T-14-14-01**: 2 件の置換後の予約が OS に追加される
   - Target: `SchedulingService.add`
   - Scenario: Given 保留が 2 件 (P2), When `b2`/`a2` で `add` する
   - Expected: Then `scheduler.list('kallr')` が `PND1` と `PND3` を含む
 
-- [ ] **T-14-14-02**: 2 件の置換前の予約が OS から削除される
+- [x] **T-14-14-02**: 2 件の置換前の予約が OS から削除される
   - Target: `SchedulingService.add`
   - Scenario: Given 保留が 2 件 (P2), When `b2`/`a2` で `add` する
   - Expected: Then `scheduler.list('kallr')` が `OLD1` と `OLD3` を含まない
 
-- [ ] **T-14-14-03**: 2 件とも完了して保留が残らない
+- [x] **T-14-14-03**: 2 件とも完了して保留が残らない
   - Target: `SchedulingService.add`
   - Scenario: Given 保留が 2 件 (P2), When `b2`/`a2` で `add` する
   - Expected: Then `table.pendingRemovals()` が空である
 
-- [ ] **T-14-14-04**: 保留を 1 行ずつ、`pendingRemovals` の順に終えてから add の追加に進む
+- [x] **T-14-14-04**: 保留を 1 行ずつ、`pendingRemovals` の順に終えてから add の追加に進む
   - Target: `SchedulingService.add`
   - Scenario: Given 保留が 2 件 (P2。`pendingRemovals()` の順は b1/a1、b3/a3), When `b2`/`a2` で `add` する
   - Expected: Then 呼び出し順が `scheduler.add('PND1')` → `scheduler.remove('OLD1')` → `table.completeRemoval` → `scheduler.add('PND3')` → `scheduler.remove('OLD3')` → `table.completeRemoval` → `scheduler.add('ADD1')` である

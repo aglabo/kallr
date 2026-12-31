@@ -723,36 +723,36 @@ version: 1.0.0
 
 #### T-16-01: Given: Tag が対応表と予約一覧の両方にある (SCH-R-017)
 
-- [ ] **T-16-01-01**: 状態は ok になる
+- [x] **T-16-01-01**: 状態は ok になる
   - Target: `SchedulingService.list`
   - Scenario: Given `b1`/`a1` の `OLD` が対応表と予約一覧の両方にある, When `list()` を呼ぶ
   - Expected: Then 1 件の `ScheduleEntry` の `state` が `EntryState.ok` である
 
-- [ ] **T-16-01-02**: ok の要素は項目と予約の両方を持つ
+- [x] **T-16-01-02**: ok の要素は項目と予約の両方を持つ
   - Target: `SchedulingService.list`
   - Scenario: Given `b1`/`a1` の `OLD` が対応表と予約一覧の両方にある, When `list()` を呼ぶ
   - Expected: Then その要素の `record` と `toast` がどちらも null でない
 
 #### T-16-02: Given: Tag が対応表にだけある (SCH-R-019)
 
-- [ ] **T-16-02-01**: 状態は stale になる
+- [x] **T-16-02-01**: 状態は stale になる
   - Target: `SchedulingService.list`
   - Scenario: Given `b1`/`a1` の `OLD` が対応表にだけある, When `list()` を呼ぶ
   - Expected: Then 1 件の `state` が `EntryState.stale` である
 
-- [ ] **T-16-02-02**: stale の要素は予約を持たない
+- [x] **T-16-02-02**: stale の要素は予約を持たない
   - Target: `SchedulingService.list`
   - Scenario: Given `b1`/`a1` の `OLD` が対応表にだけある, When `list()` を呼ぶ
   - Expected: Then その要素の `toast` が null で、`record` が `OLD` の項目である
 
 #### T-16-03: Given: Tag が予約一覧にだけある (孤立した予約。SCH-R-018, SCH-E-30)
 
-- [ ] **T-16-03-01**: 状態は orphan になる
+- [x] **T-16-03-01**: 状態は orphan になる
   - Target: `SchedulingService.list`
   - Scenario: Given `OLD` が予約一覧にだけある, When `list()` を呼ぶ
   - Expected: Then 1 件の `state` が `EntryState.orphan` である
 
-- [ ] **T-16-03-02**: orphan の要素は項目を持たない
+- [x] **T-16-03-02**: orphan の要素は項目を持たない
   - Target: `SchedulingService.list`
   - Scenario: Given `OLD` が予約一覧にだけある, When `list()` を呼ぶ
   - Expected: Then その要素の `record` が null で、`toast` が `OLD` の予約である
@@ -789,7 +789,7 @@ version: 1.0.0
 
 #### T-16-07: Given: 対応表と予約一覧がどちらも空
 
-- [ ] **T-16-07-01**: list は空のリストを返す
+- [x] **T-16-07-01**: list は空のリストを返す
   - Target: `SchedulingService.list`
   - Scenario: Given 対応表と予約一覧がどちらも空, When `list()` を呼ぶ
   - Expected: Then 空のリストを返す

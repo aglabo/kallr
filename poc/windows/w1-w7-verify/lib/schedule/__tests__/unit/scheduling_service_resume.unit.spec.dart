@@ -10,6 +10,7 @@
 import 'package:test/test.dart';
 
 // test target
+import 'package:w1_w7_verify/errors.dart';
 import 'package:w1_w7_verify/models.dart';
 import 'package:w1_w7_verify/schedule/scheduling_service.dart';
 import 'package:w1_w7_verify/schedule/toast_scheduler.dart';
@@ -23,17 +24,23 @@ const String _old = '20261122090000-a1b2c3d4-0123456789abcdef';
 /// Tag of the replacing record `PND`, not yet scheduled in the state P2.
 const String _pnd = '20261122093000-a1b2c3d4-0123456789abcdef';
 
-/// Notification time of `OLD` (2026-11-22T11:00:00+09:00).
-final DateTime _oldAt = DateTime.parse('2026-11-22T11:00:00+09:00');
+/// Notification time of `OLD` (local time, like the fixture clock).
+final DateTime _oldAt = DateTime(2026, 11, 22, 11).toUtc();
 
-/// Notification time of `PND` (2026-11-22T13:00:00+09:00).
-final DateTime _pndAt = DateTime.parse('2026-11-22T13:00:00+09:00');
+/// Notification time of `PND` (local time, like the fixture clock).
+final DateTime _pndAt = DateTime(2026, 11, 22, 13).toUtc();
+
+/// Tag of the superseded toast `OLD3` of the second pending replacement (b3/a3).
+const String _old3 = '20261122090100-a1b2c3d4-0123456789abcdef';
+
+/// Tag of the replacing record `PND3` of the second pending replacement (b3/a3).
+const String _pnd3 = '20261122093100-a1b2c3d4-0123456789abcdef';
 
 /// Tag the requested add allocates (`ADD1`).
 const String _add1 = '20261122100000-a1b2c3d4-0123456789abcdef';
 
-/// Notification time `A1` of the requested add (2026-11-22T12:00:00+09:00).
-final DateTime _a1 = DateTime.parse('2026-11-22T12:00:00+09:00');
+/// Notification time `A1` of the requested add (local time, like the fixture clock).
+final DateTime _a1 = DateTime(2026, 11, 22, 12).toUtc();
 
 /// Current record of b1/a1 before the replacement; its Tag is `OLD`.
 final MappingRecord _oldRecord = MappingRecord(
@@ -46,11 +53,14 @@ final MappingRecord _oldRecord = MappingRecord(
 );
 
 /// Pending record that replaces [_oldRecord]; its Tag is `PND`.
-final MappingRecord _pndRecord = MappingRecord(
+final MappingRecord _pndRecord = _pndRecordAt(_pndAt);
+
+/// Returns the pending record that replaces [_oldRecord], to be notified at [at].
+MappingRecord _pndRecordAt(DateTime at) => MappingRecord(
   batchId: 'b1',
   alarmId: 'a1',
   tag: _pnd,
-  at: _pndAt.toUtc(),
+  at: at.toUtc(),
   title: '再開後',
   registeredAt: DateTime(2026, 11, 22, 9, 30),
 );
@@ -95,7 +105,13 @@ class _Fixture {
   ///
   /// With [pndScheduled] and without [oldScheduled] only `PND` is scheduled: the state P4,
   /// where the replacement stopped before stage 4 and the superseded toast is already gone.
-  _Fixture({bool pndScheduled = false, bool oldScheduled = true}) {
+  ///
+  /// [pndAt] is the notification time of the pending record (default [_pndAt]).
+  _Fixture({
+    bool pndScheduled = false,
+    bool oldScheduled = true,
+    DateTime? pndAt,
+  }) {
     scheduler = _TagLoggingScheduler(log);
     table = FakeMappingTable(log);
     service = SchedulingService(
@@ -107,7 +123,7 @@ class _Fixture {
       machineId: FixedMachineId('a1b2c3d4'),
     );
     table.put(_oldRecord);
-    table.replace(_pndRecord);
+    table.replace(pndAt == null ? _pndRecord : _pndRecordAt(pndAt));
     if (oldScheduled) {
       scheduler.seed(ScheduledToast(tag: _old, group: 'kallr', at: _oldAt));
     }
@@ -128,6 +144,23 @@ class _Fixture {
 
   /// Service under test.
   late final SchedulingService service;
+
+  /// Queues a second replacement, of b3/a3 (`OLD3` by `PND3`), behind the one of
+  /// b1/a1, also in the state P2. Clears the log of this setup.
+  void seedSecondPending() {
+    MappingRecord b3(String tag) => MappingRecord(
+      batchId: 'b3',
+      alarmId: 'a3',
+      tag: tag,
+      at: _pndAt.toUtc(),
+      title: 't3',
+      registeredAt: DateTime(2026, 11, 22, 9, 31),
+    );
+    table.put(b3(_old3));
+    table.replace(b3(_pnd3));
+    scheduler.seed(ScheduledToast(tag: _old3, group: 'kallr', at: _oldAt));
+    log.clear();
+  }
 
   /// Adds the notification of another key (b2/a2) and returns its record.
   MappingRecord add() => service.add(
@@ -232,6 +265,207 @@ void main() {
           final f = _Fixture(pndScheduled: true, oldScheduled: false)..add();
           expect(f.log, contains('table.completeRemoval'));
           expect(f.table.pendingRemovals(), isEmpty);
+        });
+      });
+
+      /// Failures while a pending replacement is resumed.
+      group('When: 異常系', () {
+        group('Then: [T-14-06] - 再開が OS に拒否されたら置換前へ戻す', () {
+          /// State P2 where the OS rejects the addition of `PND` once.
+          _Fixture rejected() =>
+              _Fixture()..scheduler.failAddOf(_pnd, Hresult.invalidArgument);
+
+          test('[Error] T-WDV-SVP-10: 再開の追加を OS が拒否したら置換前の行が現行に戻る', () {
+            final f = rejected();
+            f.add();
+            expect(f.table.get('b1', 'a1')?.tag, _old);
+          });
+
+          test('[Error] T-WDV-SVP-11: 再開の追加を OS が拒否したら置換を取り消して保留を残さない', () {
+            final f = rejected();
+            f.add();
+            expect(f.log, contains('table.abortReplacement'));
+            expect(f.table.pendingRemovals(), isEmpty);
+          });
+
+          test('[Error] T-WDV-SVP-12: 拒否された置換後の予約は予約一覧に無く置換前の予約が残る', () {
+            final f = rejected();
+            f.add();
+            final tags = f.scheduler.list('kallr').map((t) => t.tag);
+            expect(tags, isNot(contains(_pnd)));
+            expect(tags, contains(_old));
+          });
+
+          test('[Error] T-WDV-SVP-13: 再開の追加を OS が拒否しても add は例外を投げない', () {
+            final f = rejected();
+            expect(f.add, returnsNormally);
+          });
+        });
+
+        group('Then: [T-14-07] - 置換前の予約の削除の失敗はそのまま伝える', () {
+          /// State P3 where the next removal fails.
+          _Fixture removalFails() =>
+              _Fixture(pndScheduled: true)
+                ..scheduler.failNext(ToastOp.remove, Hresult.invalidArgument);
+
+          test(
+            '[Error] T-WDV-SVP-14: 再開の削除の失敗は ScheduleException をそのまま伝える',
+            () {
+              final f = removalFails();
+              expect(f.add, throwsA(isA<ScheduleException>()));
+            },
+          );
+
+          test('[Error] T-WDV-SVP-15: 再開の削除が失敗したら保留が残る', () {
+            final f = removalFails();
+            expect(f.add, throwsA(isA<ScheduleException>()));
+            expect(f.table.pendingRemovals(), hasLength(1));
+          });
+
+          test('[Error] T-WDV-SVP-16: 再開の削除が失敗したら要求された追加に進まない', () {
+            final f = removalFails();
+            expect(f.add, throwsA(isA<ScheduleException>()));
+            expect(f.log, isNot(contains('scheduler.add($_add1)')));
+          });
+        });
+
+        group('Then: [T-14-08] - DB の完了の失敗はそのまま伝える', () {
+          /// State P4 where the next completion of a removal fails.
+          _Fixture completionFails() =>
+              _Fixture(pndScheduled: true, oldScheduled: false)
+                ..table.failNextCompleteRemoval(
+                  const StorageException('completion failed'),
+                );
+
+          test('[Error] T-WDV-SVP-17: 再開の完了の失敗は StorageException をそのまま伝える', () {
+            final f = completionFails();
+            expect(f.add, throwsA(isA<StorageException>()));
+          });
+
+          test('[Error] T-WDV-SVP-18: 再開の完了が失敗したら保留が残る', () {
+            final f = completionFails();
+            expect(f.add, throwsA(isA<StorageException>()));
+            expect(f.table.pendingRemovals(), hasLength(1));
+          });
+        });
+      });
+
+      /// Due times, the same key, and several pending replacements.
+      group('When: エッジケース', () {
+        group('Then: [T-14-09] - 通知時刻が過ぎた置換後の予約は追加せずに置換を完了する', () {
+          /// State P2 with `PND` due 1 second before now, after the add of b2/a2.
+          _Fixture addedPast() =>
+              _Fixture(pndAt: DateTime(2026, 11, 22, 9, 59, 59))..add();
+
+          test('[Edge] T-WDV-SVP-19: 通知時刻が now の 1 秒前の置換後の予約は追加しない', () {
+            final f = addedPast();
+            expect(f.log, isNot(contains('scheduler.add($_pnd)')));
+          });
+
+          test('[Edge] T-WDV-SVP-20: 通知時刻が過ぎた保留でも置換前の予約は削除する', () {
+            final f = addedPast();
+            expect(f.log, contains('scheduler.remove($_old)'));
+          });
+
+          test('[Edge] T-WDV-SVP-21: 通知時刻が過ぎた保留は置換前の行へ戻さず置換後の行を現行にする', () {
+            final f = addedPast();
+            expect(f.log, isNot(contains('table.abortReplacement')));
+            expect(f.table.get('b1', 'a1')?.tag, _pnd);
+          });
+
+          test('[Edge] T-WDV-SVP-22: 通知時刻が過ぎた保留は完了して残らない', () {
+            final f = addedPast();
+            expect(f.table.pendingRemovals(), isEmpty);
+          });
+        });
+
+        group('Then: [T-14-10] - 通知時刻が now と同じ置換後の予約は過去として扱う', () {
+          /// State P2 with `PND` due exactly now, after the add of b2/a2.
+          _Fixture addedAtNow() =>
+              _Fixture(pndAt: DateTime(2026, 11, 22, 10))..add();
+
+          test('[Edge] T-WDV-SVP-23: 通知時刻が now と同じ置換後の予約は追加しない', () {
+            final f = addedAtNow();
+            expect(f.log, isNot(contains('scheduler.add($_pnd)')));
+          });
+
+          test('[Edge] T-WDV-SVP-24: 通知時刻が now と同じ保留は完了して残らない', () {
+            final f = addedAtNow();
+            expect(f.table.pendingRemovals(), isEmpty);
+          });
+        });
+
+        group('Then: [T-14-11] - 通知時刻が now より後の置換後の予約は追加する', () {
+          test('[Edge] T-WDV-SVP-25: 通知時刻が now の 1 秒後の置換後の予約は 1 回だけ追加する', () {
+            final f = _Fixture(pndAt: DateTime(2026, 11, 22, 10, 0, 1))..add();
+            expect(
+              f.log.where((c) => c == 'scheduler.add($_pnd)'),
+              hasLength(1),
+            );
+          });
+        });
+
+        group('Then: [T-14-12] - 保留を終えてから同じキーを置換する', () {
+          /// State P3, after an add of the key b1/a1 that has the pending replacement.
+          _Fixture addedSameKey() {
+            final f = _Fixture(pndScheduled: true);
+            f.service.add(
+              batchId: 'b1',
+              alarmId: 'a1',
+              at: _a1,
+              title: 't2',
+              aumid: 'Kallr.Test',
+            );
+            return f;
+          }
+
+          test('[Edge] T-WDV-SVP-26: 保留があるキーと同じキーで add すると予約は新しい 1 件になる', () {
+            final f = addedSameKey();
+            expect(f.scheduler.list('kallr').map((t) => t.tag), [_add1]);
+          });
+
+          test('[Edge] T-WDV-SVP-27: 保留があるキーと同じキーで add すると保留が残らない', () {
+            final f = addedSameKey();
+            expect(f.table.pendingRemovals(), isEmpty);
+          });
+        });
+
+        group('Then: [T-14-14] - 複数の保留を 1 行ずつ順に終える', () {
+          /// Two replacements pending in the state P2, after the add of b2/a2.
+          _Fixture addedWithTwoPending() => _Fixture()
+            ..seedSecondPending()
+            ..add();
+
+          test('[Edge] T-WDV-SVP-28: 保留が 2 件なら置換後の予約を 2 件とも追加する', () {
+            final f = addedWithTwoPending();
+            final tags = f.scheduler.list('kallr').map((t) => t.tag);
+            expect(tags, containsAll([_pnd, _pnd3]));
+          });
+
+          test('[Edge] T-WDV-SVP-29: 保留が 2 件なら置換前の予約を 2 件とも削除する', () {
+            final f = addedWithTwoPending();
+            final tags = f.scheduler.list('kallr').map((t) => t.tag);
+            expect(tags, isNot(contains(_old)));
+            expect(tags, isNot(contains(_old3)));
+          });
+
+          test('[Edge] T-WDV-SVP-30: 保留が 2 件なら 2 件とも完了して残らない', () {
+            final f = addedWithTwoPending();
+            expect(f.table.pendingRemovals(), isEmpty);
+          });
+
+          test('[Edge] T-WDV-SVP-31: 保留は 1 行ずつ順に終えてから要求された追加に進む', () {
+            final f = addedWithTwoPending();
+            expect(f.log.where(_isOrderedCall), [
+              'scheduler.add($_pnd)',
+              'scheduler.remove($_old)',
+              'table.completeRemoval',
+              'scheduler.add($_pnd3)',
+              'scheduler.remove($_old3)',
+              'table.completeRemoval',
+              'scheduler.add($_add1)',
+            ]);
+          });
         });
       });
     });

@@ -97,20 +97,34 @@ final class SchedulingService {
     return record;
   }
 
+  /// Tells whether the time of [record] is [now] or earlier, so it must not be added.
+  bool _isDue(MappingRecord record, DateTime now) => !record.at.isAfter(now);
+
   /// Resumes the pending replacements of the table, oldest first, from stage 2: adds the
-  /// replacing toast unless it is already scheduled, removes the superseded one, then
-  /// completes the removal.
+  /// replacing toast unless it is already scheduled or its time is now or earlier, removes
+  /// the superseded one, then completes the removal.
+  ///
+  /// When the OS rejects the replacing toast (ScheduleException), the replacement is aborted
+  /// and the next one is resumed; nothing is thrown. Any other failure is not caught and
+  /// keeps the pending row.
   void _resumePending() {
+    final now = _clock.now();
     for (final PendingRemoval(:queueId, :oldTag, :record)
         in _table.pendingRemovals()) {
       final scheduled = _scheduler.list(kGroup).any((t) => t.tag == record.tag);
-      if (!scheduled) {
-        _scheduler.add(
-          tag: record.tag,
-          group: kGroup,
-          at: record.at,
-          title: record.title,
-        );
+      if (!scheduled && !_isDue(record, now)) {
+        try {
+          _scheduler.add(
+            tag: record.tag,
+            group: kGroup,
+            at: record.at,
+            title: record.title,
+          );
+        } on ScheduleException {
+          // Refused while resuming (SCH-R-036): restore the superseded row, keep going.
+          _table.abortReplacement(queueId);
+          continue;
+        }
       }
       _scheduler.remove(oldTag, kGroup);
       _table.completeRemoval(queueId);
@@ -168,13 +182,12 @@ final class SchedulingService {
     final now = _clock.now();
     final records = _table.all();
     bool isScheduled(MappingRecord r) => scheduledTags.contains(r.tag);
-    bool isPast(MappingRecord r) => !r.at.isAfter(now);
     final alreadyPresent = records.where(isScheduled).toList();
     final unscheduled = records.where((r) => !isScheduled(r)).toList();
-    final skippedPast = unscheduled.where(isPast).toList();
+    final skippedPast = unscheduled.where((r) => _isDue(r, now)).toList();
     final registered = <MappingRecord>[];
     final failed = <({MappingRecord record, String reason})>[];
-    for (final r in unscheduled.where((r) => !isPast(r))) {
+    for (final r in unscheduled.where((r) => !_isDue(r, now))) {
       try {
         _scheduler.add(tag: r.tag, group: kGroup, at: r.at, title: r.title);
         registered.add(r);

@@ -26,7 +26,7 @@ version: 1.0.0
 | T-20: notificationSettingFromValue (NSV)   | 3         | 8     | done    |
 | T-21: RegistryException (ERR)              | 2         | 2     | done    |
 | T-22: Gaps found by checklist-builder      | 1         | 2     | done    |
-| T-23: Gaps found by checklist-builder      | 1         | 3     | pending |
+| T-23: Gaps found by checklist-builder      | 1         | 3     | done    |
 
 ---
 
@@ -751,17 +751,17 @@ version: 1.0.0
 
 #### T-23-01: Gaps found by checklist-builder
 
-- [ ] **T-23-01-01**: register("app.x", "") -> UsageException, registry.write not called (ENV-R-009)
+- [x] **T-23-01-01**: register("app.x", "") -> UsageException, registry.write not called (ENV-R-009)
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given the gap from T-13, When register("app.x", "")
   - Expected: Then UsageException, registry.write not called (ENV-R-009)
   - Origin: T-13 [Edge]
-- [ ] **T-23-01-02**: register("app.x", "新しい名前") with "app.x" already registered -> succeeds, DisplayName is overwritten with "新しい名前" (ENV-E-10, ENV-R-009)
+- [x] **T-23-01-02**: register("app.x", "新しい名前") with "app.x" already registered -> succeeds, DisplayName is overwritten with "新しい名前" (ENV-E-10, ENV-R-009)
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given the gap from T-13, When register("app.x", "新しい名前") with "app.x" already registered
   - Expected: Then succeeds, DisplayName is overwritten with "新しい名前" (ENV-E-10, ENV-R-009)
   - Origin: T-13 [Normal]
-- [ ] **T-23-01-03**: register("app.x", "名前") where registry.write throws RegistryException -> RegistryException is propagated, not reported as success (ENV-E-09, ENV-R-009)
+- [x] **T-23-01-03**: register("app.x", "名前") where registry.write throws RegistryException -> RegistryException is propagated, not reported as success (ENV-E-09, ENV-R-009)
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given the gap from T-13, When register("app.x", "名前") where registry.write throws RegistryException
   - Expected: Then RegistryException is propagated, not reported as success (ENV-E-09, ENV-R-009)

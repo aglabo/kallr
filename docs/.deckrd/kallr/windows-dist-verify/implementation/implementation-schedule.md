@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
 based-on: specifications-schedule.md v2.0.1
 status: Draft
-version: 2.0.1
+version: 2.0.2
 created: "2026-11-22"
 ---
 
@@ -267,14 +267,16 @@ final class SchedulingService {
 
 0. 識別子の検査 (契約)。`aumid` を `normalizeId` で正規化し、以降はその戻り値を使う。空なら `UsageException`。何も呼ばない。
 1. `env.check(aumid)` が ok でなければ `UnavailableException` (何も登録しない)。
-2. `toasts = scheduler.list(kGroup)`、`now = clock.now()`。
-3. `table.all()` の各項目を次のとおり処理する。
+2. `resumePending()` で置換の保留を先に処理する (上の「保留の再開」。SCH-R-036)。予約一覧を取得する前に行う。
+   後で行うと、再開で追加した予約が一覧に無いと判定され、同じ予約をもう一度追加するため。
+3. `toasts = scheduler.list(kGroup)`、`now = clock.now()`。
+4. `table.all()` の各項目を次のとおり処理する。
    - Tag が `toasts` にある → `alreadyPresent`
    - Tag が無く、`at` が `now` 以前 → `skippedPast`
    - Tag が無く、`at` が `now` より後 → `scheduler.add(保存済みの Tag, kGroup, at, title)`。成功なら `registered`、
      `ScheduleException` なら `failed(reason)` に入れて続行する。
-4. 対応表は変えない。Tag は再生成しない。
-5. `ReRegisterReport` を返す。`exitCode` は失敗が 1 件でもあれば 2 (SCH-R-024)。
+5. 手順 4 の追加では対応表を変えない (手順 2 の再開は、保留の完了か取り消しで対応表を更新する)。Tag は再生成しない。
+6. `ReRegisterReport` を返す。`exitCode` は失敗が 1 件でもあれば 2 (SCH-R-024)。
 
 ---
 
@@ -363,7 +365,7 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | SVP  | 止まった保留を次の add と reRegisterAll が先に処理し (置換後の Tag が OS に既にあれば追加しない。置換後の `at` が `now` 以前なら追加せず、旧行へ戻さずに完了する。`at == now` も含む)、cancel が保留の処理 → 対象の読み直し → 予約の削除 → 行の削除の順で動くこと (再開で `abortReplacement` が走っても、戻った旧行の Tag の予約を削除する)、再開の各段階 (P2 / P3 / P4) の失敗                                                                                                                                                        |
 | SVX  | cancel の予約の削除 → 対応表の削除の順序と `NotFound`、発火済みでも成功すること、各段階の失敗、`Unavailable` でも通知可否の確認を呼ばないこと                                                                                                                                                                                                                                                                                                                                                                                          |
 | SVL  | list の ok/orphan/stale、並び、取得の失敗、孤立した予約を変更しないこと                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| SVG  | reRegisterAll の 4 分類と exitCode と対応表の不変、個別の失敗で止まらないこと、`now` との境界                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| SVG  | reRegisterAll の 4 分類と exitCode と追加による対応表の不変、個別の失敗で止まらないこと、`now` との境界                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | SVN  | batchId・alarmId・aumid の前後の空白の削除、空・空白だけのときに `UsageException` を投げ、他の呼び出しをしないこと                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 ---
@@ -402,3 +404,4 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | 2026-12-01 | 1.7.0   | add opens the store only on first use, so an unavailable add creates no store file (4.1); follow specifications-schedule v1.8.0  |
 | 2026-12-01 | 2.0.0   | parseAt takes local date-times only and rejects offsets (3.2, 5); follow specifications-schedule v2.0.0                          |
 | 2026-12-31 | 2.0.1   | Fetch the OS schedule per pending row on resume; note that neither notification can fire                                         |
+| 2026-12-31 | 2.0.2   | reRegisterAll steps show the resume before the schedule is listed; only its additions leave the table unchanged (clarification)  |

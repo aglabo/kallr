@@ -21,14 +21,14 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target                                       | Scenarios | Cases | Status      |
-| ------------------------------------------------- | --------- | ----- | ----------- |
-| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done        |
-| T-14: SchedulingService: 保留の再開 (SVP)         | 14        | 38    | in progress |
-| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | pending     |
-| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending     |
-| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done        |
-| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending     |
+| Test Target                                       | Scenarios | Cases | Status  |
+| ------------------------------------------------- | --------- | ----- | ------- |
+| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done    |
+| T-14: SchedulingService: 保留の再開 (SVP)         | 14        | 40    | done    |
+| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | pending |
+| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending |
+| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done    |
+| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | pending |
 
 <!-- Status may be: pending | in progress | done -->
 
@@ -423,32 +423,42 @@ version: 1.0.0
 
 #### T-14-04: Given: 保留 (P3) があるキーを cancel する (SCH-R-036)
 
-- [ ] **T-14-04-01**: 置換前と置換後の両方の予約が消える
+- [x] **T-14-04-01**: 置換前と置換後の両方の予約が消える
   - Target: `SchedulingService.cancel`
   - Scenario: Given P3 の状態, When `cancel('b1','a1')` を呼ぶ
   - Expected: Then `scheduler.list('kallr')` が空である
 
-- [ ] **T-14-04-02**: 対応表の項目が消え、保留も残らない
+- [x] **T-14-04-02**: 対応表の項目が消え、保留も残らない
   - Target: `SchedulingService.cancel`
   - Scenario: Given P3 の状態, When `cancel('b1','a1')` を呼ぶ
   - Expected: Then `table.get('b1','a1')` が null で、`table.pendingRemovals()` が空である
 
-- [ ] **T-14-04-03**: 保留の処理 → 読み直し → 予約の削除 → 行の削除の順で動く
+- [x] **T-14-04-03**: 保留の処理 → 読み直し → 予約の削除 → 行の削除の順で動く
   - Target: `SchedulingService.cancel`
   - Scenario: Given P3 の状態, When `cancel('b1','a1')` を呼ぶ
   - Expected: Then 呼び出し順が `scheduler.remove(OLD)` → `table.completeRemoval` → `scheduler.remove(PND)` → `table.remove('b1','a1')` である
 
 #### T-14-05: Given: 保留 (P3) があるときに再登録する (SCH-R-036)
 
-- [ ] **T-14-05-01**: 置換前の予約が OS から削除される
+- [x] **T-14-05-01**: 置換前の予約が OS から削除される
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given P3 の状態, When `reRegisterAll` を呼ぶ
   - Expected: Then `scheduler.remove('OLD', 'kallr')` が呼ばれる
 
-- [ ] **T-14-05-02**: 保留が完了して残らない
+- [x] **T-14-05-02**: 保留が完了して残らない
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given P3 の状態, When `reRegisterAll` を呼ぶ
   - Expected: Then `table.pendingRemovals()` が空である
+
+- [x] **T-14-05-03**: 保留の再開が予約一覧の取得より先で、置換後の予約を二重に追加しない
+  - Target: `SchedulingService.reRegisterAll`
+  - Scenario: Given P2 の状態, When `reRegisterAll` を呼ぶ
+  - Expected: Then `PND` の予約が 1 件だけで、結果の `alreadyPresent` が `PND` を持ち、`registered` が空である
+
+- [x] **T-14-05-04**: 置換後の予約は削除されずに残る
+  - Target: `SchedulingService.reRegisterAll`
+  - Scenario: Given P3 の状態, When `reRegisterAll` を呼ぶ
+  - Expected: Then `scheduler.list('kallr')` が `PND` の 1 件だけを返し、結果の `alreadyPresent` が `PND` を持つ
 
 ### [異常] Error Cases
 
@@ -562,12 +572,12 @@ version: 1.0.0
 
 #### T-14-13: Given: cancel の保留の再開 (P2) で置換後の予約の追加を OS が拒否する (SCH-R-036, SCH-R-010)
 
-- [ ] **T-14-13-01**: 読み直した旧行の Tag の予約を削除する
+- [x] **T-14-13-01**: 読み直した旧行の Tag の予約を削除する
   - Target: `SchedulingService.cancel`
   - Scenario: Given P2 の状態で `scheduler.add` が `ScheduleException(0x80070057)` を投げる設定 (PND の at は now より後), When `cancel('b1','a1')` を呼ぶ
   - Expected: Then `scheduler.remove` が `PND` ではなく `OLD` で呼ばれる
 
-- [ ] **T-14-13-02**: 対応表の項目を削除する
+- [x] **T-14-13-02**: 対応表の項目を削除する
   - Target: `SchedulingService.cancel`
   - Scenario: Given 同上, When `cancel('b1','a1')` を呼ぶ
   - Expected: Then `table.get('b1','a1')` が null を返す
@@ -1131,7 +1141,7 @@ version: 1.0.0
 | SCH-R-009                                                                                                   | T-07-02-01〜05                                                                                                                                                                                                         |
 | SCH-R-010                                                                                                   | T-07-08-01〜04, T-07-11-01〜06, T-14-06-01〜04, T-14-13-01                                                                                                                                                             |
 | SCH-R-011                                                                                                   | T-07-01-02, T-07-02-02                                                                                                                                                                                                 |
-| SCH-R-036                                                                                                   | T-14-01-01〜04, T-14-02-01〜03, T-14-03-01〜02, T-14-04-01〜03, T-14-05-01〜02, T-14-06-01〜04, T-14-07-01〜03, T-14-08-01〜02, T-14-09-01〜04, T-14-10-01〜02, T-14-11-01, T-14-12-01〜02, T-14-13-01〜02             |
+| SCH-R-036                                                                                                   | T-14-01-01〜04, T-14-02-01〜03, T-14-03-01〜02, T-14-04-01〜03, T-14-05-01〜04, T-14-06-01〜04, T-14-07-01〜03, T-14-08-01〜02, T-14-09-01〜04, T-14-10-01〜02, T-14-11-01, T-14-12-01〜02, T-14-13-01〜02             |
 | SCH-R-013                                                                                                   | T-15-02-01〜03                                                                                                                                                                                                         |
 | SCH-R-014                                                                                                   | T-15-01-01〜03                                                                                                                                                                                                         |
 | SCH-R-015                                                                                                   | T-15-03-01〜02, T-15-04-01〜04                                                                                                                                                                                         |
@@ -1231,7 +1241,7 @@ version: 1.0.0
 | Test Target                                 | Normal     | Error     | Edge     | Result |
 | ------------------------------------------- | ---------- | --------- | -------- | ------ |
 | T-07: SchedulingService.add: 新規・置換     | Normal: 15 | Error: 32 | Edge: 7  | [OK]   |
-| T-14: SchedulingService: 保留の再開         | Normal: 14 | Error: 9  | Edge: 15 | [OK]   |
+| T-14: SchedulingService: 保留の再開         | Normal: 16 | Error: 9  | Edge: 15 | [OK]   |
 | T-15: SchedulingService.cancel              | Normal: 3  | Error: 9  | Edge: 5  | [OK]   |
 | T-16: SchedulingService.list                | Normal: 8  | Error: 2  | Edge: 5  | [OK]   |
 | T-17: SchedulingService.reRegisterAll       | Normal: 9  | Error: 6  | Edge: 8  | [OK]   |

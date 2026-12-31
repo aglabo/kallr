@@ -90,9 +90,8 @@ final List<_Case> _unchangedCases = [
 ];
 
 /// True when [text] contains a UTF-16 surrogate that is not part of a valid pair.
-bool _hasLoneSurrogate(String text) => RegExp(
-  r'[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]',
-).hasMatch(text);
+bool _hasLoneSurrogate(String text) =>
+    RegExp(r'\p{Cs}', unicode: true).hasMatch(text);
 
 void main() {
   group('mapToastKey', () {

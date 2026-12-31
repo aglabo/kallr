@@ -1,22 +1,28 @@
 # src: .gitignore
-# @(#) : main ignore settings: template
+# @(#) : git ignore basic settings
 #
-# Copyright (c) 2026- atsushifx <http://github.com/atsushifx>
+# Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 
 ## ------------------------------------------------------------
 ##   default: ignore all files
+# ignore all
 *
 
 ## ---------------------------------------------------------------
-##   General
+##   General settings, documents
 
+## Basic Documents
 # Allow README, LICENSE, CONTRIBUTING
 !**/README*
 !**/LICENSE*
 !**/CONTRIBUTING*
+
+# Allow version up documents
+!**/CHANGELOG*
+!**/Release-Note*
 
 # Allow .github directories
 !.github/
@@ -25,24 +31,26 @@
 # Allow editorconfig
 !**/.editorconfig
 
-# Allow settings
-!**/settings.json
-
 ## Root configs
+# allow on ext
+!*.json
+!*.jsonc
+!*.yaml
+!*.yml
+!*rc
+!*spec
+
+# allow pnpm packages
 !**/package.json
 !**/pnpm-lock.yaml
-!**/renovate.json
-!**/lefthook.yml
-!**/dprint.jsonc
-!**/.shellspec
-!**/.mcp.json
-!**/CHANGELOG.*
-!**/Release-Note.*
 
-## Project directories
+# allow shell settings
+!**/.shellspec
+
+## Project general directories, configs, scripts
 # config files
 !configs/
-!configs/**
+!configs/**/
 !configs/**/*.json
 !configs/**/*.yml
 !configs/**/*.yaml
@@ -51,12 +59,21 @@
 !configs/**/*.js
 !configs/**/*.mjs
 
-# runners & scripts
+# shared base configs (copy source for derived repos)
+!/base/
+!/base/**
+
+## Scripts
+# runners (for pnpm scripts)
 !/runners
-!/runners/**
+!/runners/**/
 !/runners/**/*.sh
+!/runners/**/*.ts
+
+# scripts (develop environment, ...)
 !/scripts
-!/scripts/**
+!/scripts/libs
+!/scripts/**/
 !/scripts/**/*.sh
 !/scripts/**/*.ts
 
@@ -68,61 +85,87 @@
 
 
 ## AI Agents
-# General
+# AI Agents general
 !**/AGENT.md
-
-# claude code
 !**/CLAUDE*.md
 
 # allowlist details: .claude/.gitignore
 !.claude/
-!.claude/agents/
-!.claude/agents/**
-!.claude/rules/
-!.claude/rules/**
-!.claude/commands/
-!.claude/commands/**
+!.claude/**/
+!.claude/**/*.md
 
 ##  Editor
 #   VSCode
 !.vscode/
+!.vscode/**/
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
 !.vscode/*.code-snippets
+
+
+# cspell settings, dictionaries
 !.vscode/cspell*
-!.vscode/cspell*/**
+!.vscode/cspell*/**/
+!.vscode/cspell*/**/*.dic
 
-
-## ------------------------------------------------------------
+## ----------------------------------------------------------------
 ## Project Specific: allow all files in the project directories
 
-# Flutter / Dart workspace
-# details: apps/.gitignore, packages/.gitignore
-!/pubspec.yaml
-!/pubspec.lock
+## Flutter / Dart workspace
+## details: apps/.gitignore, packages/.gitignore
+!apps/
+!apps/**/
+!packages/
+!packages/**/
+
+
+# pubspec:
+!pubspec.yaml
+!pubspec.lock
 !/analysis_options.yaml
-!/apps/
-!/apps/**
-!/packages/
-!/packages/**
 
 #   Dart / Flutter (workspace root; per-app rules: apps/.gitignore, packages/.gitignore)
-/.dart_tool/
-/build/
-**/.flutter-plugins
+.dart_tool/
+build/
+**/.flutter-plugins/
 **/.flutter-plugins-dependencies
 
-# Proof of Concept
+# flutter / dart source
+!*.dart
+
+# PWA
+!*.html
+!*.js
+!*.json
+
+## Proof of Concept: directories & files
 !/poc/
-!/poc/**
+!/poc/**/
+
+# C# for Windows Acceptance
+!*.cs
+!*.csproj
+!*.ps1
 
 
-## ------------------------------------------------------------
+
+## ---------------------------------------------------------------
+##   Allow settings/ignore
+
+
+# Allow settings
+!**/settings.json
+**/*.local.*
+
+# allow all gitignore
+!**/.gitignore
+!**/*ignore
+
+## ---------------------------------------------------------------
 ##  Re-exclude: secrets and generated files
 ##  Must stay last: these rules undo the broad allow rules above
-
 
 #   OS specific files
 .DS_Store
@@ -163,18 +206,18 @@ thumbs.db
 **/*api-key*
 **/*api_key*
 
-#   temporary directories
+# temporary directories
 **/temp
 **/tmp
 
-#   node
+# node
 **/node_modules/
+**/dist/
 **/.pnpm-store/
 
-
-## ---------------------------------------------------------------
-##   Allow ignore
-
-# allow all gitignore
-!**/.gitignore
-!**/*ignore
+# Beads / Dolt files (added by bd init)
+!.beads/
+!.beads/**/
+!.beads/config.yaml
+!.beads/issues.jsonl
+!.beads/**/SKILL.md

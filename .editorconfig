@@ -1,17 +1,16 @@
 # src: .editorconfig
-# @(#) : editorconfig template with shfmt settings
+# @(#) : editorconfig basic settings with shfmt settings
 #
 # Copyright (c) 2026- atsushifx <https://github.com/atsushifx>
 #
 # This software is released under the MIT License.
 # https://opensource.org/licenses/MIT
 
-
 root = true
 
-# ─────────────────────────────
+# ----------------------------------------------------------
 # Base Settings
-# ─────────────────────────────
+# ----------------------------------------------------------
 [*]
 end_of_line = lf
 insert_final_newline = true
@@ -20,9 +19,9 @@ indent_style = space
 indent_size = 2
 tab_width = 2
 
-# ─────────────────────────────
+# ----------------------------------------------------------
 # Exclude directories/files
-# ─────────────────────────────
+# ----------------------------------------------------------
 [**/temp/**]
 ignore = true
 
@@ -39,9 +38,9 @@ ignore = true
 ignore = true
 
 
-# ─────────────────────────────
+# ----------------------------------------------------------
 # Shell Scripts
-# ─────────────────────────────
+# ----------------------------------------------------------
 [*.{sh,bash,zsh}]
 indent_style = space
 indent_size = 2
@@ -68,28 +67,38 @@ indent_size = 4
 tab_width = 4
 
 
-# ─────────────────────────────
+# ----------------------------------------------------------
 # Source Code Files
-# ─────────────────────────────
-# TypeScript
-#[*.{ts,tsx}]
-#indent_style = space
-#indent_size = 2
-#tab_width = 2
+# ----------------------------------------------------------
+# TypeScript / JavaScript
+[*.{.ts,.tsx,js,jsx}]
+indent_style = space
+indent_size = 2
+tab_width = 2
 
+# flutter / dart
+[*.dart]
+indent_style = space
+indent_size = 2
+tab_width = 2
 
-# ─────────────────────────────
+[{pubspec.yaml,*.yaml,*.yml}]
+indent_style = space
+indent_size = 2
+tab_width = 2
+
+#----------------------------------------------------------
 # Documents
-# ─────────────────────────────
-[*.md]
+# ----------------------------------------------------------
+[*.{md,mdx,txt}]
 indent_style = space
 indent_size = 2
 tab_width = 2
 
 
-# ─────────────────────────────
+# ----------------------------------------------------------
 # configuration files
-# ─────────────────────────────
+# ----------------------------------------------------------
 [*.json]
 indent_style = space
 indent_size = 2
@@ -116,16 +125,16 @@ indent_size = 2
 tab_width = 2
 
 
-# ─────────────────────────────
+# ----------------------------------------------------------
 # Git Config Files
-# ─────────────────────────────
+# ----------------------------------------------------------
 [*.git*]
 indent_style = tab
 tab_width = 4
 
-# ─────────────────────────────
-# Special Files (e.g. Dockerfile, LICENSE)
-# ─────────────────────────────
+# ----------------------------------------------------------
+# Special Files (e.g. Makefile LICENSE)
+# ----------------------------------------------------------
 [{Makefile,*.mk}]
 indent_style = tab
 indent_size = 4

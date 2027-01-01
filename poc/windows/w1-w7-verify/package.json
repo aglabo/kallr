@@ -6,6 +6,7 @@
   "scripts": {
     "test": "cross-env MSYS=NOGLOB bash -c \"dart test test/*.spec.dart\"",
     "check": "dart format --output=none --set-exit-if-changed .",
+    "lint": "dart analyze --fatal-infos .",
     "format": "dart format ."
   }
 }

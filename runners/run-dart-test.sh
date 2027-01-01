@@ -25,12 +25,13 @@ set -euo pipefail
 _DART_TEST_TYPES='unit|functional|integration|e2e'
 
 #
-# @description List the *.spec.dart files below the __tests__/<type>/ directories of the base
-#              directory, in LC_ALL=C order. Without a base directory, the current directory is
+# @description List the *.spec.dart files below the __tests__/<type>/ directories of a
+#              directory, in LC_ALL=C order. Without a directory, the current directory is
 #              searched and the specs below its top-level poc/ are left out
-# @arg $1 string Base directory of the search. Empty when --dir is not given
+# @arg $1 string Directory of the search, relative or absolute. Empty when not given
 # @arg $2 string Test type: one of _DART_TEST_TYPES, or all for all of them
-# @stdout Newline-separated spec paths, ./-prefixed and relative to the base directory
+# @stdout Newline-separated spec paths. Below an absolute directory (starting with / or a drive
+#         letter X:) they are absolute; otherwise ./-prefixed and relative to the current directory
 # @exitcode 0 on success, including when no spec file matches
 # @exitcode * The status of get_filelist when the spec search fails
 #
@@ -42,6 +43,15 @@ _find_specs() {
   found=$(get_filelist "${dir:-.}" '*.spec.dart' "[/]__tests__/${types}/") || return
   if [[ -z $dir ]]; then
     found=$(sed '\|^\./poc/|d' <<< "$found")
+  else
+    local base prefix
+    base=$(_normalize_positive "$dir")
+    case $base in
+      .) prefix=./ ;;
+      /* | [A-Za-z]:*) prefix="${base%/}/" ;;
+      *) prefix="./${base%/}/" ;;
+    esac
+    found=$(_print_prefixed "$prefix" "$found")
   fi
   if [[ -n $found ]]; then
     LC_ALL=C sort <<< "$found"
@@ -49,45 +59,31 @@ _find_specs() {
 }
 
 #
-# @description Check that the base directory given by --dir can be used
-# @arg $1 string Base directory. Empty when --dir is not given
-# @stderr "Error: <message>" when the base directory is rejected
-# @exitcode 0 --dir is not given, or the base directory is accepted
-# @exitcode 1 The base directory is rejected
-#
-_check_base_dir() {
-  if [[ -n $1 && ! -d $1 ]]; then
-    echo "Error: --dir is not a directory: $1" >&2
-    return 1
-  fi
-}
-
-#
-# @description Run `dart test` on this shell, in the current directory, or in <path> when
-#              --dir <path> is given. --dir is consumed; its value is the base directory of the
-#              spec search, relative to the current directory, and the spec paths are relative
-#              to it.
+# @description Run `dart test` on this shell, in the current directory.
 #              --system is consumed and becomes "--preset system", once however often it is
 #              given. When the first remaining argument is exactly unit, functional,
 #              integration or e2e, it is replaced by the *.spec.dart files below
 #              __tests__/<type>/ directories, in LC_ALL=C order. all stands for the specs
-#              of these four types, as one list in the same order. With --dir and no test type
-#              word, the type is all. Without --dir, the specs below the top-level poc/ are left
-#              out.
+#              of these four types, as one list in the same order.
+#              The argument right after the type word is consumed when it exists. A file is
+#              run alone, as given, without a spec search. A directory limits the search to
+#              the specs below it. Without a file or directory there, the specs below the
+#              top-level poc/ are left out.
+#              Note: give a directory above __tests__/. The __tests__/<type>/ directories are
+#              looked up below it, so __tests__ itself or a directory inside it finds no spec.
 #              Every other argument is passed through unchanged and in order.
-#              A test type without any spec file is reported, and dart test is not run
-# @arg $@ Command line arguments
-# @stderr "Error: <message>" when the arguments cannot be parsed or --dir names no directory
+#              A spec search that finds no file is reported, and dart test is not run
+# @arg $@ Command line arguments: [<type> [<file>|<dir>]] and the arguments of dart test
+# @stderr "Error: <message>" when the arguments cannot be parsed
 # @stderr "Warning: No spec files found for test type '<type>'" when no spec file matches the type
 # @exitcode 0 No spec file matches the test type. dart test is not run
-# @exitcode 1 The arguments cannot be parsed, or --dir names no directory. dart test is not run
+# @exitcode 1 The arguments cannot be parsed. dart test is not run
 # @exitcode * The status of get_filelist when the spec search fails. dart test is not run
 # @exitcode * Otherwise, the exit code of dart test
 #
 main() {
   args_init
   args_flag SYSTEM --system
-  args_value DIR "" --dir
   args_passthrough
   parse_args "$@" || {
     echo "Error: ${ARGS_ERROR}" >&2
@@ -99,31 +95,28 @@ main() {
     preset=(--preset system)
   fi
 
-  local dir=${OPTIONS[DIR]}
-  _check_base_dir "$dir" || return
   local -a rest=("${ARGS_REST[@]+"${ARGS_REST[@]}"}") specs=()
-  local type=''
   if [[ ${rest[0]:-} == @(${_DART_TEST_TYPES}|all) ]]; then
-    type=${rest[0]}
+    local type=${rest[0]} dir='' found
     rest=("${rest[@]:1}")
-  elif [[ -n $dir ]]; then
-    type=all
-  fi
-
-  if [[ -n $type ]]; then
-    local found
-    found=$(_find_specs "$dir" "$type") || return
-    if [[ -z $found ]]; then
-      echo "Warning: No spec files found for test type '${type}'" >&2
-      return 0
+    if [[ -f ${rest[0]:-} ]]; then
+      specs=("${rest[0]}")
+      rest=("${rest[@]:1}")
+    else
+      if [[ -d ${rest[0]:-} ]]; then
+        dir=${rest[0]}
+        rest=("${rest[@]:1}")
+      fi
+      found=$(_find_specs "$dir" "$type") || return
+      if [[ -z $found ]]; then
+        echo "Warning: No spec files found for test type '${type}'" >&2
+        return 0
+      fi
+      mapfile -t specs <<< "$found"
     fi
-    mapfile -t specs <<< "$found"
   fi
 
-  (
-    cd "${dir:-.}" || exit
-    dart test "${preset[@]+"${preset[@]}"}" "${specs[@]+"${specs[@]}"}" "${rest[@]+"${rest[@]}"}"
-  )
+  dart test "${preset[@]+"${preset[@]}"}" "${specs[@]+"${specs[@]}"}" "${rest[@]+"${rest[@]}"}"
 }
 
 # Execute main only if script is run directly (not sourced)

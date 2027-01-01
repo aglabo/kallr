@@ -27,6 +27,9 @@
     "test:sh": "bash runners/run-shellspec.sh ",
     "test:sh:all": "bash runners/run-shellspec.sh all",
 
+    "test:dart": "cross-env MSYS=NOGLOB bash runners/run-dart-test.sh ",
+    "test:dart:all": "cross-env MSYS=NOGLOB bash runners/run-dart-test.sh all",
+
     "lint:gha": "concurrently --raw --group \"pnpm run lint:gha:actions\" \"pnpm run lint:gha:workflows\"",
     "lint:gha:actions": "bash runners/run-actionlint.sh ",
     "lint:gha:workflows": "concurrently --raw --group \"bash runners/run-ghalint.sh run\" \"bash runners/run-ghalint.sh act\"",

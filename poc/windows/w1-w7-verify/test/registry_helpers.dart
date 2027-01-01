@@ -11,7 +11,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
-/// Prefix of every AUMID these tests create; only such keys are modified.
+/// Prefix of every AUMID these tests create. Only such keys are modified,
+/// except by the cleanup of [captureAumidCleanup].
 const testAumidPrefix = 'kallr.test.winreg-';
 
 /// Makes the AUMIDs of this run unique.
@@ -31,7 +32,7 @@ function Open-ForAcl($name) {
   $hkcu.OpenSubKey("$baseKey\$name", $check, $rights)
 }
 
-# Restores any deny ACL of a test key, then deletes the key.
+# Restores any deny ACL of a test key, then deletes the key and its subkeys.
 function Remove-TestKey($name) {
   $key = Open-ForAcl $name
   if ($key -eq $null) { return }
@@ -42,8 +43,16 @@ function Remove-TestKey($name) {
   foreach ($rule in $denied) { $acl.RemoveAccessRuleSpecific($rule) }
   if ($denied.Count -gt 0) { $key.SetAccessControl($acl) }
   $key.Close()
+  $key = $hkcu.OpenSubKey("$baseKey\$name")
+  $children = $key.GetSubKeyNames()
+  $key.Close()
+  foreach ($child in $children) { Remove-TestKey "$name\$child" }
   $hkcu.DeleteSubKey("$baseKey\$name")
 }
+
+# The key the test names by KALLR_TEST_KEY, or AppUserModelId without one.
+$rootKey = $baseKey
+if ($env:KALLR_TEST_KEY) { $rootKey = "$baseKey\$env:KALLR_TEST_KEY" }
 ''';
 
 /// Returns a test AUMID unique to this run; its key is removed when the test
@@ -54,7 +63,8 @@ String newTestAumid(String label) {
   return aumid;
 }
 
-/// Restores the ACL of the test key of [aumid] and deletes it, if it exists.
+/// Restores the ACL of the test key of [aumid] and deletes it with its
+/// subkeys, if it exists.
 void removeTestKey(String aumid) =>
     _runOnTestKey(aumid, r'Remove-TestKey $env:KALLR_TEST_KEY');
 
@@ -76,10 +86,34 @@ void createEmptyTestKey(String aumid) => _runOnTestKey(
   r'$hkcu.CreateSubKey("$baseKey\$env:KALLR_TEST_KEY").Close()',
 );
 
-/// Returns every key and value under `AppUserModelId`, the base key included,
-/// as sorted lines. Reads only.
-List<String> snapshotAumidRegistry() => const LineSplitter().convert(
-  _powershell(r'''
+/// Writes the string value [name] = [data] to the test key of [aumid], or to
+/// its subkey [child], creating the key as needed.
+void setTestValue(String aumid, String name, String data, {String? child}) {
+  if (child != null && child.contains(r'\')) {
+    throw ArgumentError.value(child, 'child', 'not a subkey name');
+  }
+  _runOnTestKey(
+    aumid,
+    r'''
+$path = $rootKey
+if ($env:KALLR_TEST_CHILD) { $path = "$rootKey\$env:KALLR_TEST_CHILD" }
+$key = $hkcu.CreateSubKey($path)
+$key.SetValue($env:KALLR_TEST_NAME, $env:KALLR_TEST_DATA)
+$key.Close()
+''',
+    {
+      'KALLR_TEST_CHILD': child ?? '',
+      'KALLR_TEST_NAME': name,
+      'KALLR_TEST_DATA': data,
+    },
+  );
+}
+
+/// Returns every key and value under `AppUserModelId`, or under the test key
+/// [testKey], that key included, as sorted lines. Reads only.
+List<String> snapshotAumidRegistry([String? testKey]) =>
+    const LineSplitter().convert(
+      _runOnRoot(testKey, r'''
 function Show-Key($path) {
   $key = $hkcu.OpenSubKey($path)
   "key $path"
@@ -90,9 +124,71 @@ function Show-Key($path) {
   foreach ($child in $key.GetSubKeyNames()) { Show-Key "$path\$child" }
   $key.Close()
 }
-Show-Key $baseKey
+Show-Key $rootKey
 '''),
-)..sort();
+    )..sort();
+
+/// Records the keys and values under `AppUserModelId`, or under the test key
+/// [testKey], now and returns a cleanup that removes those added since. What
+/// existed before is neither changed nor restored, and `AppUserModelId` itself
+/// is never deleted.
+void Function() captureAumidCleanup([String? testKey]) {
+  final before = _listEntries(testKey).toSet();
+  return () {
+    final added = [
+      for (final entry in _listEntries(testKey))
+        if (!before.contains(entry)) entry,
+    ];
+    if (added.isEmpty) return;
+    _powershell(
+      r'''
+$added = ConvertFrom-Json $env:KALLR_TEST_ADDED
+foreach ($entry in $added) {
+  if ($entry.Count -ne 2) { continue }
+  $key = $hkcu.OpenSubKey($entry[0], $true)
+  if ($key -eq $null) { continue }
+  $key.DeleteValue($entry[1], $false)
+  $key.Close()
+}
+# Deepest first: a longer path is never the parent of a shorter one.
+$added | Where-Object { $_.Count -eq 1 -and $_[0] -ne $baseKey } |
+  ForEach-Object { $_[0] } |
+  Sort-Object -Property Length -Descending |
+  ForEach-Object { $hkcu.DeleteSubKey($_, $false) }
+''',
+      {
+        'KALLR_TEST_ADDED': jsonEncode([
+          for (final (path, name) in added) [path, ?name],
+        ]),
+      },
+    );
+  };
+}
+
+/// Lists every key (`name` is null) and value under `AppUserModelId`, or under
+/// the test key [testKey], that key included. Reads only.
+List<(String path, String? name)> _listEntries(String? testKey) {
+  final lines = const LineSplitter().convert(
+    _runOnRoot(testKey, r'''
+function Show-Entry($path) {
+  $key = $hkcu.OpenSubKey($path)
+  if ($key -eq $null) { return }
+  ConvertTo-Json -Compress @($path)
+  foreach ($name in $key.GetValueNames()) {
+    ConvertTo-Json -Compress @($path, $name)
+  }
+  foreach ($child in $key.GetSubKeyNames()) { Show-Entry "$path\$child" }
+  $key.Close()
+}
+Show-Entry $rootKey
+'''),
+  );
+  return [
+    for (final line in lines)
+      if (jsonDecode(line) case [final String path, ...final rest])
+        (path, rest.isEmpty ? null : rest.single as String),
+  ];
+}
 
 /// Removes the test keys left by earlier runs.
 void sweepStaleTestKeys() => _powershell(
@@ -107,13 +203,21 @@ if ($base -ne $null) {
   {'KALLR_TEST_PREFIX': testAumidPrefix},
 );
 
+/// Runs [script] on the test key [testKey], or on `AppUserModelId` when null.
+String _runOnRoot(String? testKey, String script) =>
+    testKey == null ? _powershell(script) : _runOnTestKey(testKey, script);
+
 /// Runs [script] with `KALLR_TEST_KEY` set to [aumid], after refusing any
 /// [aumid] that does not name a test key.
-void _runOnTestKey(String aumid, String script) {
+String _runOnTestKey(
+  String aumid,
+  String script, [
+  Map<String, String> environment = const {},
+]) {
   if (!aumid.startsWith(testAumidPrefix) || aumid.contains(r'\')) {
     throw ArgumentError.value(aumid, 'aumid', 'not a test key');
   }
-  _powershell(script, {'KALLR_TEST_KEY': aumid});
+  return _powershell(script, {...environment, 'KALLR_TEST_KEY': aumid});
 }
 
 /// Runs [script] in Windows PowerShell and returns its standard output.

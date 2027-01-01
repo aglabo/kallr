@@ -30,6 +30,9 @@ final _throwsAccessDenied = throwsA(
   isA<RegistryException>().having((e) => e.win32Code, 'win32Code', 5),
 );
 
+/// Path of the test key [testKey], as [snapshotAumidRegistry] prints it.
+String _path(String testKey) => 'Software\\Classes\\AppUserModelId\\$testKey';
+
 void main() {
   setUpAll(sweepStaleTestKeys);
 
@@ -192,6 +195,10 @@ void main() {
           group('Then: [N-003-08] - 書き込まずに拒否する', () {
             test('[Error] T-WDV-WRG-09: UsageException を投げ、レジストリを変えない', () {
               final before = snapshotAumidRegistry();
+              final removeAdded = captureAumidCleanup();
+              // Tear-downs run last-first: remove, then check the result.
+              addTearDown(() => expect(snapshotAumidRegistry(), before));
+              addTearDown(removeAdded);
 
               Object? error;
               try {
@@ -202,6 +209,89 @@ void main() {
 
               expect(snapshotAumidRegistry(), before);
               expect(error, isA<UsageException>());
+            });
+          });
+        });
+      });
+
+      /// The cleanup of [captureAumidCleanup], run on a surrogate base key
+      /// that already holds values and keys.
+      group('Given: DisplayName を持つ代理のベースキー', () {
+        late String base;
+
+        setUp(() {
+          base = newTestAumid('pre-value');
+          setTestValue(base, 'DisplayName', 'Before');
+        });
+
+        group('When: 何も書き込まずに後始末する', () {
+          group('Then: [N-004-03] - 値を残す', () {
+            test('[Edge] T-WDV-WRG-13: 呼び出し前の DisplayName が残る', () {
+              final removeAdded = captureAumidCleanup(base);
+
+              removeAdded();
+
+              expect(snapshotAumidRegistry(base), [
+                'key ${_path(base)}',
+                'value ${_path(base)} [DisplayName] String = Before',
+              ]);
+            });
+          });
+        });
+
+        group('When: 値を書き換えてから後始末する', () {
+          group('Then: [N-004-03] - 削除も復元もしない', () {
+            test('[Edge] T-WDV-WRG-14: 書き換え後の DisplayName が残る', () {
+              final removeAdded = captureAumidCleanup(base);
+              setTestValue(base, 'DisplayName', 'Kallr Test');
+
+              removeAdded();
+
+              expect(snapshotAumidRegistry(base), [
+                'key ${_path(base)}',
+                'value ${_path(base)} [DisplayName] String = Kallr Test',
+              ]);
+            });
+          });
+        });
+      });
+
+      group('Given: 空白 3 文字のキーを持つ代理のベースキー', () {
+        const blank = '   ';
+
+        group('When: 何も書き込まずに後始末する', () {
+          group('Then: [N-004-03] - キーと値を残す', () {
+            test('[Edge] T-WDV-WRG-15: 呼び出し前の空白キーと DisplayName が残る', () {
+              final base = newTestAumid('pre-key');
+              setTestValue(base, 'DisplayName', 'Before', child: blank);
+              final removeAdded = captureAumidCleanup(base);
+
+              removeAdded();
+
+              expect(snapshotAumidRegistry(base), [
+                'key ${_path(base)}',
+                'key ${_path(base)}\\$blank',
+                'value ${_path(base)}\\$blank [DisplayName] String = Before',
+              ]);
+            });
+          });
+        });
+
+        group('When: そのキーに値を追加してから後始末する', () {
+          group('Then: [N-004-03] - 追加した値だけを削除する', () {
+            test('[Edge] T-WDV-WRG-16: DisplayName を削除し、キーと他の値を残す', () {
+              final base = newTestAumid('added-value');
+              setTestValue(base, 'Other', 'keep', child: blank);
+              final removeAdded = captureAumidCleanup(base);
+              setTestValue(base, 'DisplayName', 'Kallr Test', child: blank);
+
+              removeAdded();
+
+              expect(snapshotAumidRegistry(base), [
+                'key ${_path(base)}',
+                'key ${_path(base)}\\$blank',
+                'value ${_path(base)}\\$blank [Other] String = keep',
+              ]);
             });
           });
         });

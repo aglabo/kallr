@@ -12,19 +12,26 @@ import 'dart:io';
 import 'package:test/test.dart';
 
 /// Prefix of every AUMID these tests create. Only such keys are modified,
-/// except by the cleanup of [captureAumidCleanup].
+/// except by the cleanup of [captureAumidCleanup] without a test key.
 const testAumidPrefix = 'kallr.test.winreg-';
+
+/// `AppUserModelId` under HKCU, the `$baseKey` of the scripts.
+const _baseKeyPath = r'Software\Classes\AppUserModelId';
 
 /// Makes the AUMIDs of this run unique.
 final _runSuffix = '$pid-${DateTime.now().microsecondsSinceEpoch}';
 
 /// Variables and functions shared by the PowerShell scripts.
-const _preamble = r'''
+const _preamble =
+    r'''
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $hkcu = [Microsoft.Win32.Registry]::CurrentUser
-$baseKey = 'Software\Classes\AppUserModelId'
+$baseKey = '''
+    "'$_baseKeyPath'"
+    r'''
+
 
 function Open-ForAcl($name) {
   $rights = [System.Security.AccessControl.RegistryRights]'ReadPermissions, ChangePermissions'
@@ -86,6 +93,14 @@ void createEmptyTestKey(String aumid) => _runOnTestKey(
   r'$hkcu.CreateSubKey("$baseKey\$env:KALLR_TEST_KEY").Close()',
 );
 
+/// Creates the subkey [path] of the test key of [aumid], without any value.
+/// Unlike the `child` of [setTestValue], [path] may name a deeper key with `\`.
+void createTestSubKey(String aumid, String path) => _runOnTestKey(
+  aumid,
+  r'$hkcu.CreateSubKey("$rootKey\$env:KALLR_TEST_CHILD").Close()',
+  {'KALLR_TEST_CHILD': path},
+);
+
 /// Writes the string value [name] = [data] to the test key of [aumid], or to
 /// its subkey [child], creating the key as needed.
 void setTestValue(String aumid, String name, String data, {String? child}) {
@@ -129,15 +144,26 @@ Show-Key $rootKey
     )..sort();
 
 /// Records the keys and values under `AppUserModelId`, or under the test key
-/// [testKey], now and returns a cleanup that removes those added since. What
-/// existed before is neither changed nor restored, and `AppUserModelId` itself
-/// is never deleted.
+/// [testKey], now and returns a cleanup that removes what `register('   ', ...)`
+/// may have written since. With that key as the base, it removes only:
+///
+/// - the `DisplayName` value of the base key itself
+/// - the key `'   '` directly under the base key, with its values
+/// - in a `'   '` key that already existed, its `DisplayName` value
+///
+/// Each only when absent at the time of this call, ignoring letter case. Other
+/// additions are kept. What existed before is neither changed nor restored, and
+/// the base key is never deleted. The cleanup fails if the `'   '` key it has to
+/// delete has subkeys.
 void Function() captureAumidCleanup([String? testKey]) {
-  final before = _listEntries(testKey).toSet();
+  final before = _listEntries(testKey).map(_ignoringCase).toSet();
+  final root = testKey == null ? _baseKeyPath : '$_baseKeyPath\\$testKey';
   return () {
     final added = [
       for (final entry in _listEntries(testKey))
-        if (!before.contains(entry)) entry,
+        if (!before.contains(_ignoringCase(entry)) &&
+            _canRegisterWrite(entry, root))
+          entry,
     ];
     if (added.isEmpty) return;
     _powershell(
@@ -150,11 +176,8 @@ foreach ($entry in $added) {
   $key.DeleteValue($entry[1], $false)
   $key.Close()
 }
-# Deepest first: a longer path is never the parent of a shorter one.
 $added | Where-Object { $_.Count -eq 1 -and $_[0] -ne $baseKey } |
-  ForEach-Object { $_[0] } |
-  Sort-Object -Property Length -Descending |
-  ForEach-Object { $hkcu.DeleteSubKey($_, $false) }
+  ForEach-Object { $hkcu.DeleteSubKey($_[0], $false) }
 ''',
       {
         'KALLR_TEST_ADDED': jsonEncode([
@@ -164,6 +187,21 @@ $added | Where-Object { $_.Count -eq 1 -and $_[0] -ne $baseKey } |
     );
   };
 }
+
+/// Whether `register('   ', ...)` can write [entry] under the base key [root]:
+/// the key `'   '`, or the `DisplayName` value of [root] or of that key.
+bool _canRegisterWrite((String path, String? name) entry, String root) {
+  final blank = '$root\\   ';
+  return switch (entry) {
+    (final path, null) => path == blank,
+    (final path, 'DisplayName') => path == root || path == blank,
+    _ => false,
+  };
+}
+
+/// Returns [entry] in lower case, as the registry ignores the case of names.
+(String, String?) _ignoringCase((String path, String? name) entry) =>
+    (entry.$1.toLowerCase(), entry.$2?.toLowerCase());
 
 /// Lists every key (`name` is null) and value under `AppUserModelId`, or under
 /// the test key [testKey], that key included. Reads only.

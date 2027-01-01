@@ -70,32 +70,94 @@ _rg_failed() {
 }
 
 #
+# @description Convert a filter, without its `!`, to the rg pattern: backslashes become '/',
+#   a leading ./ is dropped, and * and ? are glob wildcards.
+# @arg $1 string Filter
+# @stdout The rg pattern; empty when nothing is left
+# @exitcode 0 always
+#
+_filter_to_pattern() {
+  local __path
+  __path=$(to_slash_path "$1")
+  # Strip leading ./ so filter matches rg output (hidden paths have no ./ prefix)
+  args_to_filter "${__path#./}"
+}
+
+#
+# @description Reject an exclusion without a pattern (`!`, `!./`): it would remove every file.
+# @arg $@ Filters
+# @stderr Error: line naming the first such filter as given
+# @exitcode 0 if every exclusion has a pattern
+# @exitcode 2 otherwise
+#
+_reject_empty_exclusions() {
+  local __f
+  for __f in "$@"; do
+    [[ $__f == '!'* && -z $(_filter_to_pattern "${__f#!}") ]] || continue
+    printf 'Error: exclusion filter without a pattern: %s\n' "$__f" >&2
+    return 2
+  done
+}
+
+#
+# @description Narrow a file list by the filters of get_filelist, ANDed in the given order.
+#   A filter keeps the lines it matches; with a leading `!` it removes them instead.
+#   Apart from the `!`, both are read alike (see _filter_to_pattern), and the result is an rg regex.
+#   An exclusion without a pattern (`!`, `!./`) is an error, whatever the list holds.
+# @arg $1 string Newline-separated file list
+# @arg $@ Filters
+# @stdout The remaining lines; empty output when none remain
+# @stderr Error: line naming an exclusion without a pattern, or when rg fails (exit >= 2) or is not installed (127)
+# @exitcode 0 on success, including when no line remains
+# @exitcode 2 when an exclusion has no pattern
+# @exitcode rg's exit status when rg fails
+#
+_apply_filters() {
+  local __list="$1"
+  shift
+
+  local __f __pat __rc
+  local -a __invert
+  # Reject before filtering, so the outcome does not depend on the files present
+  _reject_empty_exclusions "$@" || return
+
+  for __f in "$@"; do
+    [[ -z $__list ]] && break
+    __invert=()
+    if [[ $__f == '!'* ]]; then
+      __invert=(-v)
+      __f="${__f#!}"
+    fi
+    __pat=$(_filter_to_pattern "$__f")
+    __rc=0
+    # MSYS would rewrite a pattern starting with / into a Windows path
+    __list=$(MSYS2_ARG_CONV_EXCL='*' rg ${__invert[@]+"${__invert[@]}"} -e "$__pat" <<< "$__list") || __rc=$?
+    _rg_failed "$__rc" "rg filter $__pat" && return "$__rc"
+  done
+
+  [[ -z $__list ]] && return 0
+  printf '%s\n' "$__list"
+}
+
+#
 # @description Get list of files matching a pattern with optional filters.
 #   Files under any node_modules directory are always excluded, with or without .gitignore.
 # @arg $1 string Search root directory
 # @arg $2 string File glob pattern (e.g. "*.spec.sh")
-# @arg $@ Additional filters, ANDed: * and ? are glob wildcards (* also matches /)
+# @arg $@ Additional filters, ANDed: * and ? are glob wildcards (* also matches /).
+#   A filter with a leading `!` excludes the files matching the rest of it.
+#   An exclusion without a pattern (`!`, `!./`) is an error, even when no file matches
 # @stdout Newline-separated list of matching file paths (./-prefixed, forward slashes); empty output when no files match
-# @stderr Error: line when rg fails (exit >= 2) or is not installed (127), sed fails, or the root cannot be entered
+# @stderr Error: line when rg fails (exit >= 2) or is not installed (127), sed fails, the root cannot be entered,
+#   or an exclusion has no pattern
 # @exitcode 0 on success, including when no file matches (rg exit 1)
 # @exitcode rg's exit status (>= 2, or 127 when rg is missing) when rg fails
-# @exitcode 2 when sed fails or the search root cannot be entered
+# @exitcode 2 when sed fails, the search root cannot be entered, or an exclusion has no pattern
 #
 get_filelist() {
   local __root="$1"
   local __pattern="$2"
   shift 2
-
-  # Collect all filters as glob-converted rg patterns
-  # (a regex filter without * or ? passes through unchanged)
-  local -a __filters=()
-  local __f __norm
-  for __f in "$@"; do
-    __norm=$(to_slash_path "$__f")
-    # Strip leading ./ so filter matches rg output (hidden paths have no ./ prefix)
-    __norm="${__norm#./}"
-    __filters+=("$(args_to_filter "$__norm")")
-  done
 
   # Enumerate files; normalize separators and prepend ./
   local __result __rc=0
@@ -111,17 +173,7 @@ get_filelist() {
   ) || __rc=$?
   _rg_failed "$__rc" "rg --files in $__root" && return "$__rc"
 
-  # Apply each filter (AND: narrow results; short-circuit on empty)
-  local __pat
-  for __pat in "${__filters[@]}"; do
-    [[ -z $__result ]] && break
-    __rc=0
-    __result=$(rg "$__pat" <<< "$__result") || __rc=$?
-    _rg_failed "$__rc" "rg filter $__pat" && return "$__rc"
-  done
-
-  [[ -z $__result ]] && return 0
-  printf '%s\n' "$__result"
+  _apply_filters "$__result" "$@"
 }
 
 #

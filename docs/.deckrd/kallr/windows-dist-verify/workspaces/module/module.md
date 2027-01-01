@@ -46,3 +46,4 @@ Issue #19 の PoC-W (W1〜W5、W7) を、未パッケージ + HKCU 登録の配�
 | `PRM` | `PendingRemoval`                                                                    |
 | `RRR` | `ReRegisterReport`                                                                  |
 | `WRG` | `WinRegistry` (実機テスト)                                                          |
+| `RAU` | `requireAumid`                                                                      |

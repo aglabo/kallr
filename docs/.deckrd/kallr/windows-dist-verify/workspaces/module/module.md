@@ -8,7 +8,7 @@ owns:
 ## windows-dist-verify
 
 Issue #19 の PoC-W (W1〜W5、W7) を、未パッケージ + HKCU 登録の配布形式で検証するための Dart コード。
-実装は、可能な限りすべて、テスト駆動で行う。FFI の呼び出しと実機での確認 (kill、再起動、ログオフ) は手動検証とする。
+実装は、可能な限りすべて、テスト駆動で行う。FFI の呼び出しと実機での確認 (kill、再起動、ログオフ) は手動検証とする。必要な場合は、専用コマンドによる実機テストで確かめる。
 
 ## テスト対象の略語
 
@@ -45,3 +45,4 @@ Issue #19 の PoC-W (W1〜W5、W7) を、未パッケージ + HKCU 登録の配�
 | `MPR` | `MappingRecord`                                                                     |
 | `PRM` | `PendingRemoval`                                                                    |
 | `RRR` | `ReRegisterReport`                                                                  |
+| `WRG` | `WinRegistry` (実機テスト)                                                          |

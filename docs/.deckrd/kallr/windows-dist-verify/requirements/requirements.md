@@ -2,7 +2,7 @@
 title: "Requirements: Windows Distribution Verify"
 module: "kallr/windows-dist-verify"
 status: Draft
-version: 1.2.1
+version: 1.3.0
 created: "2026-11-20"
 ---
 
@@ -520,6 +520,14 @@ PoC のコードを `apps/` と `packages/` に置いてはならない。
 
 実装は、可能な限りすべて、テスト駆動 (BDD の RGR サイクル) で行う。インターフェースの背後にある OS 固有の部分は、Mock でテストする。
 FFI の呼び出しと実機での確認 (kill、再起動、ログオフ→ログイン) は手動検証とする。
+ただし、必要な場合は、専用コマンドによる実機テストで確かめる。実機テストは、通常の自動テストに含めない。
+
+実機テストで確かめる機能は、次のとおり。
+
+- AUMID の登録、DisplayName の上書き、登録の削除
+- 登録の有無と DisplayName の読み取り (値の無いキーは、空の DisplayName とする)
+- レジストリの操作が拒否されたときの失敗 (`RegistryException` と Win32 コード)
+- 空白だけの AUMID では、レジストリに何も書き込まないこと
 
 ### REQ-C-003: ラベルの扱い
 
@@ -716,3 +724,4 @@ Scenario: 2 回目の起動では同じマシン ID を使う
 | 2026-11-20 | 1.1.1   | Clarify the term: use Mock instead of 偽の実装                                                                                                                                                                                                                                                                                                             |
 | 2026-11-21 | 1.2.0   | W7: accept either a restart or a logoff-and-login; REQ-F-010: check W5 completeness in w5-check (add AC-014); fix inconsistencies found in review; state that W6 belongs to Issue #18; separate 記載なし (record placeholder) from 未確認 (unconfirmed in sources); cite sources for assumptions; rewrite User Stories as facts and cover all requirements |
 | 2026-11-21 | 1.2.1   | Rename UD-IDs to the UD-<CODE>-NNN form (no meaning change)                                                                                                                                                                                                                                                                                                |
+| 2027-01-01 | 1.3.0   | Revise REQ-C-002: allow real-machine tests run by a dedicated command, and list the functions they check                                                                                                                                                                                                                                                   |

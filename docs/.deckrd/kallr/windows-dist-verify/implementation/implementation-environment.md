@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Environment)"
 based-on: specifications-environment.md v1.1.0
 status: Draft
-version: 1.5.0
+version: 1.6.0
 created: "2026-11-22"
 ---
 
@@ -186,7 +186,9 @@ W5Report w5Check(W5Input input, NotificationEnvironment env, PermissionProbe pro
 
 ## 4. Windows Implementation (`windows/`)
 
-OS に触れる部分。自動テストの対象にせず、手動検証で確かめる (REQ-C-002)。各クラスは §2.1 の IF を実装するだけで、判断のロジックを持たない。
+OS に触れる部分。通常の自動テストの対象にせず、手動検証で確かめる (REQ-C-002)。
+`win_registry.dart` は、専用コマンドによる実機テストでも確かめる。
+各クラスは §2.1 の IF を実装するだけで、判断のロジックを持たない。
 
 ### 4.1 `win_registry.dart` (`AumidRegistry`)
 
@@ -277,3 +279,4 @@ advapi32 の関数を FFI で呼ぶ。外部コマンドには頼らない。使
 | 2026-11-28 | 1.4.0   | A rejected permission value throws without calling `probe.current()` (2.4)                                                                                                                                                            |
 | 2026-11-30 | 1.4.1   | Wrap two over-length list items in §4 (clarification)                                                                                                                                                                                 |
 | 2026-11-30 | 1.5.0   | A `match` also holds `recorded` (2.4); define the `-` for null values, the field order and the status text of the show / w5-check output (3.2)                                                                                        |
+| 2027-01-01 | 1.6.0   | Check `win_registry.dart` with real-machine tests (§4, REQ-C-002)                                                                                                                                                                     |

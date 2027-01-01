@@ -127,8 +127,21 @@ $key.Close()
 /// Returns every key and value under `AppUserModelId`, or under the test key
 /// [testKey], that key included, as sorted lines. Reads only.
 List<String> snapshotAumidRegistry([String? testKey]) =>
-    const LineSplitter().convert(
-      _runOnRoot(testKey, r'''
+    _sortedLines(_runOnRoot(testKey, '$_showKey\nShow-Key \$rootKey'));
+
+/// Returns the lines of [snapshotAumidRegistry] for the key [name] under
+/// `AppUserModelId`, or none when it does not exist. Unlike there, [name] need
+/// not name a test key. Reads only.
+List<String> snapshotAumidKey(String name) => _sortedLines(
+  _powershell(
+    '$_showKey\nif (\$hkcu.OpenSubKey(\$rootKey) -ne \$null) '
+    '{ Show-Key \$rootKey }',
+    {'KALLR_TEST_KEY': name},
+  ),
+);
+
+/// Defines `Show-Key`, which prints a key, its values and its subkeys.
+const _showKey = r'''
 function Show-Key($path) {
   $key = $hkcu.OpenSubKey($path)
   "key $path"
@@ -139,22 +152,24 @@ function Show-Key($path) {
   foreach ($child in $key.GetSubKeyNames()) { Show-Key "$path\$child" }
   $key.Close()
 }
-Show-Key $rootKey
-'''),
-    )..sort();
+''';
+
+/// Splits the output of a script into sorted lines.
+List<String> _sortedLines(String output) =>
+    const LineSplitter().convert(output)..sort();
 
 /// Records the keys and values under `AppUserModelId`, or under the test key
 /// [testKey], now and returns a cleanup that removes what `register('   ', ...)`
 /// may have written since. With that key as the base, it removes only:
 ///
 /// - the `DisplayName` value of the base key itself
-/// - the key `'   '` directly under the base key, with its values
-/// - in a `'   '` key that already existed, its `DisplayName` value
+/// - the `DisplayName` value of the key `'   '` directly under the base key
+/// - that `'   '` key, if it then has no value (the default value included) and
+///   no subkey
 ///
 /// Each only when absent at the time of this call, ignoring letter case. Other
-/// additions are kept. What existed before is neither changed nor restored, and
-/// the base key is never deleted. The cleanup fails if the `'   '` key it has to
-/// delete has subkeys.
+/// additions are kept, as is a `'   '` key that holds any. What existed before
+/// is neither changed nor restored, and the base key is never deleted.
 void Function() captureAumidCleanup([String? testKey]) {
   final before = _listEntries(testKey).map(_ignoringCase).toSet();
   final root = testKey == null ? _baseKeyPath : '$_baseKeyPath\\$testKey';
@@ -177,7 +192,13 @@ foreach ($entry in $added) {
   $key.Close()
 }
 $added | Where-Object { $_.Count -eq 1 -and $_[0] -ne $baseKey } |
-  ForEach-Object { $hkcu.DeleteSubKey($_[0], $false) }
+  ForEach-Object {
+    $key = $hkcu.OpenSubKey($_[0])
+    if ($key -eq $null) { return }
+    $isEmpty = $key.ValueCount -eq 0 -and $key.SubKeyCount -eq 0
+    $key.Close()
+    if ($isEmpty) { $hkcu.DeleteSubKey($_[0], $false) }
+  }
 ''',
       {
         'KALLR_TEST_ADDED': jsonEncode([
@@ -189,12 +210,14 @@ $added | Where-Object { $_.Count -eq 1 -and $_[0] -ne $baseKey } |
 }
 
 /// Whether `register('   ', ...)` can write [entry] under the base key [root]:
-/// the key `'   '`, or the `DisplayName` value of [root] or of that key.
+/// the key `'   '`, or the `DisplayName` value of [root] or of that key. The
+/// value name matches ignoring letter case, as in the registry.
 bool _canRegisterWrite((String path, String? name) entry, String root) {
   final blank = '$root\\   ';
   return switch (entry) {
     (final path, null) => path == blank,
-    (final path, 'DisplayName') => path == root || path == blank,
+    (final path, final String name) when name.toLowerCase() == 'displayname' =>
+      path == root || path == blank,
     _ => false,
   };
 }

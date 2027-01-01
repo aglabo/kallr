@@ -36,6 +36,16 @@ final _throwsAccessDenied = throwsA(
 /// Path of the test key [testKey], as [snapshotAumidRegistry] prints it.
 String _path(String testKey) => 'Software\\Classes\\AppUserModelId\\$testKey';
 
+/// Expects [captureAumidCleanup] to refuse [testKey] when called, and the key
+/// [name] under `AppUserModelId`, present or not, to stay as it was.
+void _expectRefused(String testKey, {required String name}) {
+  final before = snapshotAumidKey(name);
+
+  expect(() => captureAumidCleanup(testKey), throwsArgumentError);
+
+  expect(snapshotAumidKey(name), before);
+}
+
 void main() {
   setUpAll(sweepStaleTestKeys);
 
@@ -333,6 +343,26 @@ void main() {
         });
       });
 
+      group('Given: 値のない空白キーを持つ代理のベースキー', () {
+        group('When: そのキーに displayname を追加してから後始末する', () {
+          group('Then: [N-007-06] - 大文字小文字を区別せず削除する', () {
+            test('[Edge] T-WDV-WRG-49: displayname を削除し、空白キーを残す', () {
+              final base = newTestAumid('case-added');
+              createTestSubKey(base, _blank);
+              final removeAdded = captureAumidCleanup(base);
+              setTestValue(base, 'displayname', 'Kallr Test', child: _blank);
+
+              expect(removeAdded, returnsNormally);
+
+              expect(snapshotAumidRegistry(base), [
+                'key ${_path(base)}',
+                'key ${_path(base)}\\$_blank',
+              ]);
+            });
+          });
+        });
+      });
+
       group('Given: 値のない代理のベースキー', () {
         late String base;
 
@@ -343,11 +373,65 @@ void main() {
 
         group('When: 空白 3 文字のキーを追加してから後始末する', () {
           group('Then: [N-006-01] - 追加したキーを削除する', () {
-            test('[Edge] T-WDV-WRG-17: 空白キーを値ごと削除し、ベースキーを残す', () {
+            test('[Edge] T-WDV-WRG-17: 空の状態になった空白キーを削除し、ベースキーを残す', () {
               final removeAdded = captureAumidCleanup(base);
               setTestValue(base, 'DisplayName', 'Kallr Test', child: _blank);
 
               removeAdded();
+
+              expect(snapshotAumidRegistry(base), ['key ${_path(base)}']);
+            });
+          });
+
+          group('Then: [N-007-02] - 他の値を持つキーを残す', () {
+            test('[Edge] T-WDV-WRG-37: DisplayName だけを削除し、空白キーと他の値を残す', () {
+              final removeAdded = captureAumidCleanup(base);
+              setTestValue(base, 'DisplayName', 'Kallr Test', child: _blank);
+              setTestValue(base, 'Other', 'keep', child: _blank);
+
+              expect(removeAdded, returnsNormally);
+
+              expect(snapshotAumidRegistry(base), [
+                'key ${_path(base)}',
+                'key ${_path(base)}\\$_blank',
+                'value ${_path(base)}\\$_blank [Other] String = keep',
+              ]);
+            });
+          });
+
+          group('Then: [N-007-03] - サブキーを持つキーを残す', () {
+            test('[Edge] T-WDV-WRG-40: DisplayName だけを削除し、空白キーとサブキーを残す', () {
+              final removeAdded = captureAumidCleanup(base);
+              setTestValue(base, 'DisplayName', 'Kallr Test', child: _blank);
+              createTestSubKey(base, '$_blank\\sub');
+
+              expect(removeAdded, returnsNormally);
+
+              expect(snapshotAumidRegistry(base), [
+                'key ${_path(base)}',
+                'key ${_path(base)}\\$_blank',
+                'key ${_path(base)}\\$_blank\\sub',
+              ]);
+            });
+          });
+
+          group('Then: [N-007-04] - 空のキーを削除する', () {
+            test('[Edge] T-WDV-WRG-43: 値を持たない空白キーを削除し、ベースキーを残す', () {
+              final removeAdded = captureAumidCleanup(base);
+              createTestSubKey(base, _blank);
+
+              expect(removeAdded, returnsNormally);
+
+              expect(snapshotAumidRegistry(base), ['key ${_path(base)}']);
+            });
+          });
+
+          group('Then: [N-007-06] - 大文字小文字を区別せず削除する', () {
+            test('[Edge] T-WDV-WRG-50: displayname だけの空白キーを削除し、ベースキーを残す', () {
+              final removeAdded = captureAumidCleanup(base);
+              setTestValue(base, 'displayname', 'Kallr Test', child: _blank);
+
+              expect(removeAdded, returnsNormally);
 
               expect(snapshotAumidRegistry(base), ['key ${_path(base)}']);
             });
@@ -359,6 +443,17 @@ void main() {
             test('[Normal] T-WDV-WRG-20: DisplayName を削除し、ベースキーを残す', () {
               final removeAdded = captureAumidCleanup(base);
               setTestValue(base, 'DisplayName', 'Kallr Test');
+
+              removeAdded();
+
+              expect(snapshotAumidRegistry(base), ['key ${_path(base)}']);
+            });
+          });
+
+          group('Then: [N-007-05] - 大文字小文字を区別せず削除する', () {
+            test('[Edge] T-WDV-WRG-46: 追加した displayname を削除し、ベースキーを残す', () {
+              final removeAdded = captureAumidCleanup(base);
+              setTestValue(base, 'displayname', 'Kallr Test');
 
               removeAdded();
 
@@ -470,25 +565,15 @@ void main() {
         group('When: captureAumidCleanup を呼ぶ', () {
           group('Then: [N-006-05] - 呼び出し時に拒否する', () {
             test('[Error] T-WDV-WRG-35: 接頭辞のない名前は ArgumentError', () {
-              final before = snapshotAumidRegistry();
-
-              expect(
-                () => captureAumidCleanup('kallr.other-key'),
-                throwsArgumentError,
-              );
-
-              expect(snapshotAumidRegistry(), before);
+              _expectRefused('kallr.other-key', name: 'kallr.other-key');
             });
 
             test('[Error] T-WDV-WRG-36: 接頭辞があっても \\ を含む名前は ArgumentError', () {
-              final before = snapshotAumidRegistry();
-
-              expect(
-                () => captureAumidCleanup(r'kallr.test.winreg-x\child'),
-                throwsArgumentError,
+              // The parent key is compared, so that `child` is included.
+              _expectRefused(
+                r'kallr.test.winreg-x\child',
+                name: 'kallr.test.winreg-x',
               );
-
-              expect(snapshotAumidRegistry(), before);
             });
           });
         });

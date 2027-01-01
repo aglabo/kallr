@@ -35,6 +35,18 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
   }
 
   #
+  # @description Stub of `dart` that appends each call to the records of the `dart` stub. Used by
+  #              the single run cases
+  # @arg $@ Arguments given to dart
+  # @exitcode ${_DART_EXIT}, 0 when unset
+  #
+  _dart_append() {
+    pwd >> "$_DART_PWD_FILE"
+    printf '<%s>\n' "$@" >> "$_DART_ARGS_FILE"
+    return "${_DART_EXIT:-0}"
+  }
+
+  #
   # @description Print each argument as `<argument>` on its own line, as the stub records them.
   #              The brackets keep an empty argument visible, so equality also fixes the count
   # @arg $@ Expected arguments of dart
@@ -956,6 +968,436 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           _DART_EXIT=79
           When call main --system
           The status should equal 79
+        End
+      End
+    End
+  End
+
+  # --dir: the specs are searched below the base directory, and dart test runs there
+  Describe "Given: a package directory with specs below and outside a --dir base directory"
+    BeforeEach '_make_files app/__tests__/{unit,functional,integration,e2e}/a.spec.dart __tests__/unit/outside.spec.dart'
+
+    Describe "When: main is called with --dir and a test type"
+      Describe "Then: [N-013-01][T-01-01] - runs dart test once in the base directory with its specs"
+        It "[Normal] T-WDV-RDT-82: passes only the unit specs below the base directory"
+          When call _main_in_package --dir app unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-83: passes the specs of the four types below the base directory"
+          When call _main_in_package --dir app all
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/{e2e,functional,integration,unit}/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-84: consumes --dir after the type word"
+          When call _main_in_package unit --dir app
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-85: applies --system and other arguments together with --dir"
+          When call _main_in_package --system --dir app unit --name foo
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system ./__tests__/unit/a.spec.dart --name foo)"
+        End
+      End
+    End
+  End
+
+  # --dir: a failing dart test in the base directory
+  Describe "Given: a unit spec below a --dir base directory and a dart stub that fails"
+    BeforeEach '_make_files app/__tests__/unit/a.spec.dart'
+
+    Describe "When: main is called with --dir and unit"
+      Describe "Then: [N-013-01][T-01-02] - returns the exit code of dart test unchanged"
+        It "[Error] T-WDV-RDT-86: returns 65 for a failing dart test after --dir"
+          _DART_EXIT=65
+          When call _main_in_package --dir app unit
+          The status should equal 65
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # --dir: path form, order and single run at the limits of the base directory layout
+  Describe "Given: a --dir base directory with an unusual layout"
+    Describe "When: main is called with --dir and unit"
+      Describe "Then: [N-013-01][T-01-03] - keeps the path form, order and single run"
+        It "[Edge] T-WDV-RDT-87: passes specs at different depths to one call in LC_ALL=C order"
+          _make_files app/__tests__/unit/a.spec.dart app/B/__tests__/unit/a.spec.dart app/pkg/lib/__tests__/unit/sub/c.spec.dart
+          When call _main_in_package --dir app unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./B/__tests__/unit/a.spec.dart ./__tests__/unit/a.spec.dart ./pkg/lib/__tests__/unit/sub/c.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-88: stays in the base directory below a pubspec.yaml"
+          _make_files pubspec.yaml app/__tests__/unit/a.spec.dart
+          When call _main_in_package --dir app unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-89: gives ./ paths for a multi-segment base directory with a trailing slash"
+          _make_files pkgs/app/__tests__/unit/a.spec.dart
+          When call _main_in_package --dir pkgs/app/ unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/pkgs/app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-90: uses a base directory containing a space as one path"
+          _make_files "my app/__tests__/unit/a.spec.dart"
+          When call _main_in_package --dir 'my app' unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/my app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # --dir without a test type word: the type is all
+  Describe "Given: specs of each test type in the current directory and in pkg/"
+    BeforeEach '_make_typed_specs' '_make_files pkg/__tests__/{unit,functional,integration,e2e}/a.spec.dart'
+
+    Describe "When: main is called with --dir and no test type word"
+      Describe "Then: [N-013-02][T-01-01] - runs the specs of the four types below the base directory"
+        It "[Normal] T-WDV-RDT-91: runs the four types below the base directory only"
+          When call _main_in_package --dir pkg
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/{e2e,functional,integration,unit}/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-92: applies --system to the --dir run as --preset system"
+          When call _main_in_package --system --dir pkg
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system ./__tests__/{e2e,functional,integration,unit}/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-93: passes the other options after the spec files, unchanged and in order"
+          When call _main_in_package --dir pkg --name foo -r expanded
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/{e2e,functional,integration,unit}/a.spec.dart --name foo -r expanded)"
+        End
+      End
+    End
+  End
+
+  # --dir: a word that only resembles a test type does not select a type
+  Describe "Given: a unit and an e2e spec below a --dir base directory"
+    BeforeEach '_make_files pkg/__tests__/{unit,e2e}/a.spec.dart'
+
+    Describe "When: main is called with --dir and a word that resembles a type"
+      Describe "Then: [N-013-02][T-01-02] - takes the type as all and passes the word through"
+        It "[Edge] T-WDV-RDT-94: passes units after the specs of all types"
+          When call _main_in_package --dir pkg units
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/{e2e,unit}/a.spec.dart units)"
+        End
+      End
+    End
+  End
+
+  # Without --dir, the specs under the top-level poc/ are not searched
+  Describe "Given: a package directory with specs under the top-level poc/ and elsewhere"
+    Describe "When: main is called with a test type and no --dir"
+      Describe "Then: [N-013-03][T-01-01] - leaves out the specs under the top-level poc/"
+        It "[Normal] T-WDV-RDT-95: passes only the unit spec outside poc/"
+          _make_files packages/core/__tests__/unit/a.spec.dart poc/windows/w1/__tests__/unit/p.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./packages/core/__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-96: passes none of the specs under poc/ for all"
+          _make_typed_specs
+          _make_files poc/windows/w1/__tests__/{unit,functional,integration,e2e}/p.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/{e2e,functional,integration,unit}/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # Without --dir, a __tests__ directory directly below poc/ is left out too
+  Describe "Given: a package directory with a unit spec in poc/__tests__/unit/"
+    Describe "When: main is called with unit and no --dir"
+      Describe "Then: [N-013-03][T-01-02] - leaves out the spec directly below poc/"
+        It "[Edge] T-WDV-RDT-97: passes only the spec outside poc/"
+          _make_files __tests__/unit/a.spec.dart poc/__tests__/unit/p.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # --dir selects the specs under poc/: the poc/ exclusion applies only without --dir
+  Describe "Given: a package directory with specs under poc/"
+    Describe "When: main is called with --dir on or above poc/"
+      Describe "Then: [N-013-04][T-01-01] - runs the specs under poc/"
+        It "[Normal] T-WDV-RDT-98: runs the spec under poc/ for --dir poc"
+          _make_files poc/__tests__/unit/a.spec.dart
+          When call _main_in_package --dir poc unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/poc"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-99: runs the specs under poc/ and outside it for --dir ."
+          _make_files __tests__/unit/a.spec.dart poc/__tests__/unit/b.spec.dart
+          When call _main_in_package --dir . unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart ./poc/__tests__/unit/b.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # --dir below poc/ excludes nothing
+  Describe "Given: a package directory with a unit spec in poc/windows/"
+    Describe "When: main is called with --dir below poc/"
+      Describe "Then: [N-013-04][T-01-02] - runs the specs below that directory"
+        It "[Edge] T-WDV-RDT-100: runs the spec for --dir poc/windows"
+          _make_files poc/windows/__tests__/unit/a.spec.dart
+          When call _main_in_package --dir poc/windows unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/poc/windows"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # Without --dir and a type word: one dart test in the current directory, no spec search
+  Describe "Given: a package directory with packages in poc/p/ and pkg/"
+    BeforeEach '_make_files poc/p/pubspec.yaml poc/p/__tests__/unit/a.spec.dart pkg/pubspec.yaml pkg/__tests__/unit/b.spec.dart'
+    get_filelist() { _search_spy; }
+    # Every run is appended, so that a second run changes the records
+    dart() { _dart_append "$@"; }
+
+    Describe "When: main is called without --dir and a type word"
+      Describe "Then: [N-013-05][T-01-01] - passes the arguments to one dart test in the current directory"
+        It "[Normal] T-WDV-RDT-101: passes options and a test path unchanged and in order"
+          When call _main_in_package --name foo -r expanded test/a_test.dart
+          The status should equal 0
+          The path "$_SEARCH_CALLED_FILE" should not be exist
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --name foo -r expanded test/a_test.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-102: turns --system into --preset system for the single run"
+          When call _main_in_package -r expanded --system test/a_test.dart
+          The status should equal 0
+          The path "$_SEARCH_CALLED_FILE" should not be exist
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system -r expanded test/a_test.dart)"
+        End
+      End
+
+      Describe "Then: [N-013-05][T-01-02] - returns the exit code of dart test unchanged"
+        It "[Error] T-WDV-RDT-103: returns 65 for a failing dart test without --dir and a type word"
+          _DART_EXIT=65
+          When call _main_in_package test/a_test.dart
+          The status should equal 65
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test test/a_test.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with no arguments"
+      Describe "Then: [N-013-05][T-01-03] - runs one dart test without a spec search"
+        It "[Edge] T-WDV-RDT-104: runs dart test once with no further arguments"
+          When call _main_in_package
+          The status should equal 0
+          The path "$_SEARCH_CALLED_FILE" should not be exist
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test)"
+        End
+      End
+    End
+  End
+
+
+  # --dir without a value is rejected by the parser before dart runs
+  Describe "Given: a dart stub and no --dir value"
+    Describe "When: main is called with --dir as the last argument"
+      Describe "Then: [N-013-06][T-01-01] - reports the parse error and does not run dart test"
+        It "[Error] T-WDV-RDT-105: returns 1 with the parser message on stderr for a trailing --dir"
+          When call main --dir
+          The status should equal 1
+          The stderr should equal "Error: --dir requires a value"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+
+    Describe "When: main is called with an empty --dir value"
+      Describe "Then: [N-013-06][T-01-02] - reports the parse error and does not run dart test"
+        It "[Edge] T-WDV-RDT-106: returns 1 with the parser message on stderr for --dir \"\""
+          When call main --dir ""
+          The status should equal 1
+          The stderr should equal "Error: --dir requires a value"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+  End
+
+
+  # --dir naming no directory is rejected before the spec search and dart
+  Describe "Given: a package directory with a unit spec and no directory at the --dir path"
+    BeforeEach '_make_files __tests__/unit/a.spec.dart'
+
+    Describe "When: main is called with --dir and a test type"
+      Describe "Then: [N-013-07][T-01-01] - reports an error and does not run dart test"
+        It "[Error] T-WDV-RDT-107: returns 1 when nothing exists at the --dir path"
+          When call _main_in_package --dir missing unit
+          The status should equal 1
+          The stderr should start with "Error: "
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+
+        It "[Error] T-WDV-RDT-108: returns 1 when the --dir path is a regular file"
+          _make_files afile
+          When call _main_in_package --dir afile unit
+          The status should equal 1
+          The stderr should start with "Error: "
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+
+    Describe "When: main is called with --dir and no test type word"
+      Describe "Then: [N-013-07][T-01-01] - reports an error and does not run dart test"
+        It "[Error] T-WDV-RDT-109: returns 1 when nothing exists at the --dir path"
+          When call _main_in_package --dir missing
+          The status should equal 1
+          The stderr should start with "Error: "
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+  End
+
+
+  # Without --dir, only the top-level poc/ is left out, not other directories named like it
+  Describe "Given: a package directory with a unit spec in a directory named like poc/"
+    Describe "When: main is called with unit and no --dir"
+      Describe "Then: [N-013-08][T-01-01] - runs the spec outside the top-level poc/"
+        It "[Edge] T-WDV-RDT-110: runs the spec under a nested directory named poc"
+          _make_files lib/poc/__tests__/unit/a.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./lib/poc/__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-111: runs the spec under a directory whose name only starts with poc"
+          _make_files pocket/__tests__/unit/a.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./pocket/__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+
+  # --dir: the directories left out of the spec search stay left out below the base directory
+  Describe "Given: a --dir base directory with specs under .dart_tool or node_modules"
+    Describe "When: main is called with --dir and unit"
+      Describe "Then: [N-013-09][T-01-01] - runs dart test without those specs"
+        It "[Edge] T-WDV-RDT-112: ignores the specs under .dart_tool for --dir pkg"
+          _make_files pkg/__tests__/unit/a.spec.dart pkg/.dart_tool/__tests__/unit/x.spec.dart
+          When call _main_in_package --dir pkg unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-113: ignores the specs under node_modules for --dir pkg"
+          _make_files pkg/__tests__/unit/a.spec.dart pkg/node_modules/dep/__tests__/unit/x.spec.dart
+          When call _main_in_package --dir pkg unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-114: ignores the specs under .dart_tool for --dir poc"
+          _make_files poc/__tests__/unit/a.spec.dart poc/.dart_tool/__tests__/unit/x.spec.dart
+          When call _main_in_package --dir poc unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/poc"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-115: ignores the specs under node_modules for --dir poc"
+          _make_files poc/__tests__/unit/a.spec.dart poc/node_modules/dep/__tests__/unit/x.spec.dart
+          When call _main_in_package --dir poc unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR/poc"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+
+  # A test type run without any spec file is reported, with --dir and with the poc/ exclusion
+  Describe "Given: a --dir base directory with a Dart test file and no spec file"
+    BeforeEach '_make_files pkg/test/a_test.dart'
+
+    Describe "When: main is called with --dir and unit"
+      Describe "Then: [N-013-10][T-01-01] - warns, returns 0 and does not run dart test"
+        It "[Edge] T-WDV-RDT-116: reports that unit has no spec files below the base directory"
+          When call _main_in_package --dir pkg unit
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'unit'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+
+    Describe "When: main is called with --dir and no test type word"
+      Describe "Then: [N-013-10][T-01-01] - warns, returns 0 and does not run dart test"
+        It "[Edge] T-WDV-RDT-117: reports that all has no spec files below the base directory"
+          When call _main_in_package --dir pkg
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'all'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+  End
+
+
+  # Specs left out by the poc/ exclusion do not count
+  Describe "Given: a package directory whose only unit spec is under the top-level poc/"
+    Describe "When: main is called with unit and no --dir"
+      Describe "Then: [N-013-10][T-01-01] - warns, returns 0 and does not run dart test"
+        It "[Edge] T-WDV-RDT-118: reports that unit has no spec files outside poc/"
+          _make_files poc/__tests__/unit/a.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'unit'"
+          The path "$_DART_ARGS_FILE" should not be exist
         End
       End
     End

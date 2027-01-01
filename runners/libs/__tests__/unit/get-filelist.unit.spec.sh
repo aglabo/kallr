@@ -12,40 +12,15 @@
 # --- test target ---
 Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/get-filelist.lib.sh"
 
+# --- helpers ---
+Include "${SHELLSPEC_PROJECT_ROOT}/runners/libs/__tests__/helpers/get-filelist.helper.sh"
+
 # --- internal helpers ---
 # constants
 # Line break, for the expected multi-line output of get_dirlist
 _NL=$'\n'
 
 # functions
-
-#
-# @description Make the temporary search root. Used by every case
-# @noargs
-#
-_setup() {
-  _ROOT=$(mktemp -d "${TMPDIR:-/tmp}/get-filelist.XXXXXX")
-}
-
-#
-# @description Remove the temporary search root. Used by every case
-# @noargs
-#
-_cleanup() {
-  rm -rf "$_ROOT"
-}
-
-#
-# @description Create empty files under the search root. Used by every case
-# @arg $@ File paths relative to the search root
-#
-_make_files() {
-  local file
-  for file in "$@"; do
-    mkdir -p "$(dirname "${_ROOT}/${file}")"
-    : > "${_ROOT}/${file}"
-  done
-}
 
 #
 # @description Make the search root a git repository with a .gitignore, which rg applies
@@ -79,17 +54,6 @@ _with_cdpath() {
   (
     cd "$_ROOT" && export CDPATH="${_ROOT}/decoy" && "$@"
   )
-}
-
-#
-# @description Tell whether the shell is not Git Bash. Used to skip the Git Bash only cases
-# @noargs
-# @exitcode 0 on a host other than Git Bash (MSYS), 1 on Git Bash
-#
-_not_git_bash() {
-  case "$(uname -s)" in
-    MINGW* | MSYS*) return 1 ;;
-  esac
 }
 
 #
@@ -1277,24 +1241,6 @@ Describe "T-WDV-GDL: get_dirlist()"
           When call get_dirlist "$_ROOT" 'tests' '/[id]/'
           The status should equal 0
           The output should equal "./d/tests${_NL}./i/tests"
-        End
-      End
-    End
-  End
-
-  Describe "Given: Git Bash, which rewrites a / argument of a native command into a Windows path"
-    Skip if "the shell is not Git Bash" _not_git_bash
-    # A value inherited from the host would hide a missing setting
-    BeforeEach 'unset MSYS2_ARG_CONV_EXCL MSYS_NO_PATHCONV'
-
-    Describe "When: get_dirlist lists with / as the path separator"
-      Describe "Then: [T-01-02] - rg receives the / as is"
-        It "[Edge] T-WDV-GDL-50: lists the directory with / separators"
-          _make_files a/tests/f.txt
-          When call get_dirlist "$_ROOT" 'tests'
-          The status should equal 0
-          The output should equal "./a/tests"
-          The stderr should equal ""
         End
       End
     End

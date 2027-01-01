@@ -46,7 +46,7 @@
     "lint:poc": "pnpm --filter \"./poc/windows/*\" --parallel run lint",
     "check:poc": "pnpm --filter \"./poc/windows/*\" --parallel run check",
     "format:poc": "pnpm --filter \"./poc/windows/*\" --parallel run format",
-    "test:poc": "pnpm --filter \"./poc/windows/*\" --parallel run test"
+    "test:poc": "cross-env MSYS=NOGLOB bash runners/run-dart-test.sh all poc"
   },
   "devDependencies": {
     "@commitlint/config-conventional": "^21.3.0"

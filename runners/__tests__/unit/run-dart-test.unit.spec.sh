@@ -15,6 +15,11 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
   Include "${SHELLSPEC_PROJECT_ROOT}/runners/run-dart-test.sh"
 
   # --- internal helpers ---
+  # constants
+
+  # Paths of the specs made by _make_typed_specs, in LC_ALL=C order. Used by the all cases
+  _TYPED_SPECS=(./__tests__/{e2e,functional,integration,unit}/a.spec.dart)
+
   # functions
 
   #
@@ -324,6 +329,164 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
         End
       End
     End
+
+    Describe "When: main is called with all"
+      Describe "Then: [N-012-01][T-01-01] - passes the specs of the four types as one sorted list"
+        It "[Normal] T-WDV-RDT-46: passes the spec of each type instead of all"
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+        End
+      End
+    End
+
+    Describe "When: main is called with all and dart test fails"
+      Describe "Then: [N-012-01][T-01-02][N-012-08][T-01-01] - returns the exit code of dart test unchanged"
+        It "[Error] T-WDV-RDT-81: returns 65 for a failing dart test after all"
+          _DART_EXIT=65
+          When call _main_in_package all
+          The status should equal 65
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+          The stderr should equal ""
+        End
+
+        It "[Error] T-WDV-RDT-50: returns 65 for a failing dart test after --system all"
+          _DART_EXIT=65
+          When call _main_in_package --system all
+          The status should equal 65
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system "${_TYPED_SPECS[@]}")"
+          The stderr should equal ""
+        End
+      End
+    End
+
+    Describe "When: main is called with --system and all"
+      Describe "Then: [N-012-02][T-01-01] - puts --preset system before the spec files"
+        It "[Normal] T-WDV-RDT-53: turns --system before all into --preset system"
+          When call _main_in_package --system all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system "${_TYPED_SPECS[@]}")"
+        End
+
+        It "[Normal] T-WDV-RDT-54: turns --system after all into --preset system"
+          When call _main_in_package all --system
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system "${_TYPED_SPECS[@]}")"
+        End
+      End
+    End
+
+    Describe "When: main is called with all and other arguments"
+      Describe "Then: [N-012-02][T-01-02] - passes the other arguments after the spec files"
+        It "[Normal] T-WDV-RDT-55: passes the options after all unchanged and in order"
+          When call _main_in_package all --name foo -r expanded
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}" --name foo -r expanded)"
+        End
+      End
+    End
+
+    Describe "When: main is called with all and an argument that could be reinterpreted"
+      Describe "Then: [N-012-02][T-01-03] - passes the argument unchanged"
+        It "[Edge] T-WDV-RDT-56: does not split an argument containing spaces after all"
+          When call _main_in_package all --name "adds two numbers"
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}" --name "adds two numbers")"
+        End
+
+        It "[Edge] T-WDV-RDT-57: passes a type word after all without expanding it"
+          When call _main_in_package all unit
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}" unit)"
+        End
+      End
+    End
+
+    Describe "When: main is called with all and a file that is not a spec of the four types"
+      Describe "Then: [N-012-03][T-01-01] - passes no file other than the specs of the four types"
+        It "[Edge] T-WDV-RDT-58: ignores a spec below another directory under __tests__/"
+          _make_files __tests__/all/x.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+        End
+
+        It "[Edge] T-WDV-RDT-59: ignores a directory that only ends in __tests__"
+          _make_files not__tests__/unit/x.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+        End
+
+        It "[Edge] T-WDV-RDT-60: ignores a directory that only starts with a type name"
+          _make_files __tests__/unit_extra/x.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+        End
+
+        It "[Edge] T-WDV-RDT-61: ignores the specs under .dart_tool"
+          _make_files .dart_tool/__tests__/unit/x.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+        End
+
+        It "[Edge] T-WDV-RDT-62: ignores the specs under node_modules"
+          _make_files node_modules/pkg/__tests__/unit/x.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+        End
+
+        It "[Edge] T-WDV-RDT-63: ignores a spec outside the current directory"
+          _make_files ../__tests__/unit/x.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+        End
+
+        It "[Edge] T-WDV-RDT-64: ignores a Dart file that is not *.spec.dart"
+          _make_files __tests__/unit/helper.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_TYPED_SPECS[@]}")"
+        End
+      End
+    End
+  End
+
+  # Test type selection: all runs the types that have specs, without a warning
+  Describe "Given: a package directory with specs of only some test types"
+    Describe "When: main is called with all"
+      Describe "Then: [N-012-04][T-01-01] - runs dart test with those specs without a warning"
+        It "[Normal] T-WDV-RDT-65: passes the unit and e2e specs when only they exist"
+          _make_files __tests__/{unit,e2e}/a.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/{e2e,unit}/a.spec.dart)"
+          The stderr should equal ""
+        End
+      End
+
+      Describe "Then: [N-012-04][T-01-02] - handles one and three test types without a warning"
+        It "[Edge] T-WDV-RDT-66: passes the functional spec when only it exists"
+          _make_files __tests__/functional/a.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/functional/a.spec.dart)"
+          The stderr should equal ""
+        End
+
+        It "[Edge] T-WDV-RDT-67: passes the specs of the three types that exist"
+          _make_files __tests__/{unit,functional,integration}/a.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/{functional,integration,unit}/a.spec.dart)"
+          The stderr should equal ""
+        End
+      End
+    End
   End
 
   # Test type selection: where the specs are searched and in which order they are passed
@@ -342,6 +505,28 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           When call _main_in_package unit
           The status should equal 0
           The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/{B,a,c/a}.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with all"
+      Describe "Then: [N-012-01][T-01-01] - passes the specs of the four types as one sorted list"
+        It "[Normal] T-WDV-RDT-51: sorts the specs in LC_ALL=C path order, not grouped by type"
+          _make_files B/__tests__/unit/a.spec.dart __tests__/integration/a.spec.dart \
+            a/__tests__/functional/a.spec.dart c/__tests__/e2e/a.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./B/__tests__/unit/a.spec.dart ./__tests__/integration/a.spec.dart ./a/__tests__/functional/a.spec.dart ./c/__tests__/e2e/a.spec.dart)"
+        End
+      End
+
+      Describe "Then: [N-012-01][T-01-03] - finds the specs of all four types at any depth"
+        It "[Edge] T-WDV-RDT-52: finds nested __tests__/<type>/ directories and their subdirectories"
+          _make_files __tests__/unit/sub/deep/a.spec.dart pkg/__tests__/functional/sub/b.spec.dart \
+            pkg/lib/__tests__/integration/c.spec.dart x/y/z/__tests__/e2e/sub/deep/d.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/sub/deep/a.spec.dart ./pkg/__tests__/functional/sub/b.spec.dart ./pkg/lib/__tests__/integration/c.spec.dart ./x/y/z/__tests__/e2e/sub/deep/d.spec.dart)"
         End
       End
     End
@@ -454,6 +639,17 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
         End
       End
     End
+
+    Describe "When: main is called with all"
+      Describe "Then: [N-012-07][T-01-01] - reports the search failure and does not run dart test"
+        It "[Error] T-WDV-RDT-80: returns the rg exit status for all without calling dart"
+          When call _main_in_package all
+          The status should equal 2
+          The stderr should start with "Error: rg --files"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
   End
 
   # Exit status of a failing dart test in a test type run reaches the caller
@@ -514,6 +710,53 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
         End
       End
     End
+
+    Describe "When: main is called with all"
+      Describe "Then: [N-012-05][T-01-01] - warns, returns 0 and does not run dart test"
+        It "[Normal] T-WDV-RDT-68: reports that all has no spec files"
+          When call _main_in_package all
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'all'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+
+        It "[Normal] T-WDV-RDT-69: reports no spec files when other arguments follow all"
+          When call _main_in_package all --name foo
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'all'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+
+        It "[Normal] T-WDV-RDT-70: reports no spec files with --system before all"
+          When call _main_in_package --system all
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'all'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+
+        It "[Normal] T-WDV-RDT-71: reports no spec files with --system after all"
+          When call _main_in_package all --system
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'all'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+  End
+
+  # Test type selection: all is not a test type directory
+  Describe "Given: a package directory whose only spec is below __tests__/all/"
+    Describe "When: main is called with all"
+      Describe "Then: [N-012-05][T-01-02] - warns, returns 0 and does not run dart test"
+        It "[Edge] T-WDV-RDT-72: ignores a spec that exists only below __tests__/all/"
+          _make_files __tests__/all/a.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'all'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
   End
 
   # Test type selection: specs under excluded directories do not count
@@ -533,6 +776,26 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           When call _main_in_package unit
           The status should equal 0
           The stderr should equal "Warning: No spec files found for test type 'unit'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+
+    Describe "When: main is called with all"
+      Describe "Then: [N-012-05][T-01-02] - warns, returns 0 and does not run dart test"
+        It "[Edge] T-WDV-RDT-73: ignores a spec that exists only under .dart_tool for all"
+          _make_files .dart_tool/__tests__/unit/a.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'all'"
+          The path "$_DART_ARGS_FILE" should not be exist
+        End
+
+        It "[Edge] T-WDV-RDT-74: ignores a spec that exists only under node_modules for all"
+          _make_files node_modules/pkg/__tests__/unit/a.spec.dart
+          When call _main_in_package all
+          The status should equal 0
+          The stderr should equal "Warning: No spec files found for test type 'all'"
           The path "$_DART_ARGS_FILE" should not be exist
         End
       End
@@ -570,6 +833,24 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           The stderr should equal ""
         End
       End
+
+      Describe "Then: [N-012-06][T-01-01] - passes all through without a spec search"
+        It "[Normal] T-WDV-RDT-75: passes an option value that is all"
+          When call _main_in_package --name all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --name all)"
+          The path "$_SEARCH_CALLED_FILE" should not be exist
+          The stderr should equal ""
+        End
+
+        It "[Normal] T-WDV-RDT-76: passes all that follows a path"
+          When call _main_in_package test/a_test.dart all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test test/a_test.dart all)"
+          The path "$_SEARCH_CALLED_FILE" should not be exist
+          The stderr should equal ""
+        End
+      End
     End
 
     Describe "When: main is called with a word that resembles a type"
@@ -598,18 +879,28 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           The stderr should equal ""
         End
       End
-    End
 
-    Describe "When: main is called with all or system"
-      Describe "Then: [N-010-04][T-01-03] - passes the word through without a spec search"
-        It "[Edge] T-WDV-RDT-46: passes all"
-          When call _main_in_package all
+      Describe "Then: [N-012-06][T-01-02] - passes a word that resembles all through"
+        It "[Edge] T-WDV-RDT-77: passes All"
+          When call _main_in_package All
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test all)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test All)"
           The path "$_SEARCH_CALLED_FILE" should not be exist
           The stderr should equal ""
         End
 
+        It "[Edge] T-WDV-RDT-78: passes all/"
+          When call _main_in_package all/
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test all/)"
+          The path "$_SEARCH_CALLED_FILE" should not be exist
+          The stderr should equal ""
+        End
+      End
+    End
+
+    Describe "When: main is called with system"
+      Describe "Then: [N-010-04][T-01-03] - passes the word through without a spec search"
         It "[Edge] T-WDV-RDT-47: passes the word system without --preset"
           When call _main_in_package system
           The status should equal 0
@@ -638,15 +929,12 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           The stderr should equal ""
         End
       End
-    End
 
-    Describe "When: main is called with --system all and dart test fails"
-      Describe "Then: [N-010-04][T-01-05] - returns the exit code of dart test"
-        It "[Error] T-WDV-RDT-50: returns 65 for a failing dart test after --system all"
-          _DART_EXIT=65
-          When call _main_in_package --system all
-          The status should equal 65
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system all)"
+      Describe "Then: [N-012-06][T-01-03] - selects no type"
+        It "[Edge] T-WDV-RDT-79: passes an empty first argument and all after it"
+          When call _main_in_package "" all
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "" all)"
           The path "$_SEARCH_CALLED_FILE" should not be exist
           The stderr should equal ""
         End

@@ -26,7 +26,8 @@ set -euo pipefail
 #              --system is consumed and becomes "--preset system", once however often it is
 #              given. When the first remaining argument is exactly unit, functional,
 #              integration or e2e, it is replaced by the *.spec.dart files below
-#              __tests__/<type>/ directories, in LC_ALL=C order.
+#              __tests__/<type>/ directories, in LC_ALL=C order. all stands for the specs
+#              of these four types, as one list in the same order.
 #              Every other argument is passed through unchanged and in order.
 #              A test type without any spec file is reported, and dart test is not run
 # @arg $@ Command line arguments
@@ -52,9 +53,12 @@ main() {
   fi
 
   local -a rest=("${ARGS_REST[@]+"${ARGS_REST[@]}"}") specs=()
-  if [[ ${rest[0]:-} == @(unit|functional|integration|e2e) ]]; then
-    local found
-    found=$(get_filelist . '*.spec.dart' "[/]__tests__/${rest[0]}/") || return
+  if [[ ${rest[0]:-} == @(unit|functional|integration|e2e|all) ]]; then
+    local found types=${rest[0]}
+    if [[ $types == all ]]; then
+      types='(unit|functional|integration|e2e)'
+    fi
+    found=$(get_filelist . '*.spec.dart' "[/]__tests__/${types}/") || return
     if [[ -z $found ]]; then
       echo "Warning: No spec files found for test type '${rest[0]}'" >&2
       return 0

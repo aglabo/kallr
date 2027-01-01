@@ -45,7 +45,8 @@ final class SchedulingService {
   ///
   /// [batchId], [alarmId] and [aumid] are trimmed, and the trimmed values are used.
   ///
-  /// Throws [UsageException] when one of them is empty after that, and then
+  /// Throws [UsageException] when one of them is empty after that, or when [aumid] has a
+  /// disallowed character (see [requireAumid]), and then
   /// [UnavailableException] when notifications cannot be shown; both before any side effect.
   ///
   /// After these checks, [add] first resumes the pending replacements of the table, and only
@@ -217,7 +218,8 @@ final class SchedulingService {
   ///
   /// [aumid] is trimmed.
   ///
-  /// Throws [UsageException] when [aumid] is empty after trimming, and
+  /// Throws [UsageException] when [aumid] is empty after trimming or has a
+  /// disallowed character (see [requireAumid]), and
   /// [UnavailableException] when notifications cannot be shown; both before any side effect.
   ReRegisterReport reRegisterAll({required String aumid}) {
     final availability = _env.check(requireAumid(aumid));

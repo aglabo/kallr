@@ -94,6 +94,20 @@ class _Fixture {
   );
 }
 
+/// Asserts that [call] is rejected as a usage error before any side effect:
+/// no environment check, and no table or scheduler call.
+void _expectRejectedUntouched(void Function(_Fixture fixture) call) {
+  final f = _Fixture();
+
+  expect(() => call(f), throwsA(isA<UsageException>()));
+
+  expect(f.env.checked, isEmpty);
+  expect(
+    f.log.where((c) => c.startsWith('table.') || c.startsWith('scheduler.')),
+    isEmpty,
+  );
+}
+
 /// Tests for the input handling of SchedulingService.
 void main() {
   group('SchedulingService', () {
@@ -379,6 +393,83 @@ void main() {
           });
         });
       });
+
+      group('Given: aumid has a disallowed character', () {
+        group('When: add is called', () {
+          group('Then: [T-01-01] - add is rejected before any side effect', () {
+            test('[Error] T-WDV-SVN-22: non-ASCII characters are rejected', () {
+              _expectRejectedUntouched((f) => f.add(aumid: 'Kallr.テスト'));
+            });
+
+            test('[Error] T-WDV-SVN-23: an inner space is rejected', () {
+              _expectRejectedUntouched((f) => f.add(aumid: 'Kallr Test'));
+            });
+
+            test('[Error] T-WDV-SVN-24: a backslash is rejected', () {
+              _expectRejectedUntouched((f) => f.add(aumid: r'Kallr\Test'));
+            });
+          });
+        });
+      });
+
+      group('Given: aumid has every allowed symbol and surrounding spaces', () {
+        group('When: add is called', () {
+          group('Then: [T-01-02] - the trimmed aumid is accepted', () {
+            test('[Normal] T-WDV-SVN-25: the record is returned', () {
+              final f = _Fixture();
+
+              final record = f.add(aumid: ' Kallr_Test-1.0 ');
+
+              expect((record.batchId, record.alarmId), ('b1', 'a1'));
+              expect(f.env.checked, ['Kallr_Test-1.0']);
+            });
+          });
+        });
+      });
+
+      group('Given: aumid has a disallowed character for re-registration', () {
+        group('When: reRegisterAll is called', () {
+          group('Then: [T-02-01] - it is rejected before any side effect', () {
+            test('[Error] T-WDV-SVN-26: non-ASCII characters are rejected', () {
+              _expectRejectedUntouched(
+                (f) => f.service.reRegisterAll(aumid: 'Kallr.テスト'),
+              );
+            });
+
+            test('[Error] T-WDV-SVN-27: an inner space is rejected', () {
+              _expectRejectedUntouched(
+                (f) => f.service.reRegisterAll(aumid: 'Kallr Test'),
+              );
+            });
+
+            test('[Error] T-WDV-SVN-28: a backslash is rejected', () {
+              _expectRejectedUntouched(
+                (f) => f.service.reRegisterAll(aumid: r'Kallr\Test'),
+              );
+            });
+          });
+        });
+      });
+
+      group(
+        'Given: a re-registration aumid has every allowed symbol and spaces',
+        () {
+          group('When: reRegisterAll is called', () {
+            group('Then: [T-02-02] - the trimmed aumid is accepted', () {
+              test('[Normal] T-WDV-SVN-29: a report is returned', () {
+                final f = _Fixture();
+
+                final report = f.service.reRegisterAll(
+                  aumid: ' Kallr_Test-1.0 ',
+                );
+
+                expect(report.exitCode, 0);
+                expect(f.env.checked, ['Kallr_Test-1.0']);
+              });
+            });
+          });
+        },
+      );
     }); // T-WDV-SVN
   });
 }

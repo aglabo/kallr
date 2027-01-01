@@ -16,6 +16,7 @@ import 'package:w1_w7_verify/cli/run.dart';
 
 // helpers
 import 'package:w1_w7_verify/environment/notification_environment.dart';
+import 'package:w1_w7_verify/environment/permission_probe.dart';
 import 'package:w1_w7_verify/errors.dart';
 import 'package:w1_w7_verify/models.dart';
 import 'package:w1_w7_verify/schedule/parse_at.dart';
@@ -186,15 +187,36 @@ const _w5CheckWithoutRecordedAumid = <String>[
   'unpackaged',
 ];
 
-/// Returns [_w5Check] with [value] as the value of [option], which must be one
-/// of its options. The other recorded values still match the fakes.
+/// Returns [args] with [value] as the value of [option], which [args] must have.
 ///
 /// Returns a new list on every call.
-List<String> _w5CheckWith(String option, String value) {
-  final args = [..._w5Check];
-  args[args.indexOf(option) + 1] = value;
-  return args;
+List<String> _withOption(List<String> args, String option, String value) {
+  final result = [...args];
+  result[result.indexOf(option) + 1] = value;
+  return result;
 }
+
+/// Returns [_w5Check] with [value] as the value of [option], which must be one
+/// of its options. The other recorded values still match the fakes.
+List<String> _w5CheckWith(String option, String value) =>
+    _withOption(_w5Check, option, value);
+
+/// Returns [args], which must have `--aumid`, with [aumid] as its value.
+List<String> _withAumid(List<String> args, String aumid) =>
+    _withOption(args, '--aumid', aumid);
+
+/// Command lines with an AUMID that has a disallowed character, one row per
+/// command: ID branch, command line, records the table holds before the run.
+final _disallowedAumidCommands = <(String, List<String>, List<MappingRecord>)>[
+  ('01', _withAumid(_add, 'かるる.通知'), const []),
+  ('02', _withAumid(_cancel, 'Kallr App'), [_storedRecord]),
+  ('03', _withAumid(_list, r'Kallr\Notify'), const []),
+  ('04', _withAumid(_reRegisterAll, 'かるる.通知'), [_storedRecord]),
+  ('05', _withAumid(_show, 'Kallr App'), const []),
+  ('06', _withAumid(_registerReg, r'Kallr\Notify'), const []),
+  ('07', _withAumid(_unregisterReg, 'かるる.通知'), const []),
+  ('08', _w5CheckWith('--aumid', 'Kallr App'), const []),
+];
 
 /// A record due before the clock of [_run], for the `re-register-all` cases.
 final _pastRecord = MappingRecord(
@@ -399,7 +421,7 @@ class _SingleAumidEnvironment extends MockNotificationEnvironment {
 /// first `remove`, and [listHresult] for the first `list`. [openStore] replaces
 /// the whole store factory, so that [table] and [openedPaths] are then unused.
 /// The calls of the schedulers and of the default table are appended to [log]
-/// (a discarded list when omitted).
+/// (a discarded list when omitted). [probe] replaces the fixed permission probe.
 ///
 /// Returns the exit code.
 Future<int> _run(
@@ -419,6 +441,7 @@ Future<int> _run(
   StringBuffer? err,
   bool withoutErr = false,
   List<String>? log,
+  PermissionProbe? probe,
 }) {
   final callLog = log ?? <String>[];
   final mappingTable = table ?? FakeMappingTable(callLog);
@@ -436,7 +459,7 @@ Future<int> _run(
       if (listHresult != null) scheduler.failNext(ToastOp.list, listHresult);
       return scheduler;
     },
-    permissionProbe: const FakePermissionProbe('user'),
+    permissionProbe: probe ?? const FakePermissionProbe('user'),
     clock: FixedClock(DateTime(2026, 11, 30, 12)),
     random: random ?? FixedRandom('0123456789abcdef'),
     openStore:
@@ -1464,6 +1487,83 @@ void main() {
         ]);
       },
     );
+
+    /// The entry check of `--aumid`, which every command goes through.
+    group('Given: an --aumid with a disallowed character', () {
+      group('When: run is called with any command', () {
+        group('Then: [T-01-01] - is a usage error with no side effects', () {
+          for (final (branch, args, records) in _disallowedAumidCommands) {
+            test('[Error] T-WDV-CLI-100-$branch: ${args.first} -> exit code 1, '
+                'nothing called', () async {
+              final env = MockNotificationEnvironment.ok();
+              final probe = RecordingPermissionProbe('user');
+              final table = _tableOf(records);
+              final openedPaths = <String>[];
+              final schedulerAumidLog = <String>[];
+              final code = await _run(
+                args,
+                env: env,
+                probe: probe,
+                table: table,
+                openedPaths: openedPaths,
+                schedulerAumidLog: schedulerAumidLog,
+              );
+              expect(code, 1);
+              expect(openedPaths, isEmpty);
+              expect(schedulerAumidLog, isEmpty);
+              expect(env.checkCalls, isEmpty);
+              expect(env.isRegisteredCalls, isEmpty);
+              expect(env.registerCalls, isEmpty);
+              expect(env.unregisterCalls, isEmpty);
+              expect(probe.calls, 0);
+              expect(table.all(), records);
+            });
+          }
+
+          test(
+            '[Error] T-WDV-CLI-101: show -> err names the disallowed AUMID',
+            () async {
+              expect(
+                await _errorOutput(_withAumid(_show, 'Kallr App')),
+                'AUMID may contain only A-Z a-z 0-9 _ . -: Kallr App\n',
+              );
+            },
+          );
+        });
+      });
+    });
+
+    group('Given: an --aumid of allowed characters only', () {
+      group('When: run is called with show', () {
+        group('Then: [T-01-02] - passes it through unchanged', () {
+          test(
+            '[Normal] T-WDV-CLI-102: show --aumid AZaz09_.- -> checks it, 0',
+            () async {
+              final env = MockNotificationEnvironment.ok();
+              final args = _withAumid(_show, 'AZaz09_.-');
+              expect(await _run(args, env: env), 0);
+              expect(env.checkCalls, ['AZaz09_.-']);
+            },
+          );
+        });
+      });
+    });
+
+    group('Given: a --recorded-aumid with a disallowed character', () {
+      group('When: run is called with w5-check and an allowed --aumid', () {
+        group('Then: [T-01-03] - the entry check leaves it alone', () {
+          test(
+            '[Edge] T-WDV-CLI-103: w5-check -> looks up --recorded-aumid, 0',
+            () async {
+              final env = MockNotificationEnvironment.ok();
+              final args = _w5CheckWith('--recorded-aumid', 'かるる');
+              expect(await _run(args, env: env), 0);
+              expect(env.isRegisteredCalls, ['かるる']);
+            },
+          );
+        });
+      });
+    });
   });
 
   /// Failures of one command that are turned into exit code 2, and the reason

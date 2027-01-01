@@ -91,6 +91,61 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
   }
 
   #
+  # @description Run the runner as a script from the package directory, with the stub of `dart`
+  #              that fails by package and everything it uses exported. Used by the package
+  #              failure script case
+  # @arg $@ Arguments of the runner
+  # @exitcode Exit code of the runner
+  #
+  _run_script_by_package() {
+    export -f _dart_by_package _dart_append
+    export _DART_EXIT_a _DART_EXIT_b
+    _run_in_package "$@"
+  }
+
+  #
+  # @description Copy the runner and its libraries into the package directory, so that it can be
+  #              started by a bare relative path, and make a decoy directory that holds the same
+  #              relative library directory. Used by the CDPATH cases
+  # @noargs
+  # @exitcode 0 on success
+  #
+  _make_runner_copy_and_decoy() {
+    mkdir -p "${_PKG_DIR}/runners/libs" "${_TEST_DIR}/decoy/runners/libs"
+    cp "${SHELLSPEC_PROJECT_ROOT}/runners/run-dart-test.sh" "${_PKG_DIR}/runners/"
+    cp "${SHELLSPEC_PROJECT_ROOT}"/runners/libs/*.lib.sh "${_PKG_DIR}/runners/libs/"
+  }
+
+  #
+  # @description Run the copied runner from the package directory by a bare relative path, with
+  #              CDPATH naming the decoy and the stubs of `dart` exported. Used by the CDPATH
+  #              script cases
+  # @arg $@ Arguments of the runner
+  # @exitcode Exit code of the runner
+  #
+  _run_copy_with_cdpath() {
+    (
+      cd "$_PKG_DIR" || exit 1
+      export -f dart _dart_append
+      export _DART_ARGS_FILE _DART_PWD_FILE _DART_EXIT
+      CDPATH="${_TEST_DIR}/decoy" bash runners/run-dart-test.sh "$@"
+    )
+  }
+
+  #
+  # @description Call main() from the package directory with CDPATH exported, naming a decoy
+  #              directory that holds a unit spec below app/. Used by the CDPATH directory cases
+  # @arg $@ Arguments of main
+  # @exitcode Exit code of main
+  #
+  _main_with_cdpath() {
+    (
+      export CDPATH="${_TEST_DIR}/decoy"
+      _main_in_package "$@"
+    )
+  }
+
+  #
   # @description Source the runner in a new shell, with the exported stub of `dart`, then list
   #              main. Used by the source case
   # @noargs
@@ -140,6 +195,20 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
   }
 
   #
+  # @description Run the specs by package with the package directory as the current directory,
+  #              without main(). Used by the backslash cases, whose paths main() does not take
+  #              as files outside Git Bash
+  # @arg $@ Spec paths
+  # @exitcode Exit code of _run_by_package
+  #
+  _run_specs_in_package() {
+    (
+      cd "$_PKG_DIR" || exit 1
+      _run_by_package "$@"
+    )
+  }
+
+  #
   # @description Make a spec under unit and under directories whose names resemble a type, so
   #              that a wrong type detection changes the result. Used by the pass-through cases
   # @noargs
@@ -161,7 +230,59 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
   }
 
   #
-  # @description Make the temporary directory of a case and set the paths of the records
+  # @description Stub of `dart` that appends each call to the records and fails by package: the
+  #              exit code is _DART_EXIT_<name of the current directory>. Used by the package
+  #              failure cases
+  # @arg $@ Arguments given to dart
+  # @exitcode ${_DART_EXIT_<name>}, 0 when unset
+  #
+  _dart_by_package() {
+    local name=_DART_EXIT_${PWD##*/}
+    _DART_EXIT=${!name:-0} _dart_append "$@"
+  }
+
+  #
+  # @description Make the packages a/, b/ and c/ below the package directory, each with one unit
+  #              spec. Used by the package failure cases
+  # @noargs
+  # @exitcode 0 on success
+  #
+  _make_three_packages() {
+    _make_files {a,b,c}/pubspec.yaml {a,b,c}/__tests__/unit/a.spec.dart
+  }
+
+  #
+  # @description Print the directories recorded when each of a/, b/ and c/ runs once, in order
+  # @noargs
+  # @stdout One directory per line
+  #
+  _three_dirs() {
+    printf '%s\n' "$_PKG_DIR"/{a,b,c}
+  }
+
+  #
+  # @description Print the arguments recorded when each of a/, b/ and c/ runs its unit spec
+  # @noargs
+  # @stdout One argument per line
+  #
+  _three_runs() {
+    local -a run=(test ./__tests__/unit/a.spec.dart)
+    _lines "${run[@]}" "${run[@]}" "${run[@]}"
+  }
+
+  #
+  # @description Remove pubspec.yaml of the package directory, for the cases whose current
+  #              directory is not a package
+  # @noargs
+  # @exitcode 0 on success
+  #
+  _remove_root_pubspec() {
+    rm "${_PKG_DIR}/pubspec.yaml"
+  }
+
+  #
+  # @description Make the temporary directory of a case, with a package directory holding
+  #              pubspec.yaml, and set the paths of the records
   # @noargs
   # @exitcode 0 on success
   #
@@ -173,6 +294,8 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
     _DART_PWD_FILE="${_TEST_DIR}/dart.pwd"
     _PKG_DIR="${_TEST_DIR}/package"
     mkdir -p "$_PKG_DIR"
+    # The current directory of a case is a Dart package
+    : > "${_PKG_DIR}/pubspec.yaml"
   }
 
   #
@@ -1099,19 +1222,20 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./app/__tests__/unit/a.spec.dart pkg)"
         End
 
-        It "[Edge] T-WDV-RDT-141: gives no ./ prefix for an absolute directory"
+        It "[Edge] T-WDV-RDT-141: gives package-relative paths for an absolute directory"
           _make_files app/__tests__/unit/a.spec.dart
           When call _main_in_package unit "${_PKG_DIR}/app"
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "${_PKG_DIR}/app/__tests__/unit/a.spec.dart")"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./app/__tests__/unit/a.spec.dart)"
         End
 
         # WSL has no drive letters: "C:" is an ordinary directory name there, which fixes the spelling only
-        It "[Edge] T-WDV-RDT-142: gives no ./ prefix for a directory that starts with a drive letter"
-          _make_files C:/app/__tests__/unit/a.spec.dart
+        It "[Edge] T-WDV-RDT-142: runs a directory that starts with a drive letter in its package"
+          _make_files C:/app/pubspec.yaml C:/app/__tests__/unit/a.spec.dart
           When call _main_in_package unit C:/app
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test C:/app/__tests__/unit/a.spec.dart)"
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/C:/app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
         End
       End
     End
@@ -1129,7 +1253,7 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           The status should equal 0
           The path "$_SEARCH_CALLED_FILE" should not be exist
           The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test __tests__/unit/a.spec.dart)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
         End
       End
     End
@@ -1142,14 +1266,14 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           _make_typed_specs
           When call _main_in_package all __tests__/unit/a.spec.dart
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test __tests__/unit/a.spec.dart)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
         End
 
         It "[Normal] T-WDV-RDT-135: runs a file that is not a spec of the type without a warning"
           _make_files test/a_test.dart
           When call _main_in_package unit test/a_test.dart
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test test/a_test.dart)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./test/a_test.dart)"
           The stderr should equal ""
         End
 
@@ -1157,7 +1281,7 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           _make_files poc/windows/w1/__tests__/unit/p.spec.dart
           When call _main_in_package unit poc/windows/w1/__tests__/unit/p.spec.dart
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test poc/windows/w1/__tests__/unit/p.spec.dart)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./poc/windows/w1/__tests__/unit/p.spec.dart)"
           The stderr should equal ""
         End
       End
@@ -1167,14 +1291,14 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           _make_files __tests__/unit/a.spec.dart
           When call _main_in_package unit __tests__/unit/a.spec.dart --system
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system __tests__/unit/a.spec.dart)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system ./__tests__/unit/a.spec.dart)"
         End
 
         It "[Normal] T-WDV-RDT-138: passes the other arguments after the file, unchanged and in order"
           _make_files __tests__/unit/a.spec.dart
           When call _main_in_package unit __tests__/unit/a.spec.dart --name foo -r expanded
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test __tests__/unit/a.spec.dart --name foo -r expanded)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart --name foo -r expanded)"
         End
       End
 
@@ -1183,7 +1307,7 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           _make_files "test/two words_test.dart"
           When call _main_in_package unit "test/two words_test.dart"
           The status should equal 0
-          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "test/two words_test.dart")"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test "./test/two words_test.dart")"
         End
       End
     End
@@ -1531,6 +1655,421 @@ Describe "T-WDV-RDT: run-dart-test.sh main()"
           The status should equal 0
           The stderr should equal "Warning: No spec files found for test type 'unit'"
           The path "$_DART_ARGS_FILE" should not be exist
+        End
+      End
+    End
+  End
+
+  # Package runs: a test type run calls dart test once per package, inside that package
+  Describe "Given: a current directory without pubspec.yaml, with packages below it"
+    BeforeEach '_remove_root_pubspec'
+    # Every run is appended, so that the records show the runs in order
+    dart() { _dart_append "$@"; }
+
+    Describe "When: main is called with a test type"
+      Describe "Then: [N-017-01][T-01-01] - runs the searched specs once per package, inside that package"
+        It "[Normal] T-WDV-RDT-165: runs in the package of a subdirectory"
+          _make_files pkg/pubspec.yaml pkg/__tests__/unit/a.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-166: runs two packages one after the other"
+          _make_files {a,b}/pubspec.yaml {a,b}/__tests__/unit/a.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$(printf '%s\n' "$_PKG_DIR"/{a,b})"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-167: puts all specs of a package into one run, sorted"
+          _make_files pkg/pubspec.yaml pkg/lib/__tests__/unit/b.spec.dart pkg/__tests__/unit/a.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart ./lib/__tests__/unit/b.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and a directory"
+      Describe "Then: [N-017-01][T-01-02] - groups the specs below the directory by package"
+        It "[Normal] T-WDV-RDT-169: runs each package below the directory, and no other"
+          _make_files {apps/a,apps/b,other}/pubspec.yaml {apps/a,apps/b,other}/__tests__/unit/a.spec.dart
+          When call _main_in_package unit apps
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$(printf '%s\n' "$_PKG_DIR"/apps/{a,b})"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-170: finds the package above a directory argument"
+          _make_files pkg/pubspec.yaml pkg/lib/__tests__/unit/a.spec.dart
+          When call _main_in_package unit pkg/lib
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./lib/__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-171: makes the paths of an absolute directory package-relative"
+          _make_files pkg/pubspec.yaml pkg/__tests__/unit/a.spec.dart
+          When call _main_in_package unit "${_PKG_DIR}/pkg"
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and a file"
+      Describe "Then: [N-017-01][T-01-03] - runs the file in its package"
+        It "[Normal] T-WDV-RDT-172: runs a file of a nested package inside that package"
+          _make_files pkg/pubspec.yaml pkg/__tests__/unit/a.spec.dart
+          When call _main_in_package unit pkg/__tests__/unit/a.spec.dart
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-174: makes an absolute file path package-relative"
+          _make_files pkg/pubspec.yaml pkg/__tests__/unit/a.spec.dart
+          When call _main_in_package unit "${_PKG_DIR}/pkg/__tests__/unit/a.spec.dart"
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and other arguments"
+      Describe "Then: [N-017-01][T-01-04] - applies --system and the other arguments to every run"
+        It "[Normal] T-WDV-RDT-175: puts --preset system before the specs of every run"
+          _make_files {a,b}/pubspec.yaml {a,b}/__tests__/unit/a.spec.dart
+          When call _main_in_package --system unit
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test --preset system ./__tests__/unit/a.spec.dart test --preset system ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Normal] T-WDV-RDT-176: puts the other arguments after the specs of every run"
+          _make_files {a,b}/pubspec.yaml {a,b}/__tests__/unit/a.spec.dart
+          When call _main_in_package unit --name foo -r expanded
+          The status should equal 0
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart --name foo -r expanded test ./__tests__/unit/a.spec.dart --name foo -r expanded)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type at the boundaries of grouping"
+      Describe "Then: [N-017-01][T-01-05] - keeps package order, grouping and paths"
+        It "[Edge] T-WDV-RDT-177: orders packages by package path, not by spec path"
+          _make_files {app,app-x}/pubspec.yaml {app,app-x}/__tests__/unit/a.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$(printf '%s\n' "$_PKG_DIR"/app "$_PKG_DIR"/app-x)"
+        End
+
+        It "[Edge] T-WDV-RDT-178: orders packages in LC_ALL=C order"
+          _make_files {a,B}/pubspec.yaml {a,B}/__tests__/unit/a.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$(printf '%s\n' "$_PKG_DIR"/B "$_PKG_DIR"/a)"
+        End
+
+        It "[Edge] T-WDV-RDT-180: handles a package directory containing a space"
+          _make_files "my app/pubspec.yaml" "my app/__tests__/unit/a.spec.dart"
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/my app"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called without a type word"
+      Describe "Then: [N-017-01][T-01-05] - runs one dart test in the current directory"
+        It "[Edge] T-WDV-RDT-182: does not move into a package without a type word"
+          _make_files pkg/pubspec.yaml pkg/__tests__/unit/a.spec.dart
+          When call _main_in_package pkg/__tests__/unit/a.spec.dart
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test pkg/__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # Package runs: the current directory is a package itself
+  Describe "Given: a current directory that is a package, with packages below it"
+    # Every run is appended, so that the records show the runs in order
+    dart() { _dart_append "$@"; }
+
+    Describe "When: main is called with a test type"
+      Describe "Then: [N-017-01][T-01-01] - runs the searched specs once per package, inside that package"
+        It "[Normal] T-WDV-RDT-168: takes the nearest ancestor with pubspec.yaml"
+          _make_files __tests__/unit/a.spec.dart pkg/pubspec.yaml pkg/lib/__tests__/unit/b.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$(printf '%s\n' "$_PKG_DIR" "${_PKG_DIR}/pkg")"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart test ./lib/__tests__/unit/b.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and a file"
+      Describe "Then: [N-017-01][T-01-03] - runs the file in its package"
+        It "[Normal] T-WDV-RDT-173: prefixes ./ to a file of the current directory package"
+          _make_files __tests__/unit/a.spec.dart
+          When call _main_in_package unit __tests__/unit/a.spec.dart
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type at the boundaries of grouping"
+      Describe "Then: [N-017-01][T-01-05] - keeps package order, grouping and paths"
+        It "[Edge] T-WDV-RDT-179: keeps one run when a nested package sorts between the specs of its parent"
+          _make_files __tests__/unit/a.spec.dart pkg/pubspec.yaml pkg/__tests__/unit/b.spec.dart z/__tests__/unit/c.spec.dart
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$(printf '%s\n' "$_PKG_DIR" "${_PKG_DIR}/pkg")"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart ./z/__tests__/unit/c.spec.dart test ./__tests__/unit/b.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and a file written with ./"
+      Describe "Then: [N-017-01][T-01-05] - keeps one ./ on the file"
+        It "[Edge] T-WDV-RDT-181: does not double ./ on a file argument written with it"
+          _make_files __tests__/unit/a.spec.dart
+          When call _main_in_package unit ./__tests__/unit/a.spec.dart
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # Package runs: a failing package does not stop the later ones
+  Describe "Given: packages a/, b/ and c/ and a dart stub that fails by package"
+    BeforeEach '_make_three_packages'
+    dart() { _dart_by_package "$@"; }
+
+    Describe "When: main is called with a test type and every package run succeeds"
+      Describe "Then: [N-017-02][T-01-01] - returns 0"
+        It "[Normal] T-WDV-RDT-183: runs the three packages and returns 0"
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$(_three_dirs)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_three_runs)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and a package run fails"
+      Describe "Then: [N-017-02][T-01-02] - runs the later packages and returns the first failing exit code"
+        It "[Error] T-WDV-RDT-184: returns 65 and runs b/ and c/ when a/ fails"
+          _DART_EXIT_a=65
+          When call _main_in_package unit
+          The status should equal 65
+          The contents of file "$_DART_PWD_FILE" should equal "$(_three_dirs)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_three_runs)"
+        End
+
+        It "[Error] T-WDV-RDT-185: returns the code of a/, not of b/, when both fail"
+          _DART_EXIT_a=65
+          _DART_EXIT_b=79
+          When call _main_in_package unit
+          The status should equal 65
+          The contents of file "$_DART_PWD_FILE" should equal "$(_three_dirs)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_three_runs)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and only the last package run fails"
+      Describe "Then: [N-017-02][T-01-03] - keeps the exit code of the last run"
+        It "[Edge] T-WDV-RDT-186: returns 79 when only c/ fails"
+          _DART_EXIT_c=79
+          When call _main_in_package unit
+          The status should equal 79
+          The contents of file "$_DART_PWD_FILE" should equal "$(_three_dirs)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_three_runs)"
+        End
+      End
+    End
+
+    Describe "When: the script is executed with a test type and package runs fail"
+      Describe "Then: [N-017-02][T-01-03] - keeps running under errexit"
+        It "[Edge] T-WDV-RDT-187: runs all three packages and exits with the code of a/"
+          _DART_EXIT_a=65
+          _DART_EXIT_b=79
+          When run _run_script_by_package unit
+          The status should equal 65
+          The contents of file "$_DART_PWD_FILE" should equal "$(_three_dirs)"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_three_runs)"
+        End
+      End
+    End
+  End
+
+  # Package runs: a pubspec.yaml above the current directory does not make a package
+  Describe "Given: a current directory that is a package, below a directory with pubspec.yaml"
+    BeforeEach '_make_files ../pubspec.yaml lib/__tests__/unit/a.spec.dart'
+    # Every run is appended, so that a second run changes the records
+    dart() { _dart_append "$@"; }
+
+    Describe "When: main is called with a test type"
+      Describe "Then: [N-017-03][T-01-01] - counts the current directory as the package"
+        It "[Normal] T-WDV-RDT-188: runs in the current directory, not in its parent"
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./lib/__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # Package runs: the search of a package stops at the current directory
+  Describe "Given: a current directory without pubspec.yaml, below a directory with pubspec.yaml"
+    BeforeEach '_remove_root_pubspec' '_make_files ../pubspec.yaml lib/__tests__/unit/a.spec.dart'
+    # Every run is appended, so that a second run changes the records
+    dart() { _dart_append "$@"; }
+
+    Describe "When: main is called with a test type"
+      Describe "Then: [N-017-03][T-01-02] - runs the spec in the current directory"
+        It "[Edge] T-WDV-RDT-189: does not take the parent directory as the package of a searched spec"
+          When call _main_in_package unit
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./lib/__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and an absolute file"
+      Describe "Then: [N-017-03][T-01-02] - runs the file in the current directory"
+        It "[Edge] T-WDV-RDT-190: does not take the parent directory as the package of the file"
+          When call _main_in_package unit "${_PKG_DIR}/lib/__tests__/unit/a.spec.dart"
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./lib/__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+  End
+
+  # CDPATH: an exported CDPATH must not redirect any cd of the runner
+  Describe "Given: a package directory with a unit spec, and CDPATH naming a decoy directory"
+    BeforeEach '_make_files __tests__/unit/a.spec.dart'
+    # Every run is appended, so that a second run changes the records
+    dart() { _dart_append "$@"; }
+
+    Describe "When: the script is executed by a relative path"
+      BeforeEach '_make_runner_copy_and_decoy'
+
+      Describe "Then: [N-017-04][T-01-01] - searches and runs below the current directory"
+        It "[Normal] T-WDV-RDT-191: loads its own libraries and prints nothing"
+          When run _run_copy_with_cdpath unit
+          The status should equal 0
+          The output should equal ""
+          The stderr should equal ""
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and a directory that CDPATH also holds"
+      BeforeEach '_make_files app/__tests__/unit/a.spec.dart ../decoy/app/__tests__/unit/decoy.spec.dart'
+
+      Describe "Then: [N-017-04][T-01-01] - searches and runs below the current directory"
+        It "[Normal] T-WDV-RDT-192: takes app/ of the current directory and prints nothing"
+          When call _main_with_cdpath unit app
+          The status should equal 0
+          The output should equal ""
+          The stderr should equal ""
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./app/__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: the script is executed by a relative path and dart test fails"
+      BeforeEach '_make_runner_copy_and_decoy'
+
+      Describe "Then: [N-017-04][T-01-02] - returns the exit code of dart test unchanged"
+        It "[Error] T-WDV-RDT-193: returns 3 for a failing dart test and prints nothing"
+          _DART_EXIT=3
+          When run _run_copy_with_cdpath unit
+          The status should equal 3
+          The output should equal ""
+          The stderr should equal ""
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: main is called with a test type and a name that is a directory only in CDPATH"
+      BeforeEach '_make_files ../decoy/app/__tests__/unit/decoy.spec.dart'
+
+      Describe "Then: [N-017-04][T-01-03] - does not take it as the directory of the search"
+        It "[Edge] T-WDV-RDT-194: passes app through after the specs of the current directory"
+          When call _main_with_cdpath unit app
+          The status should equal 0
+          The output should equal ""
+          The stderr should equal ""
+          The contents of file "$_DART_PWD_FILE" should equal "$_PKG_DIR"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart app)"
+        End
+      End
+    End
+  End
+
+  # Backslash paths: a spec written with \ is grouped and run like one written with /
+  Describe "Given: a spec of a package below the current directory"
+    BeforeEach '_make_files pkg/pubspec.yaml pkg/__tests__/unit/a.spec.dart'
+    # Every run is appended, so that a second run changes the records
+    dart() { _dart_append "$@"; }
+
+    Describe "When: the spec is run by a relative path written with backslashes"
+      Describe "Then: [N-017-01] - runs the spec in its package"
+        It "[Normal] T-WDV-RDT-195: takes the package of a relative backslash path"
+          When call _run_specs_in_package 'pkg\__tests__\unit\a.spec.dart'
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-196: drops a leading .\\ of a relative backslash path"
+          When call _run_specs_in_package '.\pkg\__tests__\unit\a.spec.dart'
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+      End
+    End
+
+    Describe "When: the spec is run by an absolute or .. path written with backslashes"
+      Describe "Then: [N-017-01] - runs the spec in its package"
+        It "[Normal] T-WDV-RDT-197: takes the package of an absolute backslash path"
+          spec="${_PKG_DIR}/pkg/__tests__/unit/a.spec.dart"
+          When call _run_specs_in_package "${spec//\//\\}"
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
+        End
+
+        It "[Edge] T-WDV-RDT-198: takes the package of a backslash path with .."
+          When call _run_specs_in_package '..\package\pkg\__tests__\unit\a.spec.dart'
+          The status should equal 0
+          The contents of file "$_DART_PWD_FILE" should equal "${_PKG_DIR}/pkg"
+          The contents of file "$_DART_ARGS_FILE" should equal "$(_lines test ./__tests__/unit/a.spec.dart)"
         End
       End
     End

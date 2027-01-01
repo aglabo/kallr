@@ -59,19 +59,110 @@ _find_specs() {
 }
 
 #
-# @description Run `dart test` on this shell, in the current directory.
+# @description Rewrite a spec path relative to the current directory, with / separators:
+#              backslashes are read as /. A path that is absolute or contains ".." is resolved
+#              first; one outside the current directory stays absolute
+# @arg $1 string Spec path, relative or absolute
+# @arg $2 string Physical path of the current directory
+# @set REPLY The path, without a leading ./
+# @exitcode 0 on success
+# @exitcode * The status of cd when the directory of the spec cannot be entered
+#
+_relative_to_cwd() {
+  local path abs
+  path=$(to_slash_path "$1")
+  REPLY=${path#./}
+  _is_outside "$REPLY" || return 0
+  abs=$(CDPATH='' cd "${path%/*}/" && pwd -P) || return
+  abs="${abs%/}/${path##*/}"
+  REPLY=${abs#"${2%/}/"}
+}
+
+#
+# @description Find the package of a spec: its nearest ancestor directory with pubspec.yaml,
+#              not above the current directory
+# @arg $1 string Spec path relative to the current directory, without a leading ./
+# @set REPLY The package directory; "." when no ancestor below the current directory has one
+# @exitcode 0 Always
+#
+_package_of() {
+  REPLY=$1
+  while [[ $REPLY == */* ]]; do
+    REPLY=${REPLY%/*}
+    [[ -f $REPLY/pubspec.yaml ]] && return 0
+  done
+  REPLY=.
+}
+
+#
+# @description Pair each spec path with its package
+# @arg $@ Spec paths, relative or absolute
+# @stdout One line per spec, in the given order: "<package><TAB><path>". The path is ./-prefixed
+#         and relative to the package. A spec outside the current directory belongs to "." and
+#         keeps the given path
+# @exitcode 0 on success
+# @exitcode * The status of cd when the directory of a spec cannot be entered
+#
+_group_by_package() {
+  local spec path root
+  root=$(pwd -P)
+  for spec in "$@"; do
+    _relative_to_cwd "$spec" "$root" || return
+    path=$REPLY
+    if [[ $path == /* ]]; then
+      printf '.\t%s\n' "$spec"
+      continue
+    fi
+    _package_of "$path"
+    printf '%s\t./%s\n' "$REPLY" "${path#"$REPLY"/}"
+  done
+}
+
+#
+# @description Run `dart test` once per package of the specs, inside that package, with the
+#              packages in LC_ALL=C order. Takes the other arguments from the arrays preset and
+#              rest of the caller through dynamic scope. A failing run does not stop the later ones
+# @arg $@ Spec paths, relative or absolute. At least one
+# @exitcode 0 when every run succeeds
+# @exitcode * The status of cd or dart test of the first run that fails, after all runs
+#
+_run_by_package() {
+  local grouped i dir status=0
+  local -a lines batch=()
+  # -s keeps the order of the specs within a package
+  grouped=$(_group_by_package "$@" | LC_ALL=C sort -s -t $'\t' -k1,1) || return
+  mapfile -t lines <<< "$grouped"
+  for ((i = 0; i < ${#lines[@]}; i++)); do
+    dir=${lines[i]%%$'\t'*}
+    batch+=("${lines[i]#*$'\t'}")
+    # The next line belongs to the same package: collect it before the run
+    [[ ${lines[i + 1]:-} == "$dir"$'\t'* ]] && continue
+    (CDPATH='' cd "./$dir" && dart test "${preset[@]+"${preset[@]}"}" "${batch[@]}" "${rest[@]+"${rest[@]}"}") || status=$((status ? status : $?))
+    batch=()
+  done
+  return "$status"
+}
+
+#
+# @description Run `dart test` on this shell.
 #              --system is consumed and becomes "--preset system", once however often it is
 #              given. When the first remaining argument is exactly unit, functional,
 #              integration or e2e, it is replaced by the *.spec.dart files below
-#              __tests__/<type>/ directories, in LC_ALL=C order. all stands for the specs
-#              of these four types, as one list in the same order.
+#              __tests__/<type>/ directories. all stands for the specs of these four types.
 #              The argument right after the type word is consumed when it exists. A file is
-#              run alone, as given, without a spec search. A directory limits the search to
-#              the specs below it. Without a file or directory there, the specs below the
-#              top-level poc/ are left out.
+#              run alone, without a spec search. A directory limits the search to the specs
+#              below it. Without a file or directory there, the specs below the top-level
+#              poc/ are left out.
 #              Note: give a directory above __tests__/. The __tests__/<type>/ directories are
 #              looked up below it, so __tests__ itself or a directory inside it finds no spec.
-#              Every other argument is passed through unchanged and in order.
+#              With a type word, dart test runs once per package, inside that package: the
+#              nearest ancestor of a spec with pubspec.yaml, not above the current directory,
+#              or the current directory when there is none. Packages run in LC_ALL=C order,
+#              with ./-prefixed package-relative paths in LC_ALL=C order. A spec outside the
+#              current directory runs in the current directory, as given. A failing run does not
+#              stop the runs of the later packages.
+#              Without a type word, dart test runs once, in the current directory.
+#              Every other argument is passed through unchanged and in order to every run.
 #              A spec search that finds no file is reported, and dart test is not run
 # @arg $@ Command line arguments: [<type> [<file>|<dir>]] and the arguments of dart test
 # @stderr "Error: <message>" when the arguments cannot be parsed
@@ -79,7 +170,7 @@ _find_specs() {
 # @exitcode 0 No spec file matches the test type. dart test is not run
 # @exitcode 1 The arguments cannot be parsed. dart test is not run
 # @exitcode * The status of get_filelist when the spec search fails. dart test is not run
-# @exitcode * Otherwise, the exit code of dart test
+# @exitcode * Otherwise, the exit code of dart test, of the first failing run with a type word
 #
 main() {
   args_init
@@ -116,7 +207,11 @@ main() {
     fi
   fi
 
-  dart test "${preset[@]+"${preset[@]}"}" "${specs[@]+"${specs[@]}"}" "${rest[@]+"${rest[@]}"}"
+  if ((${#specs[@]} == 0)); then
+    dart test "${preset[@]+"${preset[@]}"}" "${rest[@]+"${rest[@]}"}"
+    return
+  fi
+  _run_by_package "${specs[@]}"
 }
 
 # Execute main only if script is run directly (not sourced)

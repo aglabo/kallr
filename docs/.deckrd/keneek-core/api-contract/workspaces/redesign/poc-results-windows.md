@@ -306,3 +306,39 @@ status: draft
 ### 後始末
 
 - テスト用の AUMID のキーは、手順 3 の `unregister` で削除済み
+
+## Windows 配布検証: `WinRegistry` のエラー時と境界の動作
+
+前の節の「未確認の事項」のうち、次の 3 点を確かめた。
+記録のみで、全体の合否には含めない。
+
+### 環境
+
+- 前の節と同じ
+- コード: コミット `6f03d66`
+- テスト用の AUMID: `kallr.verify.error-test` (実施前にキーがないことを確認した)
+
+### 手順と結果
+
+エラーは、テスト用のキーに現在のユーザーへの拒否 ACL を一時的に付けて起こした。
+
+| # | 内容                                                 | 結果                                                                                         |
+| - | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1 | 空白だけの AUMID (`"   "`) で `register` を呼ぶ      | `UsageException`。`AppUserModelId` 配下の全キーと全値は、呼び出しの前後で一致した            |
+| 2 | `DisplayName` の値がないキーを読む                   | `isRegistered` は `true`、`readDisplayName` は `''`                                          |
+| 3 | 値の書き込み (`SetValue`) を拒否して `register`      | `RegistryException` (`RegCreateKeyExW`、Win32 コード 5)。`readDisplayName` は `''` のまま    |
+| 4 | 値の読み取り (`QueryValues`) を拒否して読む          | `isRegistered` と `readDisplayName` が `RegistryException` (`RegOpenKeyExW`、Win32 コード 5) |
+| 5 | 削除 (`Delete`) を拒否して `unregister`              | `RegistryException` (`RegDeleteKeyW`、Win32 コード 5)。キーは残った                          |
+| 6 | ACL を戻して `register`、読み取り、`unregister` する | すべて成功した                                                                               |
+
+手順 1 の比較は、キー名、値の名前、値の内容を連結した文字列の SHA-256 による。
+
+### 未確認の事項
+
+- `RegSetValueExW` と `RegQueryValueExW` が失敗する場合 (今回は、その前のキーを開く段階で失敗した)
+- 非 ASCII の AUMID
+- 上書き後の表示名が通知に出ること
+
+### 後始末
+
+- 付けた拒否 ACL は外し、テスト用のキーは削除した

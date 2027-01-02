@@ -37,7 +37,7 @@ INSERT INTO settings (key, value) VALUES (?, ?)
 ## 例外にした場合に影響する Case とテスト
 
 - Case: T-03-14-01、T-03-15-01、T-03-17-01 (欠番にする)。T-03-08-01、T-03-08-02 (1 文の失敗に書き直す)。
-- テスト: T-WDV-MID-17、18、33、34、35 (削除または書き直し)。偽の DB のスイッチ `insertThrowsStateError`、`rollbackFails`、`beginFails`。
+- テスト: T-WDV-MID-12 (削除または書き直し)。偽の DB のスイッチ `insertThrowsStateError`、`rollbackFails`、`beginFails`。
 
 ## T-05 で一緒に決めること: `sqlite_store.dart` の分割
 

@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Index)"
 based-on: specifications-index.md v1.3.0
 status: Draft
-version: 1.2.1
+version: 1.2.2
 created: "2026-11-22"
 ---
 
@@ -91,9 +91,10 @@ poc/windows/w1-w7-verify/
       win_notification_setting.dart  NotificationSettingSource の実装 (ToastNotifier.Setting)
       win_toast_scheduler.dart    ToastScheduler の実装
       win_permission_probe.dart   PermissionProbe の実装 (トークンの昇格)
-  test/
-    *.unit.spec.dart              OS に触れないテスト。Mock と一時ディレクトリの SQLite を使う
-    support/                      Mock 群 (FakeClock など)
+    __tests__/
+      unit/
+        *.unit.spec.dart          OS に触れないテスト。Mock と一時ディレクトリの SQLite を使う
+      support/                    Mock 群 (FakeClock など)
 ```
 
 依存の向きは `cli → schedule/env/store/tag → models/errors` の一方向とする。
@@ -271,7 +272,7 @@ Future<int> run(
 
 - OS に触れない部分 (各機能ファイルの実装) は、Mock と一時ディレクトリの SQLite で自動テストする (REQ-C-002)。
   1 つのテストは 1 つの観測できる値 (戻り値、例外、終了コード、DB の内容) だけを確認する (REQ-NF-002)。
-- テストファイルは `test/<対象>.unit.spec.dart`。テスト ID は `T-WDV-<略語>-NN`。略語は PoC のラベル (W1 など) と別物とする (REQ-C-003)。
+- テストファイルは `lib/__tests__/unit/<対象>.unit.spec.dart`。テスト ID は `T-WDV-<略語>-NN`。略語は PoC のラベル (W1 など) と別物とする (REQ-C-003)。
 - `windows/` は自動テストの対象外。手動検証 (implementation-verification.md §4) で確かめる。
 - テスト ID の採番と機械検査は `deckrd-rule-testing-guidelines.md` に従う。ID の採番は `tasks` で行う。
 
@@ -376,3 +377,4 @@ Future<int> run(
 | 2026-11-22 | 1.1.0   | parseArgs takes the word after `--name` as the value even if it starts with `--`; `=` splits at the first one (4.2); follow specifications-index v1.2.0 |
 | 2026-11-22 | 1.2.0   | Options not listed for the command (including those of other commands) are unknown (4.2); follow specifications-index v1.3.0                            |
 | 2026-11-22 | 1.2.1   | Follow specifications-schedule v1.6.0 (a date-only `--at` is 00:00:00 local time; parseAt in implementation-schedule 3.2)                               |
+| 2027-01-02 | 1.2.2   | Specs live under `lib/__tests__/unit/`, mocks under `lib/__tests__/support/` (2, 5.1)                                                                   |

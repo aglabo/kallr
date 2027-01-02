@@ -1,0 +1,11 @@
+{
+  "name": "@aglabo/kallr-poc-w0-3-dartffi",
+  "version": "0.0.0",
+  "private": true,
+  "description": "kallr PoC W0-3: scripts for this PoC, independent of the root package.json",
+  "scripts": {
+    "check": "dart format --output=none --set-exit-if-changed .",
+    "lint": "dart analyze --fatal-infos .",
+    "format": "dart format ."
+  }
+}

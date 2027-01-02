@@ -23,7 +23,7 @@ version: 1.0.0
 | Test Target           | Scenarios | Cases | Status |
 | --------------------- | --------: | ----: | ------ |
 | T-10: ARG parseArgs   |        38 |    82 | done   |
-| T-11: CLI run()       |        28 |    93 | done   |
+| T-11: CLI run()       |        31 |    97 | done   |
 | T-12: NID normalizeId |         7 |     7 | done   |
 
 <!-- Status may be: pending | in progress | done -->
@@ -707,6 +707,13 @@ version: 1.0.0
   - Scenario: Given `env.check` が `ok == true` を返す Mock, When `show --aumid " app.x "` で `run` を呼ぶ
   - Expected: Then `env.check` が `app.x` で呼ばれる
 
+#### T-11-30: 使える文字だけの `--aumid` はそのまま渡る
+
+- [x] **T-11-30-01**: show は `--aumid` を変えずに確認して終了コード 0 になる (T-WDV-CLI-102, ENV-R-001)
+  - Target: `run`
+  - Scenario: Given `--aumid` が `AZaz09_.-`、`MockNotificationEnvironment`, When show の引数で `run` を呼ぶ
+  - Expected: Then 終了コードは 0 で、`env.check` が `AZaz09_.-` で呼ばれる
+
 ### [異常] Error Cases
 
 #### T-11-10: 例外から終了コードへの変換
@@ -952,6 +959,18 @@ version: 1.0.0
   - Scenario: Given add の処理中に `RangeError` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に例外の `toString()` の文字列が含まれる
 
+#### T-11-29: `--aumid` に使えない文字がある
+
+- [x] **T-11-29-01**: 使えない文字を含む `--aumid` は、どのコマンドでも終了コード 1 になり、何も呼ばない (T-WDV-CLI-100, ENV-E-30, ENV-R-001)
+  - Target: `run`
+  - Scenario: Given `--aumid` に使えない文字 (非 ASCII、内側の空白、`\`) を含む 8 つの引数の組 (全コマンド)、呼び出しを記録する Fake / Mock, When 各引数で `run` を呼ぶ (1 つの `it()` を 8 行で繰り返す)
+  - Expected: Then 終了コードは 1 で、`openStore`、`schedulerFor`、`env`、`permissionProbe` は呼ばれず、対応表は変わらない
+
+- [x] **T-11-29-02**: `err` に使えない AUMID を示す (T-WDV-CLI-101, ENV-E-30, ENV-R-001)
+  - Target: `run`
+  - Scenario: Given `--aumid` が `Kallr App`, When show の引数で `run` を呼ぶ
+  - Expected: Then `err` は `AUMID may contain only A-Z a-z 0-9 _ . -: Kallr App` の 1 行になる
+
 ### [エッジケース] Edge Cases
 
 #### T-11-17: env.check を呼ばないコマンド
@@ -1056,6 +1075,13 @@ version: 1.0.0
   - Target: `run`
   - Scenario: Given add の処理中に `ArgumentError()` を投げる Fake (random), When 有効な add の引数で `run` を呼ぶ
   - Expected: Then `err` に例外の `toString()` の文字列が含まれる (`null` を出さない)
+
+#### T-11-31: `--recorded-aumid` に使えない文字があり、`--aumid` は使える
+
+- [x] **T-11-31-01**: 入口の検査は `--recorded-aumid` を対象にしない (T-WDV-CLI-103, ENV-R-015)
+  - Target: `run`
+  - Scenario: Given `--recorded-aumid` が `かるる`、`MockNotificationEnvironment`, When w5-check の引数で `run` を呼ぶ
+  - Expected: Then 終了コードは 0 で、`env.isRegistered` が `かるる` で呼ばれる
 
 ## T-12: NID normalizeId
 
@@ -1176,6 +1202,7 @@ version: 1.0.0
 | IDX-DD-08 Tag 重複の上限超過は 2                                                                              | T-11-10-06                                                                                                                                   |
 | DR-05 / DR-06 / DR-07                                                                                         | 置換の順序 (DR-05, DR-07, DR-08) は SchedulingService、IF の仮想化 (DR-06) は AVL の対象。CLI は Fake を注入する構成で T-11-* 全体が利用する |
 | [UNCOVERED]                                                                                                   | (なし)                                                                                                                                       |
+| ENV-E-30 (AUMID に使えない文字。終了コード 1、何も呼ばない)                                                   | T-11-29-01, T-11-29-02                                                                                                                       |
 
 ---
 
@@ -1184,7 +1211,7 @@ version: 1.0.0
 | Test Target           | Normal | Error | Edge | Result |
 | --------------------- | -----: | ----: | ---: | ------ |
 | T-10: ARG parseArgs   |     30 |    26 |   26 | [OK]   |
-| T-11: CLI run()       |     31 |    45 |   17 | [OK]   |
+| T-11: CLI run()       |     32 |    47 |   18 | [OK]   |
 | T-12: NID normalizeId |      2 |     1 |    4 | [OK]   |
 
 <!--

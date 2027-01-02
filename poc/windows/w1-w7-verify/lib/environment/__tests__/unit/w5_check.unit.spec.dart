@@ -835,7 +835,7 @@ void main() {
 
       group('Given: 記録した AUMID に使えない文字がある', () {
         group('When: 実際の環境で w5Check を呼ぶ', () {
-          group('Then: [T-01-01] - registry に触れずに拒否する', () {
+          group('Then: [T-09-17] - registry に触れずに拒否する', () {
             test('[Error] T-WDV-W5C-52: ASCII 以外の文字を拒否する', () {
               _expectAumidRejectedUntouched('かるる.通知');
             });
@@ -857,7 +857,7 @@ void main() {
 
       group('Given: AUMID 欄が空白か 記載なし', () {
         group('When: 実際の環境で w5Check を呼ぶ', () {
-          group('Then: [T-01-02] - unclear とし、登録を照合しない', () {
+          group('Then: [T-09-18] - unclear とし、登録を照合しない', () {
             test('[Edge] T-WDV-W5C-56: 空白の記録は unclear とする', () {
               _expectAumidUnclearUntouched('   ');
             });

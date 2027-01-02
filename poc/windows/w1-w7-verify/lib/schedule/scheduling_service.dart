@@ -179,9 +179,17 @@ final class SchedulingService {
   /// A toast the table does not know at all is an orphan (an earlier add stopped after the
   /// OS registration). A table record without a toast is stale. Superseded toasts that
   /// still await removal are not listed.
+  ///
+  /// The table records come first, ordered by (batchId, alarmId), then the orphans,
+  /// ordered by Tag.
   List<ScheduleEntry> list() {
-    final toasts = _scheduler.list(kGroup);
-    final records = _table.all();
+    final toasts = [..._scheduler.list(kGroup)]
+      ..sort((a, b) => a.tag.compareTo(b.tag));
+    final records = [..._table.all()]
+      ..sort((a, b) {
+        final byBatch = a.batchId.compareTo(b.batchId);
+        return byBatch != 0 ? byBatch : a.alarmId.compareTo(b.alarmId);
+      });
     final toastByTag = {for (final t in toasts) t.tag: t};
     final knownTags = _table.tags();
     final recordTags = {for (final r in records) r.tag};

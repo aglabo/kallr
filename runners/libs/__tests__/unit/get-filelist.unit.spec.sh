@@ -636,7 +636,7 @@ Describe "T-WDV-GDL: get_dirlist()"
     Describe "When: get_dirlist is called with the name"
       Describe "Then: [T-01-02] - the whole name has to match"
         It "[Edge] T-WDV-GDL-04: lists only the directory of exactly that name"
-          _make_files tests/a.txt mytests/b.txt tests2/c.txt
+          _make_files tests/a.txt my-tests/b.txt tests2/c.txt
           When call get_dirlist "$_ROOT" 'tests'
           The status should equal 0
           The output should equal "./tests"

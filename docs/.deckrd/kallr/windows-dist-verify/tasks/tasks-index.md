@@ -2,7 +2,7 @@
 title: "Implementation Tasks (Index): Windows Distribution Verify"
 module: kallr/windows-dist-verify
 status: Active
-version: 1.17.1
+version: 1.18.0
 created: "2026-11-22 00:00:00"
 source: specifications-index.md
 ---
@@ -21,23 +21,24 @@ source: specifications-index.md
 | T-05        | MAP      | tasks-schedule.md    |        22 |    44 |
 | T-06        | RPQ      | tasks-schedule.md    |        14 |    34 |
 | T-07        | SVA      | tasks-service.md     |        17 |    54 |
-| T-08        | AVL, MNE | tasks-environment.md |        15 |    43 |
-| T-09        | W5C      | tasks-environment.md |        16 |    45 |
+| T-08        | AVL, MNE | tasks-environment.md |        16 |    46 |
+| T-09        | W5C      | tasks-environment.md |        18 |    51 |
 | T-10        | ARG      | tasks-cli.md         |        38 |    82 |
-| T-11        | CLI      | tasks-cli.md         |        28 |    93 |
-| T-12        | NID      | tasks-cli.md         |         6 |     6 |
-| T-13        | NEV      | tasks-environment.md |        10 |    13 |
+| T-11        | CLI      | tasks-cli.md         |        31 |    97 |
+| T-12        | NID      | tasks-cli.md         |         7 |     7 |
+| T-13        | NEV      | tasks-environment.md |        15 |    23 |
 | T-14        | SVP      | tasks-service.md     |        14 |    40 |
 | T-15        | SVX      | tasks-service.md     |         7 |    17 |
 | T-16        | SVL      | tasks-service.md     |        10 |    15 |
 | T-17        | SVG      | tasks-service.md     |         9 |    23 |
-| T-18        | SVN      | tasks-service.md     |        17 |    21 |
+| T-18        | SVN      | tasks-service.md     |        21 |    29 |
 | T-19        | SQA      | tasks-schedule.md    |        12 |    17 |
 | T-20        | NSV      | tasks-environment.md |         3 |     8 |
 | T-21        | ERR      | tasks-environment.md |         2 |     2 |
 | T-22        | NEV      | tasks-environment.md |         1 |     2 |
 | T-23        | NEV      | tasks-environment.md |         1 |     3 |
-| 合計        |          |                      |           |   696 |
+| T-24        | RAU      | tasks-environment.md |         7 |     9 |
+| 合計        |          |                      |           |   737 |
 
 テスト ID (`T-WDV-<略語>-NN`) は、bdd-coder が実装するときに採番する。
 
@@ -147,31 +148,32 @@ source: specifications-index.md
 - [tasks-tag.md](./tasks-tag.md): T-01〜T-03
 - [tasks-schedule.md](./tasks-schedule.md): T-04〜T-06、T-19
 - [tasks-service.md](./tasks-service.md): T-07、T-14〜T-18
-- [tasks-environment.md](./tasks-environment.md): T-08〜T-09、T-13、T-20〜T-23
+- [tasks-environment.md](./tasks-environment.md): T-08〜T-09、T-13、T-20〜T-24
 - [tasks-cli.md](./tasks-cli.md): T-10〜T-12
 
 ## Change History
 
-| Date       | Version | Description                                                                                                                                                                  |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-22 | 1.0.0   | Initial tasks                                                                                                                                                                |
-| 2026-11-24 | 1.1.0   | Split T-07 (SVC) into T-07 and T-14 to T-18 by purpose; add tasks-service.md                                                                                                 |
-| 2026-11-24 | 1.2.0   | Add T-19 (SQA, SqliteAccess) to tasks-schedule.md for splitting SqliteStore                                                                                                  |
-| 2026-11-25 | 1.2.1   | T-08 also covers the test target MNE (Mock cases T-08-03, T-08-04; follows implementation-index v1.4.1)                                                                      |
-| 2026-11-25 | 1.3.0   | Add T-08-14-02 and T-08-14-03: normalized AUMID reaches readDisplayName and settings.read; fix the case total                                                                |
-| 2026-11-25 | 1.3.1   | Fix the Files list, the resolved date-only open item and the file count; fix tables in tasks-cli and tasks-tag                                                               |
-| 2026-11-25 | 1.4.0   | Add T-20 (NSV, `notificationSettingFromValue`) and T-21 (ERR, `RegistryException`) to tasks-environment.md; record the missing `win_notification_setting.dart` in Open Items |
-| 2026-11-25 | 1.5.0   | Add T-08-11-03: no write and no delete on the blank DisplayName path                                                                                                         |
-| 2026-11-25 | 1.6.0   | Add T-08-15 (`MockNotificationEnvironment.isRegistered`, 4 cases; follows implementation-environment v1.2.0)                                                                 |
-| 2026-11-26 | 1.7.0   | Add T-09-15 (3 cases): a `記載なし` record with surrounding whitespace is `unclear` in all three W5 fields                                                                   |
-| 2026-11-26 | 1.8.0   | Add T-09-16 (1 case): an unregistered AUMID recorded with surrounding whitespace is trimmed before the lookup, and the mismatch reports the trimmed value                    |
-| 2026-11-28 | 1.9.0   | Add T-09-08-02: a rejected permission value throws without calling `probe.current` (follows implementation-environment v1.4.0)                                               |
-| 2026-11-29 | 1.10.0  | Add T-10-28-04 and T-10-32 to T-10-34 (6 cases): option acceptance and rejection rules that no test or task covered                                                          |
-| 2026-11-29 | 1.11.0  | Add T-10-35 and T-10-36 (9 cases): every option value is trimmed and a blank `--db` is rejected (specifications-index v1.4.0)                                                |
-| 2026-11-30 | 1.12.0  | Add T-10-37 (1 case): a value in the `--name=value` form is trimmed too                                                                                                      |
-| 2026-11-30 | 1.13.0  | Add T-10-38 (6 cases): an empty string and an empty `--name=` value for `--alarm`, `--aumid` and `--display-name` count as missing                                           |
-| 2026-12-01 | 1.14.0  | Add T-11-25 to T-11-28 (5 cases): unavailable add opens no store, null `err`, `RangeError`, `ArgumentError` without a message (specifications-schedule v1.8.0)               |
-| 2026-12-01 | 1.15.0  | T-04: replace the offset acceptance cases with rejection cases T-04-19, and add the format rejection cases T-04-20 to T-04-25 (specifications-schedule v2.0.0)               |
-| 2026-12-06 | 1.16.0  | Add T-14-14 (4 cases): several pending replacements are resumed one row at a time in `pendingRemovals` order (SCH-R-036)                                                     |
-| 2026-12-31 | 1.17.0  | Add T-14-05-03 and 04: reRegisterAll resumes before it lists the schedule and keeps the replacing toast (SCH-R-036)                                                          |
-| 2027-01-01 | 1.17.1  | Add T-22 and T-23 (NEV, gaps found by checklist-builder; 5 cases) to the Task Summary and the Files list                                                                     |
+| Date       | Version | Description                                                                                                                                                                                                     |
+| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-11-22 | 1.0.0   | Initial tasks                                                                                                                                                                                                   |
+| 2026-11-24 | 1.1.0   | Split T-07 (SVC) into T-07 and T-14 to T-18 by purpose; add tasks-service.md                                                                                                                                    |
+| 2026-11-24 | 1.2.0   | Add T-19 (SQA, SqliteAccess) to tasks-schedule.md for splitting SqliteStore                                                                                                                                     |
+| 2026-11-25 | 1.2.1   | T-08 also covers the test target MNE (Mock cases T-08-03, T-08-04; follows implementation-index v1.4.1)                                                                                                         |
+| 2026-11-25 | 1.3.0   | Add T-08-14-02 and T-08-14-03: normalized AUMID reaches readDisplayName and settings.read; fix the case total                                                                                                   |
+| 2026-11-25 | 1.3.1   | Fix the Files list, the resolved date-only open item and the file count; fix tables in tasks-cli and tasks-tag                                                                                                  |
+| 2026-11-25 | 1.4.0   | Add T-20 (NSV, `notificationSettingFromValue`) and T-21 (ERR, `RegistryException`) to tasks-environment.md; record the missing `win_notification_setting.dart` in Open Items                                    |
+| 2026-11-25 | 1.5.0   | Add T-08-11-03: no write and no delete on the blank DisplayName path                                                                                                                                            |
+| 2026-11-25 | 1.6.0   | Add T-08-15 (`MockNotificationEnvironment.isRegistered`, 4 cases; follows implementation-environment v1.2.0)                                                                                                    |
+| 2026-11-26 | 1.7.0   | Add T-09-15 (3 cases): a `記載なし` record with surrounding whitespace is `unclear` in all three W5 fields                                                                                                      |
+| 2026-11-26 | 1.8.0   | Add T-09-16 (1 case): an unregistered AUMID recorded with surrounding whitespace is trimmed before the lookup, and the mismatch reports the trimmed value                                                       |
+| 2026-11-28 | 1.9.0   | Add T-09-08-02: a rejected permission value throws without calling `probe.current` (follows implementation-environment v1.4.0)                                                                                  |
+| 2026-11-29 | 1.10.0  | Add T-10-28-04 and T-10-32 to T-10-34 (6 cases): option acceptance and rejection rules that no test or task covered                                                                                             |
+| 2026-11-29 | 1.11.0  | Add T-10-35 and T-10-36 (9 cases): every option value is trimmed and a blank `--db` is rejected (specifications-index v1.4.0)                                                                                   |
+| 2026-11-30 | 1.12.0  | Add T-10-37 (1 case): a value in the `--name=value` form is trimmed too                                                                                                                                         |
+| 2026-11-30 | 1.13.0  | Add T-10-38 (6 cases): an empty string and an empty `--name=` value for `--alarm`, `--aumid` and `--display-name` count as missing                                                                              |
+| 2026-12-01 | 1.14.0  | Add T-11-25 to T-11-28 (5 cases): unavailable add opens no store, null `err`, `RangeError`, `ArgumentError` without a message (specifications-schedule v1.8.0)                                                  |
+| 2026-12-01 | 1.15.0  | T-04: replace the offset acceptance cases with rejection cases T-04-19, and add the format rejection cases T-04-20 to T-04-25 (specifications-schedule v2.0.0)                                                  |
+| 2026-12-06 | 1.16.0  | Add T-14-14 (4 cases): several pending replacements are resumed one row at a time in `pendingRemovals` order (SCH-R-036)                                                                                        |
+| 2026-12-31 | 1.17.0  | Add T-14-05-03 and 04: reRegisterAll resumes before it lists the schedule and keeps the replacing toast (SCH-R-036)                                                                                             |
+| 2027-01-01 | 1.17.1  | Add T-22 and T-23 (NEV, gaps found by checklist-builder; 5 cases) to the Task Summary and the Files list                                                                                                        |
+| 2027-01-02 | 1.18.0  | Add cases for ENV-E-30 and the other AUMID tests of d929379 (40 cases: T-08-16, T-09-17, T-09-18, T-11-29 to T-11-31, T-13-11 to T-13-15, T-18-18 to T-18-21, T-24); correct the T-12 counts to 7 and the total |

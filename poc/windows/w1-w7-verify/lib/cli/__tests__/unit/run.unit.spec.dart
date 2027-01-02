@@ -1491,7 +1491,7 @@ void main() {
     /// The entry check of `--aumid`, which every command goes through.
     group('Given: an --aumid with a disallowed character', () {
       group('When: run is called with any command', () {
-        group('Then: [T-01-01] - is a usage error with no side effects', () {
+        group('Then: [T-11-29] - is a usage error with no side effects', () {
           for (final (branch, args, records) in _disallowedAumidCommands) {
             test('[Error] T-WDV-CLI-100-$branch: ${args.first} -> exit code 1, '
                 'nothing called', () async {
@@ -1535,7 +1535,7 @@ void main() {
 
     group('Given: an --aumid of allowed characters only', () {
       group('When: run is called with show', () {
-        group('Then: [T-01-02] - passes it through unchanged', () {
+        group('Then: [T-11-30] - passes it through unchanged', () {
           test(
             '[Normal] T-WDV-CLI-102: show --aumid AZaz09_.- -> checks it, 0',
             () async {
@@ -1551,7 +1551,7 @@ void main() {
 
     group('Given: a --recorded-aumid with a disallowed character', () {
       group('When: run is called with w5-check and an allowed --aumid', () {
-        group('Then: [T-01-03] - the entry check leaves it alone', () {
+        group('Then: [T-11-31] - the entry check leaves it alone', () {
           test(
             '[Edge] T-WDV-CLI-103: w5-check -> looks up --recorded-aumid, 0',
             () async {

@@ -21,14 +21,14 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target                                       | Scenarios | Cases | Status  |
-| ------------------------------------------------- | --------- | ----- | ------- |
-| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done    |
-| T-14: SchedulingService: 保留の再開 (SVP)         | 14        | 40    | done    |
-| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | done    |
-| T-16: SchedulingService.list (SVL)                | 10        | 15    | pending |
-| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done    |
-| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 17        | 21    | done    |
+| Test Target                                       | Scenarios | Cases | Status |
+| ------------------------------------------------- | --------- | ----- | ------ |
+| T-07: SchedulingService.add: 新規・置換 (SVA)     | 17        | 54    | done   |
+| T-14: SchedulingService: 保留の再開 (SVP)         | 14        | 40    | done   |
+| T-15: SchedulingService.cancel (SVX)              | 7         | 17    | done   |
+| T-16: SchedulingService.list (SVL)                | 10        | 15    | done   |
+| T-17: SchedulingService.reRegisterAll (SVG)       | 9         | 23    | done   |
+| T-18: SchedulingService: 入力の正規化と検査 (SVN) | 21        | 29    | done   |
 
 <!-- Status may be: pending | in progress | done -->
 
@@ -759,12 +759,12 @@ version: 1.0.0
 
 #### T-16-04: Given: 複数の項目と複数の孤立した予約がある (並び。implementation-schedule.md §3.3 list)
 
-- [ ] **T-16-04-01**: 項目は (batchId, alarmId) の順に並ぶ
+- [x] **T-16-04-01**: 項目は (batchId, alarmId) の順に並ぶ
   - Target: `SchedulingService.list`
   - Scenario: Given 対応表に `b1`/`a2` と `b1`/`a1` を `a2` が先になる順で入れ、予約一覧にも両方ある, When `list()` を呼ぶ
   - Expected: Then 要素が `b1`/`a1`、`b1`/`a2` の順に並ぶ
 
-- [ ] **T-16-04-02**: orphan は項目の後に Tag 順で並ぶ
+- [x] **T-16-04-02**: orphan は項目の後に Tag 順で並ぶ
   - Target: `SchedulingService.list`
   - Scenario: Given 対応表に `b1`/`a1` があり、予約一覧にだけ Tag `ZZ...` と `AA...` がある, When `list()` を呼ぶ
   - Expected: Then 並びが `b1`/`a1` (ok)、Tag `AA...` (orphan)、Tag `ZZ...` (orphan) である
@@ -773,14 +773,14 @@ version: 1.0.0
 
 #### T-16-05: Given: list で OS の予約一覧の取得が失敗する (SCH-R-016)
 
-- [ ] **T-16-05-01**: ScheduleException をそのまま伝える
+- [x] **T-16-05-01**: ScheduleException をそのまま伝える
   - Target: `SchedulingService.list`
   - Scenario: Given `scheduler.list` が `ScheduleException` を投げる設定, When `list()` を呼ぶ
   - Expected: Then `ScheduleException` を投げる
 
 #### T-16-06: Given: list で対応表の全件取得が失敗する (SCH-R-016)
 
-- [ ] **T-16-06-01**: StorageException をそのまま伝える
+- [x] **T-16-06-01**: StorageException をそのまま伝える
   - Target: `SchedulingService.list`
   - Scenario: Given `table.all` が `StorageException` を投げる設定, When `list()` を呼ぶ
   - Expected: Then `StorageException` を投げる
@@ -796,26 +796,26 @@ version: 1.0.0
 
 #### T-16-08: Given: list の予約一覧の取得対象 (specifications-schedule.md 2.2)
 
-- [ ] **T-16-08-01**: Group を kallr に固定して予約一覧を取得する
+- [x] **T-16-08-01**: Group を kallr に固定して予約一覧を取得する
   - Target: `SchedulingService.list`
   - Scenario: Given 通常の状態, When `list()` を呼ぶ
   - Expected: Then `scheduler.list` が引数 `'kallr'` で呼ばれる
 
 #### T-16-09: Given: 孤立した予約がある状態で list する (SCH-R-033, SCH-DD-15)
 
-- [ ] **T-16-09-01**: OS の予約を変更しない
+- [x] **T-16-09-01**: OS の予約を変更しない
   - Target: `SchedulingService.list`
   - Scenario: Given 予約一覧にだけ `OLD` の予約がある, When `list()` を呼ぶ
   - Expected: Then `scheduler.remove` と `scheduler.add` が 1 回も呼ばれず、`scheduler.list('kallr')` が `OLD` を持つ
 
-- [ ] **T-16-09-02**: 対応表を変更しない
+- [x] **T-16-09-02**: 対応表を変更しない
   - Target: `SchedulingService.list`
   - Scenario: Given 予約一覧にだけ `OLD` の予約がある, When `list()` を呼ぶ
   - Expected: Then `table.put`・`table.replace`・`table.remove` が 1 回も呼ばれない
 
 #### T-16-10: Given: 通知可否の確認が「通知できる」でない状態で list する (specifications-schedule.md 3.2)
 
-- [ ] **T-16-10-01**: 通知可否の確認を呼ばず完了する
+- [x] **T-16-10-01**: 通知可否の確認を呼ばず完了する
   - Target: `SchedulingService.list`
   - Scenario: Given `env.check` が `ok = false` を返す, When `list()` を呼ぶ
   - Expected: Then `env.check` が 1 回も呼ばれず、例外を投げない
@@ -1018,6 +1018,20 @@ version: 1.0.0
   - Scenario: Given `aumid` が `" Kallr.Test "`, When `reRegisterAll` を呼ぶ
   - Expected: Then `env.check` が `Kallr.Test` で呼ばれる
 
+#### T-18-20: Given: add の aumid が使える記号をすべて含み、前後に空白がある (契約。ENV-R-001)
+
+- [x] **T-18-20-01**: 空白を削除した aumid を受け付け、レコードを返す (T-WDV-SVN-25, ENV-R-001, specifications-index 3.1)
+  - Target: `SchedulingService.add`
+  - Scenario: Given `aumid` が `" Kallr_Test-1.0 "`, When `add` を呼ぶ
+  - Expected: Then `b1`/`a1` のレコードを返し、`env.check` が `Kallr_Test-1.0` で呼ばれる
+
+#### T-18-21: Given: reRegisterAll の aumid が使える記号をすべて含み、前後に空白がある (契約。ENV-R-001)
+
+- [x] **T-18-21-01**: 空白を削除した aumid を受け付け、報告を返す (T-WDV-SVN-29, ENV-R-001, specifications-index 3.1)
+  - Target: `SchedulingService.reRegisterAll`
+  - Scenario: Given `aumid` が `" Kallr_Test-1.0 "`, When `reRegisterAll` を呼ぶ
+  - Expected: Then `exitCode=0` の報告を返し、`env.check` が `Kallr_Test-1.0` で呼ばれる
+
 ### [異常] Error Cases
 
 #### T-18-07: Given: add の batchId が空文字 (契約。仕様 3.3, IDX-DD-02, SCH-R-001)
@@ -1105,6 +1119,40 @@ version: 1.0.0
   - Scenario: Given `aumid` が `"   "`, When `reRegisterAll` を呼ぶ
   - Expected: Then `UsageException` を投げ、`scheduler` の呼び出し記録が空である
 
+#### T-18-18: Given: add の aumid に使えない文字がある (契約。ENV-R-001)
+
+- [x] **T-18-18-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-22, ENV-E-30, ENV-R-001)
+  - Target: `SchedulingService.add`
+  - Scenario: Given `aumid` が `Kallr.テスト`, When `add` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
+
+- [x] **T-18-18-02**: 内側の空白を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-23, ENV-E-30, ENV-R-001)
+  - Target: `SchedulingService.add`
+  - Scenario: Given `aumid` が `Kallr Test`, When `add` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
+
+- [x] **T-18-18-03**: バックスラッシュを含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-24, ENV-E-30, ENV-R-001)
+  - Target: `SchedulingService.add`
+  - Scenario: Given `aumid` が `Kallr\Test`, When `add` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
+
+#### T-18-19: Given: reRegisterAll の aumid に使えない文字がある (契約。ENV-R-001)
+
+- [x] **T-18-19-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-26, ENV-E-30, ENV-R-001)
+  - Target: `SchedulingService.reRegisterAll`
+  - Scenario: Given `aumid` が `Kallr.テスト`, When `reRegisterAll` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
+
+- [x] **T-18-19-02**: 内側の空白を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-27, ENV-E-30, ENV-R-001)
+  - Target: `SchedulingService.reRegisterAll`
+  - Scenario: Given `aumid` が `Kallr Test`, When `reRegisterAll` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
+
+- [x] **T-18-19-03**: バックスラッシュを含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-28, ENV-E-30, ENV-R-001)
+  - Target: `SchedulingService.reRegisterAll`
+  - Scenario: Given `aumid` が `Kallr\Test`, When `reRegisterAll` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
+
 ### [エッジケース] Edge Cases
 
 #### T-18-17: Given: 対応表に `b1`/`a1` があり、前後に空白のある `" b1 "` で add する (契約。仕様 3.3)
@@ -1186,6 +1234,7 @@ version: 1.0.0
 | SCH-E-29                                             | T-17-08-01〜05                             |
 | SCH-E-30                                             | T-16-03-01〜02, T-16-09-01〜02             |
 | SCH-E-32                                             | T-07-15-01                                 |
+| ENV-E-30 (environment)                               | T-18-18-01〜03, T-18-19-01〜03             |
 | 索引 5 章: 通知設定が無効 / AUMID が未登録のまま add | T-07-05-01〜04                             |
 | 索引 5 章: 発火後の add は新規                       | T-07-04-01〜04                             |
 | 索引 5 章: 対応表の更新失敗後に予約が残る (孤児)     | T-07-08-01〜04                             |
@@ -1245,7 +1294,7 @@ version: 1.0.0
 | T-15: SchedulingService.cancel              | Normal: 3  | Error: 9  | Edge: 5  | [OK]   |
 | T-16: SchedulingService.list                | Normal: 8  | Error: 2  | Edge: 5  | [OK]   |
 | T-17: SchedulingService.reRegisterAll       | Normal: 9  | Error: 6  | Edge: 8  | [OK]   |
-| T-18: SchedulingService: 入力の正規化と検査 | Normal: 7  | Error: 13 | Edge: 1  | [OK]   |
+| T-18: SchedulingService: 入力の正規化と検査 | Normal: 9  | Error: 19 | Edge: 1  | [OK]   |
 
 <!--
 Task ID Format: T-<TestTarget>-<Scenario>-<Case>

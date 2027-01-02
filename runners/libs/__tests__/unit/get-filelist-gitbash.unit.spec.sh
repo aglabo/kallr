@@ -31,7 +31,7 @@ _not_git_bash() {
 
 # Responsibility of get_filelist() in Git Bash: list the paths of the native rg, which separates
 # them with \, with / separators
-Describe "T-WDV-GFLG: get_filelist() in Git Bash"
+Describe "T-WDV-GFL2: get_filelist() in Git Bash"
   Skip if "the shell is not Git Bash" _not_git_bash
   BeforeEach '_setup'
   AfterEach '_cleanup'
@@ -42,7 +42,7 @@ Describe "T-WDV-GFLG: get_filelist() in Git Bash"
   Describe "Given: Git Bash, where the native rg separates the paths it lists with \\"
     Describe "When: get_filelist finds a nested file by a glob"
       Describe "Then: [T-01-01] - the path is listed with / separators"
-        It "[Normal] T-WDV-GFLG-01: lists the nested file with / separators"
+        It "[Normal] T-WDV-GFL2-01: lists the nested file with / separators"
           _make_files a/b/x.spec.sh
           When call get_filelist "$_ROOT" "*.spec.sh"
           The status should equal 0
@@ -55,7 +55,7 @@ Describe "T-WDV-GFLG: get_filelist() in Git Bash"
   Describe "Given: Git Bash, which rewrites a / argument of a native command into a Windows path"
     Describe "When: the exclusion starts with /"
       Describe "Then: [T-01-01] - rg receives the exclusion as is"
-        It "[Edge] T-WDV-GFLG-02: removes only the files under the excluded directory"
+        It "[Edge] T-WDV-GFL2-02: removes only the files under the excluded directory"
           _make_files a/x.spec.sh b/y.spec.sh
           When call get_filelist "$_ROOT" "*.spec.sh" '!/a/'
           The status should equal 0
@@ -69,7 +69,7 @@ End
 
 # Responsibility of get_dirlist() in Git Bash: list the directories with / separators,
 # although MSYS rewrites a / argument of a native command
-Describe "T-WDV-GDLG: get_dirlist() in Git Bash"
+Describe "T-WDV-GDL2: get_dirlist() in Git Bash"
   Skip if "the shell is not Git Bash" _not_git_bash
   BeforeEach '_setup'
   AfterEach '_cleanup'
@@ -80,7 +80,7 @@ Describe "T-WDV-GDLG: get_dirlist() in Git Bash"
   Describe "Given: Git Bash, which rewrites a / argument of a native command into a Windows path"
     Describe "When: get_dirlist lists with / as the path separator"
       Describe "Then: [T-01-01] - rg receives the / as is"
-        It "[Edge] T-WDV-GDLG-01: lists the directory with / separators"
+        It "[Edge] T-WDV-GDL2-01: lists the directory with / separators"
           _make_files a/tests/f.txt
           When call get_dirlist "$_ROOT" 'tests'
           The status should equal 0

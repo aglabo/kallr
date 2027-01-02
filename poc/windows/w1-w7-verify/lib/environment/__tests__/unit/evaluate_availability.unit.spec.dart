@@ -519,7 +519,7 @@ void main() {
 
       group('Given: AUMID に使えない文字がある', () {
         group('When: evaluateAvailability を呼ぶ', () {
-          group('Then: [T-01-01] - registry と設定を読まずに拒否する', () {
+          group('Then: [T-08-16] - registry と設定を読まずに拒否する', () {
             test('[Error] T-WDV-AVL-24: 非 ASCII の AUMID を拒否する', () {
               _expectRejectedUnread(_nonAsciiAumid);
             });

@@ -18,15 +18,16 @@ version: 1.0.0
 
 ## Task Summary
 
-| Test Target                                | Scenarios | Cases | Status  |
-| ------------------------------------------ | --------- | ----- | ------- |
-| T-08: evaluateAvailability (AVL)           | 15        | 43    | done    |
-| T-09: w5Check (W5C)                        | 16        | 45    | done    |
-| T-13: DefaultNotificationEnvironment (NEV) | 10        | 13    | done    |
-| T-20: notificationSettingFromValue (NSV)   | 3         | 8     | done    |
-| T-21: RegistryException (ERR)              | 2         | 2     | done    |
-| T-22: Gaps found by checklist-builder      | 1         | 2     | done    |
-| T-23: Gaps found by checklist-builder      | 1         | 3     | done    |
+| Test Target                                | Scenarios | Cases | Status |
+| ------------------------------------------ | --------- | ----- | ------ |
+| T-08: evaluateAvailability (AVL)           | 16        | 46    | done   |
+| T-09: w5Check (W5C)                        | 18        | 51    | done   |
+| T-13: DefaultNotificationEnvironment (NEV) | 15        | 23    | done   |
+| T-20: notificationSettingFromValue (NSV)   | 3         | 8     | done   |
+| T-21: RegistryException (ERR)              | 2         | 2     | done   |
+| T-22: Gaps found by checklist-builder      | 1         | 2     | done   |
+| T-23: Gaps found by checklist-builder      | 1         | 3     | done   |
+| T-24: requireAumid (RAU)                   | 7         | 9     | done   |
 
 ---
 
@@ -226,6 +227,23 @@ version: 1.0.0
   - Scenario: Given 登録あり・DisplayName ありで、Fake NotificationSettingSource の `read` が未知の数値 `99` に対して `RegistryException` を投げる, When `evaluateAvailability('com.kallr.app', registry, settings)` を呼ぶ
   - Expected: Then `RegistryException` が投げられ、`ok=true` も `ok=false` の Availability も返らない
 
+#### T-08-16: Given AUMID に使えない文字がある, When evaluateAvailability を呼ぶ
+
+- [x] **T-08-16-01**: 非 ASCII を含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVL-24, ENV-E-30, ENV-R-001)
+  - Target: `evaluateAvailability`
+  - Scenario: Given AUMID が `かるる.通知`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource, When `evaluateAvailability` を呼ぶ
+  - Expected: Then `UsageException` を投げ、registry と settings は 1 度も呼ばれない
+
+- [x] **T-08-16-02**: 内側の空白を含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVL-29, ENV-E-30, ENV-R-001)
+  - Target: `evaluateAvailability`
+  - Scenario: Given AUMID が `com.kallr app`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource, When `evaluateAvailability` を呼ぶ
+  - Expected: Then `UsageException` を投げ、registry と settings は 1 度も呼ばれない
+
+- [x] **T-08-16-03**: バックスラッシュを含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVL-30, ENV-E-30, ENV-R-001)
+  - Target: `evaluateAvailability`
+  - Scenario: Given AUMID が `com.kallr\app`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource, When `evaluateAvailability` を呼ぶ
+  - Expected: Then `UsageException` を投げ、registry と settings は 1 度も呼ばれない
+
 ### [エッジケース] Edge Cases
 
 #### T-08-09: Given 登録を削除した後も通知設定は enabled のまま, When evaluateAvailability を呼ぶ
@@ -265,6 +283,7 @@ version: 1.0.0
   - Target: `evaluateAvailability`
   - Scenario: Given AUMID が `かるる.通知`、その AUMID の登録と DisplayName `Kallr` を持つ Fake AumidRegistry、`enabled` を返す Fake NotificationSettingSource, When `evaluateAvailability('かるる.通知', registry, settings)` を呼ぶ
   - Expected: Then `exists`、`readDisplayName`、`read` が `かるる.通知` を変更なしで受け取り、`ok=true` を返す
+  - Note: ENV-E-30 により廃止 (置き換えるテスト: T-WDV-AVL-24)
 
 - [x] **T-08-12-02**: 非 ASCII の DisplayName を空と誤判定しない (ENV-E-14)
   - Target: `evaluateAvailability`
@@ -481,6 +500,28 @@ version: 1.0.0
   - Scenario: Given W5Input(recordedAumid=`' com.kallr.app '`, recordedPermission=`'user'`, recordedInstallMethod=`'unpackaged'`)、呼び出しを記録する Mock (`isRegistered` が false)、`current()` が `user` を返す Fake PermissionProbe, When `w5Check(input, env, probe)` を呼ぶ
   - Expected: Then `env.isRegistered` が `com.kallr.app` で呼ばれ、`field=aumid` が `status=mismatch`、`recorded=com.kallr.app`、`observed=登録なし`
 
+#### T-09-17: Given 記録した AUMID に使えない文字がある, When w5Check を呼ぶ
+
+- [x] **T-09-17-01**: 非 ASCII の文字を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5C-52, ENV-E-30, ENV-R-015, ENV-R-001)
+  - Target: `w5Check`
+  - Scenario: Given 記録の AUMID が `かるる.通知`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
+  - Expected: Then `UsageException` を投げて欄の結果を返さず、registry は 1 度も呼ばれない
+
+- [x] **T-09-17-02**: 内側の空白を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5C-53, ENV-E-30, ENV-R-015, ENV-R-001)
+  - Target: `w5Check`
+  - Scenario: Given 記録の AUMID が `com.kallr app`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
+  - Expected: Then `UsageException` を投げて欄の結果を返さず、registry は 1 度も呼ばれない
+
+- [x] **T-09-17-03**: バックスラッシュを含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5C-54, ENV-E-30, ENV-R-015, ENV-R-001)
+  - Target: `w5Check`
+  - Scenario: Given 記録の AUMID が `com.kallr\app`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
+  - Expected: Then `UsageException` を投げて欄の結果を返さず、registry は 1 度も呼ばれない
+
+- [x] **T-09-17-04**: そのほかの ASCII 記号を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5C-55, ENV-E-30, ENV-R-015, ENV-R-001)
+  - Target: `w5Check`
+  - Scenario: Given 記録の AUMID が `com.kallr.app!`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
+  - Expected: Then `UsageException` を投げて欄の結果を返さず、registry は 1 度も呼ばれない
+
 ### [エッジケース] Edge Cases
 
 #### T-09-09: Given インストール方式欄に任意の値を記録した, When w5Check を呼ぶ
@@ -549,6 +590,18 @@ version: 1.0.0
   - Target: `w5Check`
   - Scenario: Given W5Input(recordedAumid=`'com.kallr.app'`, recordedPermission=`'user'`, recordedInstallMethod=`' 記載なし '`)、`MockNotificationEnvironment` (`isRegistered('com.kallr.app')` が true)、`user` を返す Fake PermissionProbe, When `w5Check(input, env, probe)` を呼ぶ
   - Expected: Then `field=install-method` が `status=unclear`
+
+#### T-09-18: Given AUMID 欄が空白か 記載なし, When 実際の環境で w5Check を呼ぶ
+
+- [x] **T-09-18-01**: 空白の記録は unclear とし、registry に触れない (T-WDV-W5C-56, ENV-E-16, ENV-R-019)
+  - Target: `w5Check`
+  - Scenario: Given 記録の AUMID が `   `、呼び出しを数える Fake AumidRegistry を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
+  - Expected: Then 例外を投げず、`field=aumid` が `status=unclear` で、registry は 1 度も呼ばれない
+
+- [x] **T-09-18-02**: 非 ASCII の `記載なし` は使い方の誤りにせず unclear とする (T-WDV-W5C-57, ENV-E-29, ENV-E-30, ENV-R-019)
+  - Target: `w5Check`
+  - Scenario: Given 記録の AUMID が `記載なし`、呼び出しを数える Fake AumidRegistry を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
+  - Expected: Then 例外を投げず、`field=aumid` が `status=unclear` で、registry は 1 度も呼ばれない
 
 ## T-13: DefaultNotificationEnvironment (NEV)
 
@@ -637,6 +690,42 @@ version: 1.0.0
   - Scenario: Given aumid が `"   "`, When `check` を呼ぶ
   - Expected: Then `registry` と `settings` は、どちらも呼ばれない
 
+#### T-13-11: register の aumid に使えない文字がある
+
+- [x] **T-13-11-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-20, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.register`
+  - Scenario: Given aumid が `app.あ`、呼び出しを記録する Fake AumidRegistry, When `register` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
+- [x] **T-13-11-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-21, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.register`
+  - Scenario: Given aumid が `app\x`、呼び出しを記録する Fake AumidRegistry, When `register` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
+#### T-13-12: unregister の aumid に使えない文字がある
+
+- [x] **T-13-12-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-22, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.unregister`
+  - Scenario: Given aumid が `app.あ`、呼び出しを記録する Fake AumidRegistry, When `unregister` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
+- [x] **T-13-12-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-23, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.unregister`
+  - Scenario: Given aumid が `app\x`、呼び出しを記録する Fake AumidRegistry, When `unregister` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
+#### T-13-13: isRegistered の aumid に使えない文字がある
+
+- [x] **T-13-13-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-25, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.isRegistered`
+  - Scenario: Given aumid が `app.あ`、呼び出しを記録する Fake AumidRegistry, When `isRegistered` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
+- [x] **T-13-13-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-26, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.isRegistered`
+  - Scenario: Given aumid が `app\x`、呼び出しを記録する Fake AumidRegistry, When `isRegistered` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
 ### [エッジケース] Edge Cases
 
 #### T-13-10: aumid の内側に空白がある
@@ -645,6 +734,31 @@ version: 1.0.0
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given aumid が `" app x "`、表示名が `名前`, When `register` を呼ぶ
   - Expected: Then `registry.write` が aumid `app x` で呼ばれる
+  - Note: ENV-E-30 により廃止 (置き換えるテスト: T-WDV-NEV-13)
+
+#### T-13-14: 前後の空白を削除しても aumid の内側に空白が残る
+
+- [x] **T-13-14-01**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-13, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.register`
+  - Scenario: Given aumid が `" app x "`、呼び出しを記録する Fake AumidRegistry, When `register` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
+- [x] **T-13-14-02**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-24, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.unregister`
+  - Scenario: Given aumid が `" app x "`、呼び出しを記録する Fake AumidRegistry, When `unregister` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
+- [x] **T-13-14-03**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-27, ENV-E-30, ENV-R-001)
+  - Target: `DefaultNotificationEnvironment.isRegistered`
+  - Scenario: Given aumid が `" app x "`、呼び出しを記録する Fake AumidRegistry, When `isRegistered` を呼ぶ
+  - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
+
+#### T-13-15: 使える文字だけの aumid と非 ASCII の displayName で register する
+
+- [x] **T-13-15-01**: 日本語と絵文字の displayName をそのまま書き込む (T-WDV-NEV-28, ENV-E-14)
+  - Target: `DefaultNotificationEnvironment.register`
+  - Scenario: Given aumid が `Kallr.PoC_w1-w7`、表示名が `Kallr 通知テスト 🔔`, When `register` を呼ぶ
+  - Expected: Then `registry.write` がその aumid で呼ばれ、表示名は変わらない
 
 ---
 
@@ -769,62 +883,132 @@ version: 1.0.0
 
 ---
 
+## T-24: requireAumid (RAU)
+
+### [正常] Normal Cases
+
+#### T-24-02: Given 使える文字だけの AUMID, When requireAumid を呼ぶ
+
+- [x] **T-24-02-01**: ドット区切りの AUMID をそのまま返す (T-WDV-RAU-01, ENV-R-001)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `com.kallr.app`, When `requireAumid` を呼ぶ
+  - Expected: Then `com.kallr.app` を返す
+
+### [異常] Error Cases
+
+#### T-24-01: Given AUMID に使えない文字がある, When requireAumid を呼ぶ
+
+- [x] **T-24-01-01**: 非 ASCII の文字を含む AUMID を UsageException で拒否する (T-WDV-RAU-05, ENV-E-30, ENV-R-001)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `かるる.通知`, When `requireAumid` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-24-01-02**: 内側の空白を含む AUMID を UsageException で拒否する (T-WDV-RAU-06, ENV-E-30, ENV-R-001)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `Kallr App`, When `requireAumid` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+- [x] **T-24-01-03**: バックスラッシュを含む AUMID を UsageException で拒否する (T-WDV-RAU-07, ENV-E-30, ENV-R-001)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `Kallr\Notify`, When `requireAumid` を呼ぶ
+  - Expected: Then `UsageException` を投げる
+
+#### T-24-03: Given 空文字の AUMID, When requireAumid を呼ぶ
+
+- [x] **T-24-03-01**: 空文字は空の AUMID として拒否する (T-WDV-RAU-08, ENV-E-08, ENV-R-001)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `''`, When `requireAumid` を呼ぶ
+  - Expected: Then `AUMID must not be empty` の `UsageException` を投げる
+
+### [エッジケース] Edge Cases
+
+#### T-24-04: Given 使える文字の範囲の端と記号を並べた AUMID, When requireAumid を呼ぶ
+
+- [x] **T-24-04-01**: 範囲の端の文字と記号をそのまま返す (T-WDV-RAU-02, ENV-R-001)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `AZaz09_.-`, When `requireAumid` を呼ぶ
+  - Expected: Then `AZaz09_.-` を返す
+
+#### T-24-05: Given 1 文字の AUMID, When requireAumid を呼ぶ
+
+- [x] **T-24-05-01**: 1 文字の AUMID をそのまま返す (T-WDV-RAU-03, ENV-R-001)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `a`, When `requireAumid` を呼ぶ
+  - Expected: Then `a` を返す
+
+#### T-24-06: Given 前後に空白がある AUMID, When requireAumid を呼ぶ
+
+- [x] **T-24-06-01**: 前後の空白を削除した値を返す (T-WDV-RAU-04, ENV-R-001, specifications-index 3.1)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `' com.kallr.app '`, When `requireAumid` を呼ぶ
+  - Expected: Then `com.kallr.app` を返す
+
+#### T-24-07: Given 空白だけの AUMID, When requireAumid を呼ぶ
+
+- [x] **T-24-07-01**: 空白だけの文字列は空の AUMID として拒否する (T-WDV-RAU-09, ENV-E-08, ENV-R-001)
+  - Target: `requireAumid`
+  - Scenario: Given AUMID が `   `, When `requireAumid` を呼ぶ
+  - Expected: Then `AUMID must not be empty` の `UsageException` を投げる
+
+---
+
 ## Coverage Check
 
-| Source item                                                          | Task ID(s)                                                                                                                                                 |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ENV-R-001 (AUMID 空 → UsageException)                                | T-08-05-01, T-08-05-02, T-08-05-03                                                                                                                         |
-| ENV-R-002 (未登録)                                                   | T-08-06-01, T-08-06-02, T-08-09-01, T-08-13-01                                                                                                             |
-| ENV-R-003 (DisplayName 空)                                           | T-08-07-01, T-08-07-02, T-08-07-03, T-08-07-04, T-08-13-02                                                                                                 |
-| ENV-R-004 (無効 4 種)                                                | T-08-02-01 〜 T-08-02-04                                                                                                                                   |
-| ENV-R-005 (未知の値 → 失敗)                                          | T-08-08-04, T-20-01-01 〜 T-20-03-02                                                                                                                       |
-| ENV-R-006 (ok=true)                                                  | T-08-01-01, T-08-10-01                                                                                                                                     |
-| ENV-R-007 (読み取り失敗 → 再スロー)                                  | T-08-08-01, T-08-08-02, T-08-08-03                                                                                                                         |
-| ENV-R-011 (登録の確認。w5Check からの利用)                           | T-09-01-01, T-09-12-01                                                                                                                                     |
-| ENV-R-012 (読み取り専用)                                             | T-08-11-01 〜 T-08-11-03, T-09-12-02                                                                                                                       |
-| ENV-R-013 (Mock は OS を呼ばない)                                    | T-08-03-01 〜 T-08-03-07, T-08-04-01, T-08-04-02, T-08-15-01 〜 T-08-15-04                                                                                 |
-| ENV-R-014 (3 欄の完備判定)                                           | T-09-05-01 〜 T-09-07-05, T-09-09-01, T-09-15-03                                                                                                           |
-| ENV-R-015 (欄ごとの整合チェック)                                     | T-09-01-01, T-09-01-02, T-09-01-03, T-09-02-01, T-09-03-01, T-09-04-01, T-09-05-05, T-09-06-05, T-09-10-01, T-09-11-02, T-09-12-01, T-09-15-01, T-09-16-01 |
-| ENV-R-016 (不一致の報告)                                             | T-09-03-01, T-09-04-01, T-09-04-03, T-09-16-01                                                                                                             |
-| ENV-R-019 (w5Check の判定。exitCode と 3 欄の結果)                   | T-09-01-04, T-09-01-05, T-09-02-02, T-09-03-02, T-09-05-01〜06, T-09-06-01〜06, T-09-07-01〜05, T-09-10-02, T-09-11-01, T-09-15-01〜03                     |
-| 識別子の正規化 (specifications-index 3.1。implementation-index §3.3) | T-13-01-01〜T-13-10-01                                                                                                                                     |
-| ENV-E-01 (未登録で add) の確認部分                                   | T-08-06-01 (add の終了コード 3 は対象外。下表)                                                                                                             |
-| ENV-E-02 (DisplayName の値なし)                                      | T-08-07-01                                                                                                                                                 |
-| ENV-E-03 (DisplayName 空文字・空白)                                  | T-08-07-02, T-08-07-03                                                                                                                                     |
-| ENV-E-04 (無効 4 種)                                                 | T-08-02-01 〜 T-08-02-04                                                                                                                                   |
-| ENV-E-05 (マニフェスト無効)                                          | T-08-02-04                                                                                                                                                 |
-| ENV-E-06 (未知の値)                                                  | T-08-08-04, T-20-02-01, T-20-03-01, T-20-03-02                                                                                                             |
-| ENV-E-07 (読み取り失敗)                                              | T-08-08-01, T-08-08-02, T-08-08-03                                                                                                                         |
-| ENV-E-08 (AUMID 空)                                                  | T-08-05-01, T-08-05-03                                                                                                                                     |
-| ENV-E-11 (削除後も設定が有効)                                        | T-08-09-01                                                                                                                                                 |
-| ENV-E-12 (登録の直後)                                                | T-08-10-01                                                                                                                                                 |
-| ENV-E-14 (非 ASCII) の判定ロジック部分                               | T-08-12-01, T-08-12-02                                                                                                                                     |
-| ENV-E-15 (Mock の戻り値に従う) の Mock 部分                          | T-08-03-01 〜 T-08-03-07                                                                                                                                   |
-| ENV-E-16 (W5 の記録が空・記載なし)                                   | T-09-05-02, T-09-05-03, T-09-05-04, T-09-06-02, T-09-06-03, T-09-06-04, T-09-07-02, T-09-07-03, T-09-07-04                                                 |
-| ENV-E-17 (AUMID 欄が未登録)                                          | T-09-03-01, T-09-03-02, T-09-16-01                                                                                                                         |
-| ENV-E-18 (権限の不一致)                                              | T-09-04-01, T-09-04-02, T-09-04-03                                                                                                                         |
-| ENV-E-19 (インストール方式は対象外)                                  | T-09-01-03, T-09-09-01                                                                                                                                     |
-| ENV-E-25 (未評価の通知設定)                                          | T-08-06-01, T-08-07-02                                                                                                                                     |
-| ENV-E-27 (指定の無い `--recorded-*`)                                 | T-09-05-01, T-09-06-01, T-09-06-06, T-09-07-01, T-09-07-05, T-09-11-01                                                                                     |
-| ENV-E-28 (完備だが不一致)                                            | T-09-03-03                                                                                                                                                 |
-| ENV-E-29 (`記載なし`)                                                | T-09-05-04, T-09-05-06, T-09-06-04, T-09-07-04, T-09-15-01〜03                                                                                             |
-| ENV-DD-01 (不可は値、失敗は例外)                                     | T-08-06-01, T-08-07-01, T-08-08-01                                                                                                                         |
-| ENV-DD-02 (読み取り専用)                                             | T-08-11-01 〜 T-08-11-03, T-09-12-02                                                                                                                       |
-| ENV-DD-03 (登録なし・DisplayName 空で打ち切り)                       | T-08-06-02, T-08-07-04, T-08-09-01, T-08-13-01                                                                                                             |
-| ENV-DD-04 (インストール方式は照合しない)                             | T-09-01-03, T-09-03-03, T-09-09-01                                                                                                                         |
-| ENV-DD-05 (不一致は exitCode 2、W5 の合否は変えない)                 | T-09-03-02, T-09-03-03, T-09-04-02                                                                                                                         |
-| ENV-DD-06 (未知の値は失敗)                                           | T-08-08-04, T-20-02-01, T-20-03-01, T-20-03-02                                                                                                             |
-| ENV-DD-10 (未評価は null)                                            | T-08-06-01, T-08-07-02, T-08-13-02                                                                                                                         |
-| ENV-DD-12 (権限の値は user / administrator)                          | T-09-02-01, T-09-08-01, T-09-08-02, T-09-13-01                                                                                                             |
-| ENV-DD-13 (`記載なし` の機械検査)                                    | T-09-05-01 〜 T-09-07-04, T-09-15-01〜03                                                                                                                   |
-| IDX-DD-04 (終了コード 0 / 2。w5Check の exitCode)                    | T-09-01-04, T-09-03-02                                                                                                                                     |
-| IDX-DD-05 (例外と値の使い分け)                                       | T-08-06-01, T-08-08-01, T-08-08-03                                                                                                                         |
-| IDX §3.1, §4.3 (RegistryException の値と表示)                        | T-21-01-01, T-21-02-01                                                                                                                                     |
-| IDX-DD-10 (空の AUMID は使い方の誤り)                                | T-08-05-01, T-08-05-03                                                                                                                                     |
-| IDX-DD-12 (w5-check の exitCode 2。W5 の合否は変えない)              | T-09-03-02, T-09-03-03, T-09-05-06                                                                                                                         |
-| DR-06 (本体はインターフェースだけを使う / Mock 差し替え)             | T-08-03-01 〜 T-08-04-02, T-08-15-01 〜 T-08-15-04, T-09-12-01, T-09-12-02                                                                                 |
-| DR-03 (W5 の合否は記録の完備だけ)                                    | T-09-03-03, T-09-05-01 〜 T-09-07-05                                                                                                                       |
-| DR-01 (HKCU 登録・管理者権限不要)                                    | 該当なし (観測できる振る舞いは `windows/` の FFI 実装にあり、手動検証で確かめる)                                                                           |
+| Source item                                                          | Task ID(s)                                                                                                                                                          |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ENV-R-001 (AUMID 空・使えない文字 → UsageException)                  | T-08-05-01, T-08-05-02, T-08-05-03, T-08-16-01 〜 T-08-16-03, T-13-11-01 〜 T-13-14-03, T-24-01-01 〜 T-24-01-03                                                    |
+| ENV-R-002 (未登録)                                                   | T-08-06-01, T-08-06-02, T-08-09-01, T-08-13-01                                                                                                                      |
+| ENV-R-003 (DisplayName 空)                                           | T-08-07-01, T-08-07-02, T-08-07-03, T-08-07-04, T-08-13-02                                                                                                          |
+| ENV-R-004 (無効 4 種)                                                | T-08-02-01 〜 T-08-02-04                                                                                                                                            |
+| ENV-R-005 (未知の値 → 失敗)                                          | T-08-08-04, T-20-01-01 〜 T-20-03-02                                                                                                                                |
+| ENV-R-006 (ok=true)                                                  | T-08-01-01, T-08-10-01                                                                                                                                              |
+| ENV-R-007 (読み取り失敗 → 再スロー)                                  | T-08-08-01, T-08-08-02, T-08-08-03                                                                                                                                  |
+| ENV-R-011 (登録の確認。w5Check からの利用)                           | T-09-01-01, T-09-12-01                                                                                                                                              |
+| ENV-R-012 (読み取り専用)                                             | T-08-11-01 〜 T-08-11-03, T-09-12-02                                                                                                                                |
+| ENV-R-013 (Mock は OS を呼ばない)                                    | T-08-03-01 〜 T-08-03-07, T-08-04-01, T-08-04-02, T-08-15-01 〜 T-08-15-04                                                                                          |
+| ENV-R-014 (3 欄の完備判定)                                           | T-09-05-01 〜 T-09-07-05, T-09-09-01, T-09-15-03                                                                                                                    |
+| ENV-R-015 (欄ごとの整合チェック)                                     | T-09-01-01, T-09-01-02, T-09-01-03, T-09-02-01, T-09-03-01, T-09-04-01, T-09-05-05, T-09-06-05, T-09-10-01, T-09-11-02, T-09-12-01, T-09-15-01, T-09-16-01          |
+| ENV-R-016 (不一致の報告)                                             | T-09-03-01, T-09-04-01, T-09-04-03, T-09-16-01                                                                                                                      |
+| ENV-R-019 (w5Check の判定。exitCode と 3 欄の結果)                   | T-09-01-04, T-09-01-05, T-09-02-02, T-09-03-02, T-09-05-01〜06, T-09-06-01〜06, T-09-07-01〜05, T-09-10-02, T-09-11-01, T-09-15-01〜03                              |
+| 識別子の正規化 (specifications-index 3.1。implementation-index §3.3) | T-13-01-01〜T-13-09-02                                                                                                                                              |
+| ENV-E-01 (未登録で add) の確認部分                                   | T-08-06-01 (add の終了コード 3 は対象外。下表)                                                                                                                      |
+| ENV-E-02 (DisplayName の値なし)                                      | T-08-07-01                                                                                                                                                          |
+| ENV-E-03 (DisplayName 空文字・空白)                                  | T-08-07-02, T-08-07-03                                                                                                                                              |
+| ENV-E-04 (無効 4 種)                                                 | T-08-02-01 〜 T-08-02-04                                                                                                                                            |
+| ENV-E-05 (マニフェスト無効)                                          | T-08-02-04                                                                                                                                                          |
+| ENV-E-06 (未知の値)                                                  | T-08-08-04, T-20-02-01, T-20-03-01, T-20-03-02                                                                                                                      |
+| ENV-E-07 (読み取り失敗)                                              | T-08-08-01, T-08-08-02, T-08-08-03                                                                                                                                  |
+| ENV-E-08 (AUMID 空)                                                  | T-08-05-01, T-08-05-03, T-24-03-01, T-24-07-01                                                                                                                      |
+| ENV-E-11 (削除後も設定が有効)                                        | T-08-09-01                                                                                                                                                          |
+| ENV-E-12 (登録の直後)                                                | T-08-10-01                                                                                                                                                          |
+| ENV-E-14 (非 ASCII) の判定ロジック部分                               | T-08-12-02, T-13-15-01                                                                                                                                              |
+| ENV-E-15 (Mock の戻り値に従う) の Mock 部分                          | T-08-03-01 〜 T-08-03-07                                                                                                                                            |
+| ENV-E-16 (W5 の記録が空・記載なし)                                   | T-09-05-02, T-09-05-03, T-09-05-04, T-09-06-02, T-09-06-03, T-09-06-04, T-09-07-02, T-09-07-03, T-09-07-04                                                          |
+| ENV-E-17 (AUMID 欄が未登録)                                          | T-09-03-01, T-09-03-02, T-09-16-01                                                                                                                                  |
+| ENV-E-18 (権限の不一致)                                              | T-09-04-01, T-09-04-02, T-09-04-03                                                                                                                                  |
+| ENV-E-19 (インストール方式は対象外)                                  | T-09-01-03, T-09-09-01                                                                                                                                              |
+| ENV-E-25 (未評価の通知設定)                                          | T-08-06-01, T-08-07-02                                                                                                                                              |
+| ENV-E-27 (指定の無い `--recorded-*`)                                 | T-09-05-01, T-09-06-01, T-09-06-06, T-09-07-01, T-09-07-05, T-09-11-01                                                                                              |
+| ENV-E-28 (完備だが不一致)                                            | T-09-03-03                                                                                                                                                          |
+| ENV-E-29 (`記載なし`)                                                | T-09-05-04, T-09-05-06, T-09-06-04, T-09-07-04, T-09-15-01〜03                                                                                                      |
+| ENV-E-30 (AUMID に使えない文字)                                      | T-08-16-01 〜 T-08-16-03, T-09-17-01 〜 T-09-17-04, T-13-11-01 〜 T-13-14-03, T-24-01-01 〜 T-24-01-03 (CLI と SchedulingService は tasks-cli.md, tasks-service.md) |
+| ENV-DD-01 (不可は値、失敗は例外)                                     | T-08-06-01, T-08-07-01, T-08-08-01                                                                                                                                  |
+| ENV-DD-02 (読み取り専用)                                             | T-08-11-01 〜 T-08-11-03, T-09-12-02                                                                                                                                |
+| ENV-DD-03 (登録なし・DisplayName 空で打ち切り)                       | T-08-06-02, T-08-07-04, T-08-09-01, T-08-13-01                                                                                                                      |
+| ENV-DD-04 (インストール方式は照合しない)                             | T-09-01-03, T-09-03-03, T-09-09-01                                                                                                                                  |
+| ENV-DD-05 (不一致は exitCode 2、W5 の合否は変えない)                 | T-09-03-02, T-09-03-03, T-09-04-02                                                                                                                                  |
+| ENV-DD-06 (未知の値は失敗)                                           | T-08-08-04, T-20-02-01, T-20-03-01, T-20-03-02                                                                                                                      |
+| ENV-DD-10 (未評価は null)                                            | T-08-06-01, T-08-07-02, T-08-13-02                                                                                                                                  |
+| ENV-DD-12 (権限の値は user / administrator)                          | T-09-02-01, T-09-08-01, T-09-08-02, T-09-13-01                                                                                                                      |
+| ENV-DD-13 (`記載なし` の機械検査)                                    | T-09-05-01 〜 T-09-07-04, T-09-15-01〜03                                                                                                                            |
+| IDX-DD-04 (終了コード 0 / 2。w5Check の exitCode)                    | T-09-01-04, T-09-03-02                                                                                                                                              |
+| IDX-DD-05 (例外と値の使い分け)                                       | T-08-06-01, T-08-08-01, T-08-08-03                                                                                                                                  |
+| IDX §3.1, §4.3 (RegistryException の値と表示)                        | T-21-01-01, T-21-02-01                                                                                                                                              |
+| IDX-DD-10 (空の AUMID は使い方の誤り)                                | T-08-05-01, T-08-05-03                                                                                                                                              |
+| IDX-DD-12 (w5-check の exitCode 2。W5 の合否は変えない)              | T-09-03-02, T-09-03-03, T-09-05-06                                                                                                                                  |
+| DR-06 (本体はインターフェースだけを使う / Mock 差し替え)             | T-08-03-01 〜 T-08-04-02, T-08-15-01 〜 T-08-15-04, T-09-12-01, T-09-12-02                                                                                          |
+| DR-03 (W5 の合否は記録の完備だけ)                                    | T-09-03-03, T-09-05-01 〜 T-09-07-05                                                                                                                                |
+| DR-01 (HKCU 登録・管理者権限不要)                                    | 該当なし (観測できる振る舞いは `windows/` の FFI 実装にあり、手動検証で確かめる)                                                                                    |
 
 ### 対象外 (この文書では扱わない)
 
@@ -841,8 +1025,9 @@ version: 1.0.0
 
 | Test Target                                | Normal / Error / Edge              | Result |
 | ------------------------------------------ | ---------------------------------- | ------ |
-| T-08: evaluateAvailability (AVL)           | Normal: 21 \| Error: 13 \| Edge: 9 | [OK]   |
-| T-09: w5Check (W5C)                        | Normal: 8 \| Error: 26 \| Edge: 11 | [OK]   |
-| T-13: DefaultNotificationEnvironment (NEV) | Normal: 4 \| Error: 8 \| Edge: 1   | [OK]   |
+| T-08: evaluateAvailability (AVL)           | Normal: 21 \| Error: 16 \| Edge: 9 | [OK]   |
+| T-09: w5Check (W5C)                        | Normal: 8 \| Error: 30 \| Edge: 13 | [OK]   |
+| T-13: DefaultNotificationEnvironment (NEV) | Normal: 4 \| Error: 14 \| Edge: 5  | [OK]   |
 | T-20: notificationSettingFromValue (NSV)   | Normal: 5 \| Error: 1 \| Edge: 2   | [OK]   |
 | T-21: RegistryException (ERR)              | Normal: 1 \| Error: 0 \| Edge: 1   | [OK]   |
+| T-24: requireAumid (RAU)                   | Normal: 1 \| Error: 4 \| Edge: 4   | [OK]   |

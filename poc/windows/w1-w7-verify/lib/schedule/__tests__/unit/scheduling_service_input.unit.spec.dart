@@ -396,7 +396,7 @@ void main() {
 
       group('Given: aumid has a disallowed character', () {
         group('When: add is called', () {
-          group('Then: [T-01-01] - add is rejected before any side effect', () {
+          group('Then: [T-18-18] - add is rejected before any side effect', () {
             test('[Error] T-WDV-SVN-22: non-ASCII characters are rejected', () {
               _expectRejectedUntouched((f) => f.add(aumid: 'Kallr.テスト'));
             });
@@ -414,7 +414,7 @@ void main() {
 
       group('Given: aumid has every allowed symbol and surrounding spaces', () {
         group('When: add is called', () {
-          group('Then: [T-01-02] - the trimmed aumid is accepted', () {
+          group('Then: [T-18-20] - the trimmed aumid is accepted', () {
             test('[Normal] T-WDV-SVN-25: the record is returned', () {
               final f = _Fixture();
 
@@ -429,7 +429,7 @@ void main() {
 
       group('Given: aumid has a disallowed character for re-registration', () {
         group('When: reRegisterAll is called', () {
-          group('Then: [T-02-01] - it is rejected before any side effect', () {
+          group('Then: [T-18-19] - it is rejected before any side effect', () {
             test('[Error] T-WDV-SVN-26: non-ASCII characters are rejected', () {
               _expectRejectedUntouched(
                 (f) => f.service.reRegisterAll(aumid: 'Kallr.テスト'),
@@ -455,7 +455,7 @@ void main() {
         'Given: a re-registration aumid has every allowed symbol and spaces',
         () {
           group('When: reRegisterAll is called', () {
-            group('Then: [T-02-02] - the trimmed aumid is accepted', () {
+            group('Then: [T-18-21] - the trimmed aumid is accepted', () {
               test('[Normal] T-WDV-SVN-29: a report is returned', () {
                 final f = _Fixture();
 

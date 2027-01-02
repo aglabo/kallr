@@ -11,20 +11,65 @@ import 'package:test/test.dart';
 
 // test target
 import 'package:w1_w7_verify/environment/require_aumid.dart';
-import 'package:w1_w7_verify/errors.dart';
+
+// helpers
+import '../matchers.dart';
 
 // internal helpers
 
-/// Matches a call rejected as a usage error.
-final _throwsUsageException = throwsA(isA<UsageException>());
+// # constants
 
-/// Matches a call rejected for an empty AUMID, not for its characters.
-final _throwsEmptyAumid = throwsA(
-  isA<UsageException>().having(
-    (e) => e.message,
-    'message',
-    'AUMID must not be empty',
-  ),
+/// AUMIDs returned unchanged (branch, task, label, value).
+const _unchanged = [
+  ('01', '[T-24-02] ', 'ドット区切り', 'com.kallr.app'),
+  ('02', '[T-24-04] ', '使える文字の範囲の端と記号', 'AZaz09_.-'),
+  ('03', '[T-24-05] ', '1 文字', 'a'),
+  ('04', '', 'ドットだけ', '.'),
+  ('05', '', 'ハイフンだけ', '-'),
+  ('06', '', 'アンダースコアだけ', '_'),
+];
+
+/// AUMIDs with surrounding whitespace and the value returned for them (branch,
+/// task, label, input, expected).
+const _trimmed = [
+  ('01', '[T-24-06] ', '半角空白', ' com.kallr.app ', 'com.kallr.app'),
+  ('02', '', '末尾の改行', 'abc\n', 'abc'),
+  ('03', '', '全角空白', '\u3000com.kallr.app\u3000', 'com.kallr.app'),
+];
+
+/// AUMIDs with a disallowed character (branch, label, value).
+const _disallowed = [
+  ('01', 'ASCII 以外の文字', 'かるる.通知'),
+  ('02', '内側の空白', 'Kallr App'),
+  ('03', 'バックスラッシュ', r'Kallr\Notify'),
+  ('04', 'A の直前の @', 'a@b'),
+  ('05', 'Z の直後の [', 'a[b'),
+  ('06', 'a の直前の `', 'a`b'),
+  ('07', 'z の直後の {', 'a{b'),
+  ('08', '0 の直前の /', 'a/b'),
+  ('09', '9 の直後の :', 'a:b'),
+  ('10', 'カンマ', 'a,b'),
+  ('11', '感嘆符', 'a!'),
+  ('12', '全角英字', 'Ａ'),
+  ('13', '全角数字', '１'),
+  ('14', '内側のタブ', 'a\tb'),
+  ('15', '内側の改行', 'a\nb'),
+  ('16', 'NUL', 'a\u0000b'),
+];
+
+/// AUMIDs that are empty once trimmed (branch, task, label, value).
+const _empty = [
+  ('01', '[T-24-03] ', '空文字', ''),
+  ('02', '[T-24-07] ', '空白だけ', '   '),
+  ('03', '', '全角空白だけ', '\u3000'),
+];
+
+// # functions
+
+/// [value] with its control characters escaped, so a test name stays one line.
+String _printable(String value) => value.replaceAllMapped(
+  RegExp(r'[\x00-\x1f]'),
+  (m) => '\\x${m[0]!.codeUnitAt(0).toRadixString(16).padLeft(2, '0')}',
 );
 
 void main() {
@@ -33,82 +78,55 @@ void main() {
     group('T-WDV-RAU: requireAumid', () {
       group('Given: 使える文字だけの AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-24-02] - そのまま返す', () {
-            test('[Normal] T-WDV-RAU-01: ドット区切りの AUMID をそのまま返す', () {
-              expect(requireAumid('com.kallr.app'), 'com.kallr.app');
-            });
-          });
-        });
-      });
-
-      group('Given: 使える文字の範囲の端と記号を並べた AUMID', () {
-        group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-24-04] - そのまま返す', () {
-            test('[Edge] T-WDV-RAU-02: AZaz09_.- をそのまま返す', () {
-              expect(requireAumid('AZaz09_.-'), 'AZaz09_.-');
-            });
-          });
-        });
-      });
-
-      group('Given: 1 文字の AUMID', () {
-        group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-24-05] - そのまま返す', () {
-            test('[Edge] T-WDV-RAU-03: 1 文字の AUMID をそのまま返す', () {
-              expect(requireAumid('a'), 'a');
-            });
-          });
+          for (final (branch, task, label, aumid) in _unchanged) {
+            test(
+              '[Normal] T-WDV-RAU-01-$branch: $task$label "$aumid" をそのまま返す',
+              () {
+                expect(requireAumid(aumid), aumid);
+              },
+            );
+          }
         });
       });
 
       group('Given: 前後に空白がある AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-24-06] - 空白を削除した値を返す', () {
-            test('[Edge] T-WDV-RAU-04: 前後の空白を削除した AUMID を返す', () {
-              expect(requireAumid(' com.kallr.app '), 'com.kallr.app');
-            });
-          });
+          for (final (branch, task, label, aumid, expected) in _trimmed) {
+            test(
+              '[Edge] T-WDV-RAU-02-$branch: $task$labelを削除した "$expected" を返す',
+              () {
+                expect(requireAumid(aumid), expected);
+              },
+            );
+          }
         });
       });
 
       group('Given: 使えない文字を含む AUMID', () {
         group('When: requireAumid を呼ぶ', () {
           group('Then: [T-24-01] - UsageException を投げる', () {
-            test('[Error] T-WDV-RAU-05: ASCII 以外の文字を拒否する', () {
-              expect(() => requireAumid('かるる.通知'), _throwsUsageException);
-            });
-
-            test('[Error] T-WDV-RAU-06: 内側の空白を拒否する', () {
-              expect(() => requireAumid('Kallr App'), _throwsUsageException);
-            });
-
-            test('[Error] T-WDV-RAU-07: バックスラッシュを拒否する', () {
-              expect(
-                () => requireAumid(r'Kallr\Notify'),
-                _throwsUsageException,
+            for (final (branch, label, aumid) in _disallowed) {
+              test(
+                '[Error] T-WDV-RAU-03-$branch: $label "${_printable(aumid)}" を拒否する',
+                () {
+                  expect(
+                    () => requireAumid(aumid),
+                    throwsDisallowedAumid(aumid),
+                  );
+                },
               );
-            });
+            }
           });
         });
       });
 
-      group('Given: 空文字の AUMID', () {
+      group('Given: 削除すると空になる AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-24-03] - 空として拒否する', () {
-            test('[Error] T-WDV-RAU-08: 空文字を拒否する', () {
-              expect(() => requireAumid(''), _throwsEmptyAumid);
+          for (final (branch, task, label, aumid) in _empty) {
+            test('[Error] T-WDV-RAU-04-$branch: $task$labelは空として拒否する', () {
+              expect(() => requireAumid(aumid), throwsEmptyAumid);
             });
-          });
-        });
-      });
-
-      group('Given: 空白だけの AUMID', () {
-        group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-24-07] - 空として拒否する', () {
-            test('[Edge] T-WDV-RAU-09: 空白だけの文字列を拒否する', () {
-              expect(() => requireAumid('   '), _throwsEmptyAumid);
-            });
-          });
+          }
         });
       });
     });

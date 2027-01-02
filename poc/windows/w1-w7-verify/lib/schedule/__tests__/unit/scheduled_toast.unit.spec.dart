@@ -12,6 +12,8 @@ import 'package:test/test.dart';
 // test target
 import 'package:w1_w7_verify/schedule/toast_scheduler.dart';
 
+// internal helpers
+
 /// Base toast; every case compares against it.
 final ScheduledToast _base = ScheduledToast(
   tag: 'tag-a',
@@ -70,29 +72,44 @@ final List<({String branch, String title, Object other})> _otherTypes = [
 /// Tests for ScheduledToast: value equality and hashCode.
 void main() {
   group('T-WDV-STO: ScheduledToast', () {
-    /// Equality: decided by tag, group and at.
-    group('==', () {
-      test('[Normal] T-WDV-STO-01: 同一値なら等しい', () {
-        expect(_base, _same);
+    /// Equality is decided by tag, group and at.
+    group('Given: a toast with the same field values', () {
+      group('When: the two are compared', () {
+        group('Then: they are equal values', () {
+          test('[Normal] T-WDV-STO-01: 同一値なら等しい', () {
+            expect(_base, _same);
+          });
+
+          test('[Normal] T-WDV-STO-02: 同一値なら hashCode が一致する', () {
+            expect(_base.hashCode, _same.hashCode);
+          });
+        });
       });
-
-      for (final (:branch, :title, :other) in _differing) {
-        test('[Normal] T-WDV-STO-02-$branch: $title だけが違うと等しくない', () {
-          expect(_base == other, isFalse);
-        });
-      }
-
-      for (final (:branch, :title, :other) in _otherTypes) {
-        test('[Edge] T-WDV-STO-04-$branch: 別の型 ($title) とは等しくない', () {
-          expect(_base == other, isFalse);
-        });
-      }
     });
 
-    /// hashCode: equal values give equal hash codes.
-    group('hashCode', () {
-      test('[Normal] T-WDV-STO-03: 同一値なら hashCode が一致する', () {
-        expect(_base.hashCode, _same.hashCode);
+    /// One field differs.
+    group('Given: a toast that differs in one field', () {
+      group('When: the two are compared', () {
+        group('Then: they are not equal', () {
+          for (final (:branch, :title, :other) in _differing) {
+            test('[Normal] T-WDV-STO-03-$branch: $title だけが違うと等しくない', () {
+              expect(_base == other, isFalse);
+            });
+          }
+        });
+      });
+    });
+
+    /// The other object has another type.
+    group('Given: an object of another type', () {
+      group('When: the two are compared', () {
+        group('Then: they are not equal', () {
+          for (final (:branch, :title, :other) in _otherTypes) {
+            test('[Edge] T-WDV-STO-04-$branch: 別の型 ($title) とは等しくない', () {
+              expect(_base == other, isFalse);
+            });
+          }
+        });
       });
     });
   });

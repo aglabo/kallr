@@ -12,65 +12,93 @@ import 'package:test/test.dart';
 // test target
 import 'package:w1_w7_verify/environment/notification_environment.dart';
 
-/// Reason passed to the general constructor.
-const String _reason = 'not registered';
+// internal helpers
 
-/// Availability built with every field given (general constructor cases).
-const Availability _custom = Availability(
+// # constants
+
+/// Availability.ok(): the result for an environment that can notify.
+const _ok = Availability.ok();
+
+/// Availability built with every field given.
+const _custom = Availability(
   registered: true,
   displayNameSet: false,
   setting: NotificationSetting.disabledForUser,
   ok: false,
-  reason: _reason,
+  reason: 'not registered',
 );
 
-/// Tests for Availability: the ok() constructor and the retained values of
-/// the general constructor.
+/// Availability built with the optional fields omitted.
+const _minimal = Availability(
+  registered: false,
+  displayNameSet: false,
+  ok: false,
+);
+
+/// Expected fields of [_ok] (branch, field, value).
+const _okFields = <(String, String, Object?)>[
+  ('01', 'registered', true),
+  ('02', 'displayNameSet', true),
+  ('03', 'setting', NotificationSetting.enabled),
+  ('04', 'ok', true),
+  ('05', 'reason', null),
+];
+
+/// Expected fields of [_custom] (branch, field, value).
+const _customFields = <(String, String, Object?)>[
+  ('01', 'registered', true),
+  ('02', 'displayNameSet', false),
+  ('03', 'setting', NotificationSetting.disabledForUser),
+  ('04', 'ok', false),
+  ('05', 'reason', 'not registered'),
+];
+
+// # functions
+
+/// Reads the field [name] of [availability].
+Object? _field(Availability availability, String name) => switch (name) {
+  'registered' => availability.registered,
+  'displayNameSet' => availability.displayNameSet,
+  'setting' => availability.setting,
+  'ok' => availability.ok,
+  'reason' => availability.reason,
+  _ => throw ArgumentError.value(name, 'name'),
+};
+
 void main() {
-  group('T-WDV-AVO: Availability', () {
-    /// Availability.ok(): the result for an environment that can notify.
-    group('Availability.ok', () {
-      test('[Normal] T-WDV-AVO-01: registered は true である', () {
-        expect(const Availability.ok().registered, isTrue);
+  group('Availability', () {
+    /// The ok() constructor and the values retained by the general constructor.
+    group('T-WDV-AVO: Availability', () {
+      group('Given: Availability.ok()', () {
+        group('When: 各フィールドを読む', () {
+          for (final (branch, name, expected) in _okFields) {
+            test('[Normal] T-WDV-AVO-01-$branch: $name は $expected である', () {
+              expect(_field(_ok, name), expected);
+            });
+          }
+        });
       });
 
-      test('[Normal] T-WDV-AVO-02: displayNameSet は true である', () {
-        expect(const Availability.ok().displayNameSet, isTrue);
+      group('Given: 全フィールドを指定した Availability', () {
+        group('When: 各フィールドを読む', () {
+          for (final (branch, name, expected) in _customFields) {
+            test(
+              '[Normal] T-WDV-AVO-02-$branch: $name は指定した $expected を保持する',
+              () {
+                expect(_field(_custom, name), expected);
+              },
+            );
+          }
+        });
       });
 
-      test('[Normal] T-WDV-AVO-03: setting は enabled である', () {
-        expect(const Availability.ok().setting, NotificationSetting.enabled);
-      });
-
-      test('[Normal] T-WDV-AVO-04: ok は true である', () {
-        expect(const Availability.ok().ok, isTrue);
-      });
-
-      test('[Normal] T-WDV-AVO-05: reason は null である', () {
-        expect(const Availability.ok().reason, isNull);
-      });
-    });
-
-    /// General constructor: each given value is retained.
-    group('Availability', () {
-      test('[Normal] T-WDV-AVO-06: registered を保持する', () {
-        expect(_custom.registered, isTrue);
-      });
-
-      test('[Normal] T-WDV-AVO-07: displayNameSet を保持する', () {
-        expect(_custom.displayNameSet, isFalse);
-      });
-
-      test('[Normal] T-WDV-AVO-08: setting を保持する', () {
-        expect(_custom.setting, NotificationSetting.disabledForUser);
-      });
-
-      test('[Normal] T-WDV-AVO-09: ok を保持する', () {
-        expect(_custom.ok, isFalse);
-      });
-
-      test('[Normal] T-WDV-AVO-10: reason を保持する', () {
-        expect(_custom.reason, _reason);
+      group('Given: setting と reason を省略した Availability', () {
+        group('When: 省略したフィールドを読む', () {
+          test('[Edge] T-WDV-AVO-03: setting と reason は null である', () {
+            expect(_minimal.setting, isNull);
+            expect(_minimal.reason, isNull);
+          });
+        });
       });
     });
   });

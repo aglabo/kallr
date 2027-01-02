@@ -13,17 +13,17 @@ import 'package:test/test.dart';
 import 'package:w1_w7_verify/environment/notification_environment.dart';
 import 'package:w1_w7_verify/errors.dart';
 import 'package:w1_w7_verify/models.dart';
-import 'package:w1_w7_verify/schedule/scheduling_service.dart';
-import 'package:w1_w7_verify/schedule/toast_scheduler.dart';
+
+// helpers
+import '../fakes.dart';
+import '../fixtures.dart';
 
 // internal helpers
-import '../fakes.dart';
 
-/// Tag of `OLD`, the current toast of b1/a1.
-const String _old = '20261122090000-a1b2c3d4-0123456789abcdef';
+// constants
 
-/// Tag of `PND`, the toast of the other key b2/a2.
-const String _pnd = '20261122093000-a1b2c3d4-0123456789abcdef';
+/// Notification time of the stored records.
+final DateTime _at = DateTime(2026, 11, 22, 11).toUtc();
 
 /// Failure of `scheduler.remove`.
 const ScheduleException _toastError = ScheduleException(-1);
@@ -32,7 +32,7 @@ const ScheduleException _toastError = ScheduleException(-1);
 const StorageException _tableError = StorageException('remove failed');
 
 /// Availability of an environment that cannot show notifications.
-const Availability _unavailable = Availability(
+const Availability _disabled = Availability(
   registered: true,
   displayNameSet: true,
   setting: NotificationSetting.disabledForUser,
@@ -40,333 +40,279 @@ const Availability _unavailable = Availability(
   reason: 'disabledForUser',
 );
 
-/// [MockToastScheduler] that also logs each removal with its Tag and group.
-///
-/// The base class still logs its entry without arguments; the "not called" checks
-/// (T-WDV-SVX-05, 06, 08) match that entry, so the override must keep calling super.
-class _ArgLoggingScheduler extends MockToastScheduler {
-  /// Creates an empty scheduler; see [MockToastScheduler.new].
-  _ArgLoggingScheduler(super.log);
+/// Keys that must stay when b1/a1 is cancelled (T-WDV-SVX-16).
+const _otherKeys = [
+  (branch: '01', batchId: 'b2', alarmId: 'a2'),
+  // Only one half of the key is the same.
+  (branch: '02', batchId: 'b1', alarmId: 'a2'),
+  (branch: '03', batchId: 'b2', alarmId: 'a1'),
+];
 
-  /// Logs `scheduler.remove(<tag>,<group>)`, then removes the toast as the base class
-  /// does and returns its result.
-  @override
-  bool remove(String tag, String group) {
-    log.add('scheduler.remove($tag,$group)');
-    return super.remove(tag, group);
-  }
-}
+// functions
 
-/// [FakeMappingTable] that also logs each removal with its key.
-///
-/// The base class still logs its entry without arguments; the "not called" checks
-/// (T-WDV-SVX-05, 06, 08) match that entry, so the override must keep calling super.
-class _ArgLoggingTable extends FakeMappingTable {
-  /// Creates an empty table; see [FakeMappingTable.new].
-  _ArgLoggingTable(super.log);
+/// Fixture that holds `OLD` for b1/a1 in the table and, unless [scheduled] is
+/// false, in the OS schedule. [availability] is what `env.check` returns.
+ServiceFixture _stored({
+  bool scheduled = true,
+  Availability availability = const Availability.ok(),
+}) =>
+    ServiceFixture(availability: availability)
+      ..store(recordOf(at: _at), scheduled: scheduled);
 
-  /// Logs `table.remove(<batchId>,<alarmId>)`, then removes the row as the base class does.
-  @override
-  void remove(String batchId, String alarmId) {
-    log.add('table.remove($batchId,$alarmId)');
-    super.remove(batchId, alarmId);
-  }
-}
+/// Fixture whose replacement of `OLD` by `PND` for b1/a1 stopped before stage 3.
+ServiceFixture _pending() =>
+    _stored()
+      ..queueReplacement(recordOf(tag: pndTag, at: _at), scheduled: true);
 
-/// Service under test with its fakes. b1/a1 (`OLD`) is in the table and,
-/// unless [scheduled] is false, in the OS schedule.
-class _Fixture {
-  /// Creates the service. With [stored] b1/a1 (`OLD`) is in the table, and with
-  /// [scheduled] its toast is scheduled too. [availability] is what `env.check` returns.
-  _Fixture({
-    bool stored = true,
-    bool scheduled = true,
-    Availability availability = const Availability.ok(),
-  }) {
-    env = FakeEnvironment(log, availability: availability);
-    scheduler = _ArgLoggingScheduler(log);
-    table = _ArgLoggingTable(log);
-    service = SchedulingService(
-      env: env,
-      scheduler: scheduler,
-      table: table,
-      clock: FixedClock(DateTime(2026, 11, 22, 10)),
-      random: FixedRandom('0123456789abcdef'),
-      machineId: FixedMachineId('a1b2c3d4'),
-    );
-    if (stored) seed('b1', 'a1', _old, scheduled: scheduled);
-  }
-
-  /// Calls made to the fakes after the setup.
-  final CallLog log = [];
-
-  /// Environment fake.
-  late final FakeEnvironment env;
-
-  /// Scheduler fake.
-  late final MockToastScheduler scheduler;
-
-  /// Mapping table fake.
-  late final FakeMappingTable table;
-
-  /// Service under test.
-  late final SchedulingService service;
-
-  /// Stores the record of the key with [tag], schedules its toast when [scheduled],
-  /// and clears the log of this setup.
-  void seed(
-    String batchId,
-    String alarmId,
-    String tag, {
-    bool scheduled = true,
-  }) {
-    final at = DateTime(2026, 11, 22, 11).toUtc();
-    table.put(
-      MappingRecord(
-        batchId: batchId,
-        alarmId: alarmId,
-        tag: tag,
-        at: at,
-        title: 't0',
-        registeredAt: DateTime(2026, 11, 22, 9),
-      ),
-    );
-    if (scheduled) {
-      scheduler.seed(ScheduledToast(tag: tag, group: 'kallr', at: at));
-    }
-    log.clear();
-  }
-
-  /// Cancels b1/a1.
-  void cancel() => service.cancel(batchId: 'b1', alarmId: 'a1');
-
-  /// Tags of the toasts in the OS schedule.
-  List<String> scheduledTags() => [
-    for (final t in scheduler.list('kallr')) t.tag,
-  ];
-}
+/// Matches a call that throws the NotFoundException of the key [key].
+Matcher _throwsNotFound(String key) => throwsA(
+  isA<NotFoundException>().having(
+    (e) => e.message,
+    'message',
+    'no notification for $key',
+  ),
+);
 
 /// Tests for SchedulingService.cancel.
 void main() {
-  group('SchedulingService.cancel', () {
-    /// Removes the toast and then the table record of one key.
-    group('T-WDV-SVX: SchedulingService.cancel', () {
-      group('Given: b1/a1 = OLD is in the table and the schedule', () {
-        group('When: cancel(b1, a1) is called', () {
-          group('Then: [T-15-01] - the toast and the record are removed', () {
-            test('[Normal] T-WDV-SVX-01: OLD leaves the schedule', () {
-              final f = _Fixture();
+  /// Removes the toast and then the table record of one key.
+  group('T-WDV-SVX: SchedulingService.cancel', () {
+    group('Given: b1/a1 = OLD is in the table and the schedule', () {
+      group('When: cancel(b1, a1) is called', () {
+        group('Then: [T-15-01] - the toast and the record are removed', () {
+          test('[Normal] T-WDV-SVX-01: OLD leaves the schedule', () {
+            final f = _stored()..cancel();
 
-              f.cancel();
-
-              expect(f.scheduledTags(), isNot(contains(_old)));
-            });
-
-            test('[Normal] T-WDV-SVX-02: the record leaves the table', () {
-              final f = _Fixture();
-
-              f.cancel();
-
-              expect(f.table.get('b1', 'a1'), isNull);
-            });
-
-            test(
-              '[Normal] T-WDV-SVX-03: the toast is removed before the record',
-              () {
-                final f = _Fixture();
-
-                f.cancel();
-
-                expect(f.log.where((c) => c.contains('.remove(')), [
-                  'scheduler.remove($_old,kallr)',
-                  'table.remove(b1,a1)',
-                ]);
-              },
-            );
+            expect(f.scheduledTags(), isEmpty);
           });
-        });
-      });
 
-      group('Given: the table is empty', () {
-        group('When: cancel(b1, a1) is called', () {
-          group(
-            'Then: [T-15-02] - NotFoundException is thrown and nothing changes',
+          test('[Normal] T-WDV-SVX-02: the record leaves the table', () {
+            final f = _stored()..cancel();
+
+            expect(f.table.get('b1', 'a1'), isNull);
+          });
+
+          test(
+            '[Normal] T-WDV-SVX-03: the toast is removed before the record',
             () {
-              test('[Error] T-WDV-SVX-04: NotFoundException is thrown', () {
-                final f = _Fixture(stored: false);
+              final f = _stored()..cancel();
 
-                expect(f.cancel, throwsA(isA<NotFoundException>()));
-              });
-
-              test('[Error] T-WDV-SVX-05: no toast is removed', () {
-                final f = _Fixture(stored: false);
-
-                expect(f.cancel, throwsA(isA<NotFoundException>()));
-
-                expect(f.log, isNot(contains('scheduler.remove')));
-              });
-
-              test('[Error] T-WDV-SVX-06: the table is not changed', () {
-                final f = _Fixture(stored: false);
-
-                expect(f.cancel, throwsA(isA<NotFoundException>()));
-
-                expect(f.log, isNot(contains('table.remove')));
-              });
+              expect(f.log.where((c) => c.contains('.remove(')), [
+                'scheduler.remove($oldTag,kallr)',
+                'table.remove(b1,a1)',
+              ]);
             },
           );
         });
       });
+    });
 
-      group(
-        'Given: OLD is stored and scheduled, and scheduler.remove fails',
-        () {
-          group('When: cancel(b1, a1) is called', () {
-            group(
-              'Then: [T-15-03] - the error is passed on and the record is kept',
-              () {
-                test(
-                  '[Error] T-WDV-SVX-07: ScheduleException is passed on as is',
-                  () {
-                    final f = _Fixture();
-                    f.scheduler.failNextWith(ToastOp.remove, _toastError);
+    group('Given: the table is empty', () {
+      group('When: cancel(b1, a1) is called', () {
+        group(
+          'Then: [T-15-02] - NotFoundException is thrown and nothing changes',
+          () {
+            test('[Error] T-WDV-SVX-04: NotFoundException names the key', () {
+              expect(ServiceFixture().cancel, _throwsNotFound('b1/a1'));
+            });
 
-                    expect(f.cancel, throwsA(same(_toastError)));
-                  },
-                );
+            test('[Error] T-WDV-SVX-05: no toast is removed', () {
+              final f = ServiceFixture();
 
-                test('[Error] T-WDV-SVX-08: the record is kept', () {
-                  final f = _Fixture();
-                  f.scheduler.failNextWith(ToastOp.remove, _toastError);
+              expect(f.cancel, throwsA(isA<NotFoundException>()));
 
-                  expect(f.cancel, throwsA(isA<ScheduleException>()));
+              expect(f.log.where(schedulerWrites.contains), isEmpty);
+            });
 
-                  expect(f.log, isNot(contains('table.remove')));
-                  expect(f.table.get('b1', 'a1')?.tag, _old);
-                });
-              },
-            );
-          });
-        },
-      );
+            test('[Error] T-WDV-SVX-06: the table is not changed', () {
+              final f = ServiceFixture();
 
-      group('Given: OLD is stored and scheduled, and table.remove fails', () {
-        group('When: cancel(b1, a1) is called', () {
-          group('Then: [T-15-04] - the error is passed on and only the record remains', () {
+              expect(f.cancel, throwsA(isA<NotFoundException>()));
+
+              expect(f.log.where(tableWrites.contains), isEmpty);
+            });
+          },
+        );
+      });
+    });
+
+    group('Given: another key has a pending replacement', () {
+      group('When: cancel is called for a key the table does not have', () {
+        group(
+          'Then: [T-15-02] - NotFoundException is thrown before the resume',
+          () {
             test(
-              '[Error] T-WDV-SVX-09: StorageException is passed on as is',
+              '[Error] T-WDV-SVX-07: the pending replacement is not resumed',
               () {
-                final f = _Fixture();
-                f.table.failNextRemove(_tableError);
-
-                expect(f.cancel, throwsA(same(_tableError)));
-              },
-            );
-
-            test('[Error] T-WDV-SVX-10: the toast is already removed', () {
-              final f = _Fixture();
-              f.table.failNextRemove(_tableError);
-
-              expect(f.cancel, throwsA(isA<StorageException>()));
-
-              expect(f.scheduledTags(), isNot(contains(_old)));
-            });
-
-            test('[Error] T-WDV-SVX-11: the record remains in the table', () {
-              final f = _Fixture();
-              f.table.failNextRemove(_tableError);
-
-              expect(f.cancel, throwsA(isA<StorageException>()));
-
-              expect(f.table.get('b1', 'a1')?.tag, _old);
-            });
-          });
-        });
-
-        group('When: list() is called after the failed cancel', () {
-          group(
-            'Then: [T-15-04] - the remaining record is reported as stale',
-            () {
-              test('[Error] T-WDV-SVX-12: list reports OLD as stale', () {
-                final f = _Fixture();
-                f.table.failNextRemove(_tableError);
-                expect(f.cancel, throwsA(isA<StorageException>()));
-
-                final entries = f.service.list();
+                final f = _pending();
 
                 expect(
-                  entries
-                      .where((e) => e.record?.tag == _old)
-                      .map((e) => e.state),
-                  [EntryState.stale],
+                  () => f.cancel(batchId: 'b9', alarmId: 'a9'),
+                  _throwsNotFound('b9/a9'),
                 );
-              });
+
+                expect(f.log, ['table.get']);
+                expect(f.table.pendingRemovals(), hasLength(1));
+                expect(f.scheduledTags(), [oldTag, pndTag]);
+              },
+            );
+          },
+        );
+      });
+    });
+
+    group('Given: the resume of a pending replacement fails', () {
+      group('When: cancel(b1, a1) is called', () {
+        group('Then: the error is passed on and the record is kept', () {
+          test(
+            '[Error] T-WDV-SVX-08: the cancel fails and removes no record',
+            () {
+              final f = _pending()
+                ..table.failNextCompleteRemoval(
+                  const StorageException('completion failed'),
+                );
+
+              expect(f.cancel, throwsStorage('completion failed'));
+
+              expect(f.log, isNot(contains('table.remove')));
+              expect(f.table.get('b1', 'a1')?.tag, pndTag);
+              expect(f.scheduledTags(), [pndTag]);
             },
           );
         });
       });
+    });
 
-      group('Given: OLD is in the table only, its toast already gone', () {
-        group('When: cancel(b1, a1) is called', () {
-          group('Then: [T-15-05] - the record is removed without an error', () {
-            test('[Edge] T-WDV-SVX-13: the cancel completes', () {
-              final f = _Fixture(scheduled: false);
+    group('Given: OLD is stored and scheduled, and scheduler.remove fails', () {
+      ServiceFixture failing() =>
+          _stored()..scheduler.failNextWith(ToastOp.remove, _toastError);
 
-              expect(f.cancel, returnsNormally);
+      group('When: cancel(b1, a1) is called', () {
+        group(
+          'Then: [T-15-03] - the error is passed on and the record is kept',
+          () {
+            test(
+              '[Error] T-WDV-SVX-09: ScheduleException is passed on as is',
+              () {
+                expect(failing().cancel, throwsA(same(_toastError)));
+              },
+            );
+
+            test('[Error] T-WDV-SVX-10: the record is kept', () {
+              final f = failing();
+
+              expect(f.cancel, throwsA(isA<ScheduleException>()));
+
+              expect(f.log, isNot(contains('table.remove')));
+              expect(f.table.get('b1', 'a1')?.tag, oldTag);
+            });
+          },
+        );
+      });
+    });
+
+    group('Given: OLD is stored and scheduled, and table.remove fails', () {
+      ServiceFixture failing() => _stored()..table.failNextRemove(_tableError);
+
+      group('When: cancel(b1, a1) is called', () {
+        group('Then: [T-15-04] - the error is passed on and only the record remains', () {
+          test('[Error] T-WDV-SVX-11: StorageException is passed on as is', () {
+            expect(failing().cancel, throwsA(same(_tableError)));
+          });
+
+          test('[Error] T-WDV-SVX-12: the toast is already removed', () {
+            final f = failing();
+
+            expect(f.cancel, throwsA(isA<StorageException>()));
+
+            expect(f.scheduledTags(), isEmpty);
+            expect(f.table.get('b1', 'a1')?.tag, oldTag);
+          });
+        });
+      });
+
+      group('When: list() is called after the failed cancel', () {
+        group(
+          'Then: [T-15-04] - the remaining record is reported as stale',
+          () {
+            test('[Error] T-WDV-SVX-13: list reports OLD as stale', () {
+              final f = failing();
+              expect(f.cancel, throwsA(isA<StorageException>()));
+
+              final entries = f.service.list();
+
+              expect(entries.map((e) => (e.record?.tag, e.state)), [
+                (oldTag, EntryState.stale),
+              ]);
+            });
+          },
+        );
+      });
+    });
+
+    group('Given: OLD is in the table only, its toast already gone', () {
+      group('When: cancel(b1, a1) is called', () {
+        group('Then: [T-15-05] - the record is removed without an error', () {
+          test('[Edge] T-WDV-SVX-14: the cancel completes', () {
+            expect(_stored(scheduled: false).cancel, returnsNormally);
+          });
+
+          test('[Edge] T-WDV-SVX-15: the record leaves the table', () {
+            final f = _stored(scheduled: false)..cancel();
+
+            expect(f.table.get('b1', 'a1'), isNull);
+          });
+        });
+      });
+    });
+
+    group('Given: b1/a1 = OLD and another key = PND are stored and scheduled', () {
+      group('When: cancel(b1, a1) is called', () {
+        group('Then: [T-15-06] - the other key is unchanged', () {
+          for (final (:branch, :batchId, :alarmId) in _otherKeys) {
+            test(
+              '[Edge] T-WDV-SVX-16-$branch: the record and toast of $batchId/$alarmId remain',
+              () {
+                final f = _stored()
+                  ..store(
+                    recordOf(
+                      batchId: batchId,
+                      alarmId: alarmId,
+                      tag: pndTag,
+                      at: _at,
+                    ),
+                  )
+                  ..cancel();
+
+                expect(f.table.get(batchId, alarmId)?.tag, pndTag);
+                expect(f.scheduledTags(), [pndTag]);
+              },
+            );
+          }
+        });
+      });
+    });
+
+    group('Given: notifications cannot be shown', () {
+      group('When: cancel(b1, a1) is called', () {
+        group(
+          'Then: [T-15-07] - the cancel does not depend on availability',
+          () {
+            test('[Edge] T-WDV-SVX-17: env.check is not called', () {
+              final f = _stored(availability: _disabled)..cancel();
+
+              expect(f.env.checked, isEmpty);
             });
 
-            test('[Edge] T-WDV-SVX-14: the record leaves the table', () {
-              final f = _Fixture(scheduled: false);
+            test('[Edge] T-WDV-SVX-18: the record is removed without UnavailableException', () {
+              final f = _stored(availability: _disabled);
 
-              f.cancel();
+              expect(f.cancel, returnsNormally);
 
               expect(f.table.get('b1', 'a1'), isNull);
             });
-          });
-        });
-      });
-
-      group('Given: b1/a1 = OLD and b2/a2 = PND are stored and scheduled', () {
-        group('When: cancel(b1, a1) is called', () {
-          group('Then: [T-15-06] - the other key is unchanged', () {
-            test(
-              '[Edge] T-WDV-SVX-15: the record and toast of b2/a2 remain',
-              () {
-                final f = _Fixture()..seed('b2', 'a2', _pnd);
-
-                f.cancel();
-
-                expect(f.table.get('b2', 'a2')?.tag, _pnd);
-                expect(f.scheduledTags(), [_pnd]);
-              },
-            );
-          });
-        });
-      });
-
-      group('Given: notifications cannot be shown', () {
-        group('When: cancel(b1, a1) is called', () {
-          group(
-            'Then: [T-15-07] - the cancel does not depend on availability',
-            () {
-              test('[Edge] T-WDV-SVX-16: env.check is not called', () {
-                final f = _Fixture(availability: _unavailable);
-
-                f.cancel();
-
-                expect(f.env.checked, isEmpty);
-              });
-
-              test('[Edge] T-WDV-SVX-17: the record is removed without UnavailableException', () {
-                final f = _Fixture(availability: _unavailable);
-
-                expect(f.cancel, returnsNormally);
-
-                expect(f.table.get('b1', 'a1'), isNull);
-              });
-            },
-          );
-        });
+          },
+        );
       });
     });
   });

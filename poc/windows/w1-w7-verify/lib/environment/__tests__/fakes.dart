@@ -1,6 +1,5 @@
 // src: lib/environment/__tests__/fakes.dart
-// @(#) : Fakes shared by the evaluateAvailability, MockNotificationEnvironment and
-//          w5Check tests
+// @(#) : Fakes shared by the environment tests and the run tests
 //
 // Copyright (c) 2026 atsushifx <http://github.com/atsushifx>
 //
@@ -11,6 +10,10 @@ import 'package:w1_w7_verify/environment/aumid_registry.dart';
 import 'package:w1_w7_verify/environment/notification_environment.dart';
 import 'package:w1_w7_verify/environment/notification_setting_source.dart';
 import 'package:w1_w7_verify/environment/permission_probe.dart';
+import 'package:w1_w7_verify/errors.dart';
+
+/// Registry failure with Win32 code 5 (access denied), thrown by the fakes.
+const accessDeniedError = RegistryException('access denied', win32Code: 5);
 
 /// In-memory [AumidRegistry] holding AUMID -> DisplayName.
 class FakeAumidRegistry implements AumidRegistry {
@@ -31,6 +34,9 @@ class FakeAumidRegistry implements AumidRegistry {
 
   /// Failure thrown by [write]; null to store the entry.
   Exception? writeError;
+
+  /// Failure thrown by [delete]; null to remove the entry.
+  Exception? deleteError;
 
   /// AUMIDs passed to [exists], in call order.
   final List<String> existsArgs = [];
@@ -68,6 +74,7 @@ class FakeAumidRegistry implements AumidRegistry {
   @override
   bool delete(String aumid) {
     deleteArgs.add(aumid);
+    if (deleteError case final error?) throw error;
     final existed = _entries.containsKey(aumid);
     _entries.remove(aumid);
     return existed;

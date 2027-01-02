@@ -7,469 +7,294 @@
 // https://opensource.org/licenses/MIT
 
 // test framework
+import 'dart:convert';
+
 import 'package:test/test.dart';
 
 // test target
 import 'package:w1_w7_verify/errors.dart';
-import 'package:w1_w7_verify/models.dart';
-import 'package:w1_w7_verify/schedule/scheduling_service.dart';
-import 'package:w1_w7_verify/schedule/toast_scheduler.dart';
+
+// helpers
+import '../fixtures.dart';
 
 // internal helpers
-import '../fakes.dart';
 
-/// AUMID used unless a case passes another one.
-const String _aumid = 'Kallr.Test';
+// types
 
-/// Notification time `A1` (2026-11-22T12:00:00+09:00).
-final DateTime _a1 = DateTime.parse('2026-11-22T12:00:00+09:00');
+/// An operation called with one argument set to a value that must be rejected.
+typedef _Rejection = ({
+  String branch,
+  String op,
+  String value,
+  void Function(ServiceFixture f, String value) call,
+});
 
-/// Tag registered for b1/a1 by [_Fixture.storeOld] (`OLD`).
-const String _old = '20261122090000-a1b2c3d4-0123456789abcdef';
+// constants
 
-/// Service under test with its fakes; the table and the schedule start empty.
-class _Fixture {
-  /// Creates the service and its fakes.
-  _Fixture() {
-    env = FakeEnvironment(log);
-    scheduler = MockToastScheduler(log);
-    table = FakeMappingTable(log);
-    service = SchedulingService(
-      env: env,
-      scheduler: scheduler,
-      table: table,
-      clock: FixedClock(DateTime(2026, 11, 22, 10)),
-      random: FixedRandom('0123456789abcdef'),
-      machineId: FixedMachineId('a1b2c3d4'),
-    );
-  }
+/// Notification time of `OLD`, later than the clock of the fixture.
+final DateTime _oldAt = DateTime(2026, 11, 22, 11);
 
-  /// Calls made to the fakes.
-  final CallLog log = [];
+/// Blank values: nothing is left after trimming.
+const _blanks = ['', '   ', '\t', '\n', '\u3000'];
 
-  /// Environment fake.
-  late final FakeEnvironment env;
+/// Blank batchId or alarmId for add and cancel (T-WDV-SVN-08).
+final _blankIds = [
+  for (final (i, (op, name, value)) in [
+    for (final op in ['add', 'cancel'])
+      for (final name in ['batchId', 'alarmId'])
+        for (final value in _blanks) (op, name, value),
+  ].indexed)
+    (branch: '${i + 1}'.padLeft(2, '0'), op: op, name: name, value: value),
+];
 
-  /// Scheduler fake.
-  late final MockToastScheduler scheduler;
+/// Blank aumid values (T-WDV-SVN-09).
+final List<_Rejection> _blankAumids = [
+  (branch: '01', op: 'add', value: '   ', call: _addAumid),
+  (branch: '02', op: 'reRegisterAll', value: '   ', call: _reRegisterAumid),
+];
 
-  /// Mapping table fake.
-  late final FakeMappingTable table;
+/// Aumid values with a disallowed character (T-WDV-SVN-10).
+///
+/// The set of characters is the subject of the requireAumid tests. Here a
+/// non-ASCII character, an inner space and a backslash are rejected through
+/// both operations, as the service requirements name them.
+final List<_Rejection> _badAumids = [
+  (branch: '01', op: 'add', value: 'Kallr.テスト', call: _addAumid),
+  (
+    branch: '02',
+    op: 'reRegisterAll',
+    value: 'Kallr.テスト',
+    call: _reRegisterAumid,
+  ),
+  (branch: '03', op: 'add', value: 'Kallr Test', call: _addAumid),
+  (branch: '04', op: 'add', value: r'Kallr\Test', call: _addAumid),
+  (
+    branch: '05',
+    op: 'reRegisterAll',
+    value: 'Kallr Test',
+    call: _reRegisterAumid,
+  ),
+  (
+    branch: '06',
+    op: 'reRegisterAll',
+    value: r'Kallr\Test',
+    call: _reRegisterAumid,
+  ),
+];
 
-  /// Service under test.
-  late final SchedulingService service;
+/// Ids with surrounding spaces and the key add uses (T-WDV-SVN-01, 02).
+const _paddedIds = [
+  (branch: '01', name: 'batchId', batchId: ' b1 ', alarmId: 'a1'),
+  (branch: '02', name: 'alarmId', batchId: 'b1', alarmId: ' a1 '),
+];
 
-  /// Puts b1/a1 (`OLD`) into the table and the schedule, then clears the log.
-  void storeOld() {
-    final at = DateTime(2026, 11, 22, 11).toUtc();
-    table.put(
-      MappingRecord(
-        batchId: 'b1',
-        alarmId: 'a1',
-        tag: _old,
-        at: at,
-        title: 't0',
-        registeredAt: DateTime(2026, 11, 22, 9),
-      ),
-    );
-    scheduler.seed(ScheduledToast(tag: _old, group: 'kallr', at: at));
-    log.clear();
-  }
+// functions
 
-  /// Runs `cancel` with valid values for every argument that is not passed.
-  void cancel({String batchId = 'b1', String alarmId = 'a1'}) =>
-      service.cancel(batchId: batchId, alarmId: alarmId);
+/// Runs add with [value] as the aumid.
+void _addAumid(ServiceFixture f, String value) => f.add(aumid: value);
 
-  /// Runs `add` with valid values for every argument that is not passed.
-  MappingRecord add({
-    String batchId = 'b1',
-    String alarmId = 'a1',
-    String aumid = _aumid,
-  }) => service.add(
-    batchId: batchId,
-    alarmId: alarmId,
-    at: _a1,
-    title: 't1',
-    aumid: aumid,
-  );
-}
+/// Runs reRegisterAll with [value] as the aumid.
+void _reRegisterAumid(ServiceFixture f, String value) =>
+    f.reRegisterAll(aumid: value);
 
-/// Asserts that [call] is rejected as a usage error before any side effect:
+/// Fixture that holds `OLD` for b1/a1 in the table and the schedule.
+ServiceFixture _storedOld() => ServiceFixture()..store(recordOf(at: _oldAt));
+
+/// Asserts that [call] is rejected with [message] before any side effect:
 /// no environment check, and no table or scheduler call.
-void _expectRejectedUntouched(void Function(_Fixture fixture) call) {
-  final f = _Fixture();
+void _expectRejectedUntouched(
+  void Function(ServiceFixture f) call,
+  Matcher message,
+) {
+  final f = ServiceFixture();
 
-  expect(() => call(f), throwsA(isA<UsageException>()));
-
-  expect(f.env.checked, isEmpty);
   expect(
-    f.log.where((c) => c.startsWith('table.') || c.startsWith('scheduler.')),
-    isEmpty,
+    () => call(f),
+    throwsA(isA<UsageException>().having((e) => e.message, 'message', message)),
   );
+
+  expect(f.log, isEmpty);
 }
 
 /// Tests for the input handling of SchedulingService.
 void main() {
-  group('SchedulingService', () {
-    /// Trims batchId, alarmId and aumid, and rejects empty values before any side effect.
-    group('T-WDV-SVN: input normalization and validation', () {
-      group('Given: batchId has surrounding spaces', () {
-        group('When: add is called', () {
-          group('Then: [T-18-01] - the trimmed batchId is used', () {
-            test('[Normal] T-WDV-SVN-01: the returned batchId is trimmed', () {
-              final record = _Fixture().add(batchId: ' b1 ');
-
-              expect(record.batchId, 'b1');
-            });
-
-            test('[Normal] T-WDV-SVN-02: the record is stored under the trimmed key', () {
-              final f = _Fixture()..add(batchId: ' b1 ');
-
-              expect(f.table.get('b1', 'a1'), isNotNull);
-            });
-          });
-        });
-      });
-
-      group('Given: alarmId has surrounding spaces', () {
-        group('When: add is called', () {
-          group('Then: [T-18-02] - the trimmed alarmId is used', () {
-            test('[Normal] T-WDV-SVN-03: the returned alarmId is trimmed', () {
-              final record = _Fixture().add(alarmId: ' a1 ');
-
-              expect(record.alarmId, 'a1');
-            });
-          });
-        });
-      });
-
-      group('Given: b1/a1 is stored and batchId has surrounding spaces', () {
-        group('When: cancel is called', () {
-          group('Then: [T-18-03] - the trimmed key is cancelled', () {
+  /// Trims batchId, alarmId and aumid, and rejects empty values before any side effect.
+  group('T-WDV-SVN: SchedulingService input normalization and validation', () {
+    group('Given: an id has surrounding spaces', () {
+      group('When: add is called', () {
+        group('Then: [T-18-01] [T-18-02] - the trimmed id is used', () {
+          for (final (:branch, :name, :batchId, :alarmId) in _paddedIds) {
             test(
-              '[Normal] T-WDV-SVN-04: the record and the toast are gone',
+              '[Normal] T-WDV-SVN-01-$branch: a padded $name is returned trimmed',
               () {
-                final f = _Fixture()..storeOld();
-
-                expect(() => f.cancel(batchId: ' b1 '), returnsNormally);
-                expect(f.table.get('b1', 'a1'), isNull);
-                expect(f.scheduler.list('kallr'), isEmpty);
-              },
-            );
-          });
-        });
-
-        group('When: add is called', () {
-          group('Then: [T-18-17] - the same key is replaced', () {
-            test('[Edge] T-WDV-SVN-21: OLD is removed after the new add', () {
-              final f = _Fixture()..storeOld();
-
-              f.add(batchId: ' b1 ');
-
-              expect(
-                f.log.where({'scheduler.add', 'scheduler.remove'}.contains),
-                ['scheduler.add', 'scheduler.remove'],
-              );
-              expect(
-                f.scheduler.list('kallr').map((t) => t.tag),
-                isNot(contains(_old)),
-              );
-            });
-          });
-        });
-      });
-
-      group('Given: b1/a1 is stored and alarmId has surrounding spaces', () {
-        group('When: cancel is called', () {
-          group('Then: [T-18-04] - the trimmed key is cancelled', () {
-            test(
-              '[Normal] T-WDV-SVN-05: the record and the toast are gone',
-              () {
-                final f = _Fixture()..storeOld();
-
-                expect(() => f.cancel(alarmId: ' a1 '), returnsNormally);
-                expect(f.table.get('b1', 'a1'), isNull);
-                expect(f.scheduler.list('kallr'), isEmpty);
-              },
-            );
-          });
-        });
-      });
-
-      group('Given: aumid has surrounding spaces', () {
-        group('When: add is called', () {
-          group('Then: [T-18-05] - the trimmed aumid is checked', () {
-            test(
-              '[Normal] T-WDV-SVN-06: env.check receives the trimmed aumid',
-              () {
-                final f = _Fixture()..add(aumid: ' Kallr.Test ');
-
-                expect(f.env.checked, ['Kallr.Test']);
-              },
-            );
-          });
-        });
-
-        group('When: reRegisterAll is called', () {
-          group('Then: [T-18-06] - the trimmed aumid is checked', () {
-            test(
-              '[Normal] T-WDV-SVN-07: env.check receives the trimmed aumid',
-              () {
-                final f = _Fixture();
-
-                f.service.reRegisterAll(aumid: ' Kallr.Test ');
-
-                expect(f.env.checked, ['Kallr.Test']);
-              },
-            );
-          });
-        });
-      });
-
-      group('Given: batchId is empty', () {
-        group('When: add is called', () {
-          group('Then: [T-18-07] - add is rejected before any side effect', () {
-            test('[Error] T-WDV-SVN-08: UsageException is thrown', () {
-              final f = _Fixture();
-
-              expect(() => f.add(batchId: ''), throwsA(isA<UsageException>()));
-            });
-
-            test('[Error] T-WDV-SVN-09: env.check is not called', () {
-              final f = _Fixture();
-
-              expect(() => f.add(batchId: ''), throwsA(isA<UsageException>()));
-              expect(f.env.checked, isEmpty);
-            });
-
-            test('[Error] T-WDV-SVN-10: the table and the scheduler are not touched', () {
-              final f = _Fixture();
-
-              expect(() => f.add(batchId: ''), throwsA(isA<UsageException>()));
-              expect(
-                f.log.where(
-                  (c) => c.startsWith('table.') || c.startsWith('scheduler.'),
-                ),
-                isEmpty,
-              );
-            });
-          });
-        });
-
-        group('When: cancel is called', () {
-          group('Then: [T-18-11] - cancel is rejected before the table', () {
-            test('[Error] T-WDV-SVN-14: UsageException is thrown', () {
-              final f = _Fixture();
-
-              expect(
-                () => f.cancel(batchId: ''),
-                throwsA(isA<UsageException>()),
-              );
-            });
-
-            test('[Error] T-WDV-SVN-15: the table is not touched', () {
-              final f = _Fixture();
-
-              expect(
-                () => f.cancel(batchId: ''),
-                throwsA(isNot(isA<NotFoundException>())),
-              );
-              expect(f.log.where((c) => c.startsWith('table.')), isEmpty);
-            });
-          });
-        });
-      });
-
-      group('Given: alarmId is empty', () {
-        group('When: add is called', () {
-          group('Then: [T-18-08] - add is rejected', () {
-            test('[Error] T-WDV-SVN-11: UsageException is thrown', () {
-              final f = _Fixture();
-
-              expect(() => f.add(alarmId: ''), throwsA(isA<UsageException>()));
-            });
-          });
-        });
-
-        group('When: cancel is called', () {
-          group('Then: [T-18-12] - cancel is rejected', () {
-            test('[Error] T-WDV-SVN-16: UsageException is thrown', () {
-              final f = _Fixture();
-
-              expect(
-                () => f.cancel(alarmId: ''),
-                throwsA(isA<UsageException>()),
-              );
-            });
-          });
-        });
-      });
-
-      group('Given: batchId is only whitespace', () {
-        group('When: add is called', () {
-          group('Then: [T-18-09] - add is rejected', () {
-            test('[Error] T-WDV-SVN-12: UsageException is thrown', () {
-              final f = _Fixture();
-
-              expect(
-                () => f.add(batchId: '   '),
-                throwsA(isA<UsageException>()),
-              );
-            });
-          });
-        });
-
-        group('When: cancel is called', () {
-          group('Then: [T-18-13] - cancel is rejected', () {
-            test('[Error] T-WDV-SVN-17: UsageException is thrown', () {
-              final f = _Fixture();
-
-              expect(
-                () => f.cancel(batchId: '   '),
-                throwsA(isA<UsageException>()),
-              );
-            });
-          });
-        });
-      });
-
-      group('Given: alarmId is only whitespace', () {
-        group('When: add is called', () {
-          group('Then: [T-18-10] - add is rejected', () {
-            test('[Error] T-WDV-SVN-13: UsageException is thrown', () {
-              final f = _Fixture();
-
-              expect(
-                () => f.add(alarmId: '   '),
-                throwsA(isA<UsageException>()),
-              );
-            });
-          });
-        });
-
-        group('When: cancel is called', () {
-          group('Then: [T-18-14] - cancel is rejected', () {
-            test('[Error] T-WDV-SVN-18: UsageException is thrown', () {
-              final f = _Fixture();
-
-              expect(
-                () => f.cancel(alarmId: '   '),
-                throwsA(isA<UsageException>()),
-              );
-            });
-          });
-        });
-      });
-
-      group('Given: aumid is only whitespace', () {
-        group('When: add is called', () {
-          group('Then: [T-18-15] - add is rejected before the check', () {
-            test(
-              '[Error] T-WDV-SVN-19: UsageException, env.check not called',
-              () {
-                final f = _Fixture();
-
-                expect(
-                  () => f.add(aumid: '   '),
-                  throwsA(isA<UsageException>()),
+                final record = ServiceFixture().add(
+                  batchId: batchId,
+                  alarmId: alarmId,
                 );
-                expect(f.env.checked, isEmpty);
+
+                expect((record.batchId, record.alarmId), ('b1', 'a1'));
               },
             );
-          });
+          }
+
+          for (final (:branch, :name, :batchId, :alarmId) in _paddedIds) {
+            test(
+              '[Normal] T-WDV-SVN-02-$branch: a padded $name is stored under the trimmed key',
+              () {
+                final f = ServiceFixture();
+
+                final record = f.add(batchId: batchId, alarmId: alarmId);
+
+                expect(f.table.get('b1', 'a1'), record);
+              },
+            );
+          }
         });
+      });
+    });
 
-        group('When: reRegisterAll is called', () {
-          group('Then: [T-18-16] - nothing is registered', () {
-            test('[Error] T-WDV-SVN-20: UsageException, no scheduler call', () {
-              final f = _Fixture();
+    group('Given: an id has an inner space', () {
+      group('When: add is called', () {
+        group('Then: the inner space is kept', () {
+          test(
+            '[Edge] T-WDV-SVN-03: the id is stored with its inner space',
+            () {
+              final f = ServiceFixture();
 
-              expect(
-                () => f.service.reRegisterAll(aumid: '   '),
-                throwsA(isA<UsageException>()),
-              );
-              expect(f.log.where((c) => c.startsWith('scheduler.')), isEmpty);
-            });
-          });
+              final record = f.add(batchId: ' b 1 ', alarmId: 'a 1');
+
+              expect((record.batchId, record.alarmId), ('b 1', 'a 1'));
+              expect(f.table.get('b 1', 'a 1'), record);
+            },
+          );
+        });
+      });
+    });
+
+    group('Given: b1/a1 is stored and an id has surrounding spaces', () {
+      group('When: cancel is called', () {
+        group('Then: [T-18-03] [T-18-04] - the trimmed key is cancelled', () {
+          for (final (:branch, :name, :batchId, :alarmId) in _paddedIds) {
+            test(
+              '[Normal] T-WDV-SVN-04-$branch: with a padded $name the record and the toast are gone',
+              () {
+                final f = _storedOld();
+
+                f.cancel(batchId: batchId, alarmId: alarmId);
+
+                expect(f.table.get('b1', 'a1'), isNull);
+                expect(f.scheduledTags(), isEmpty);
+              },
+            );
+          }
         });
       });
 
-      group('Given: aumid has a disallowed character', () {
-        group('When: add is called', () {
-          group('Then: [T-18-18] - add is rejected before any side effect', () {
-            test('[Error] T-WDV-SVN-22: non-ASCII characters are rejected', () {
-              _expectRejectedUntouched((f) => f.add(aumid: 'Kallr.テスト'));
-            });
+      group('When: add is called', () {
+        group('Then: [T-18-17] - the same key is replaced', () {
+          test('[Edge] T-WDV-SVN-05: OLD is removed after the new add', () {
+            final f = _storedOld();
 
-            test('[Error] T-WDV-SVN-23: an inner space is rejected', () {
-              _expectRejectedUntouched((f) => f.add(aumid: 'Kallr Test'));
-            });
+            f.add(batchId: ' b1 ');
 
-            test('[Error] T-WDV-SVN-24: a backslash is rejected', () {
-              _expectRejectedUntouched((f) => f.add(aumid: r'Kallr\Test'));
-            });
+            expect(f.log.where(schedulerWrites.contains), [
+              'scheduler.add',
+              'scheduler.remove',
+            ]);
+            expect(f.scheduledTags(), [add1Tag]);
           });
         });
       });
+    });
 
-      group('Given: aumid has every allowed symbol and surrounding spaces', () {
-        group('When: add is called', () {
-          group('Then: [T-18-20] - the trimmed aumid is accepted', () {
-            test('[Normal] T-WDV-SVN-25: the record is returned', () {
-              final f = _Fixture();
+    group('Given: aumid has every allowed symbol and surrounding spaces', () {
+      group('When: add is called', () {
+        group('Then: [T-18-05] [T-18-20] - the trimmed aumid is accepted', () {
+          test(
+            '[Normal] T-WDV-SVN-06: env.check receives the trimmed aumid',
+            () {
+              final f = ServiceFixture();
 
               final record = f.add(aumid: ' Kallr_Test-1.0 ');
 
               expect((record.batchId, record.alarmId), ('b1', 'a1'));
               expect(f.env.checked, ['Kallr_Test-1.0']);
-            });
-          });
+            },
+          );
         });
       });
 
-      group('Given: aumid has a disallowed character for re-registration', () {
-        group('When: reRegisterAll is called', () {
-          group('Then: [T-18-19] - it is rejected before any side effect', () {
-            test('[Error] T-WDV-SVN-26: non-ASCII characters are rejected', () {
-              _expectRejectedUntouched(
-                (f) => f.service.reRegisterAll(aumid: 'Kallr.テスト'),
-              );
-            });
+      group('When: reRegisterAll is called', () {
+        group('Then: [T-18-06] [T-18-21] - the trimmed aumid is accepted', () {
+          test('[Normal] T-WDV-SVN-07: env.check receives the trimmed aumid and the record is registered', () {
+            final f = ServiceFixture()
+              ..store(recordOf(at: _oldAt), scheduled: false);
 
-            test('[Error] T-WDV-SVN-27: an inner space is rejected', () {
-              _expectRejectedUntouched(
-                (f) => f.service.reRegisterAll(aumid: 'Kallr Test'),
-              );
-            });
+            final report = f.reRegisterAll(aumid: ' Kallr_Test-1.0 ');
 
-            test('[Error] T-WDV-SVN-28: a backslash is rejected', () {
-              _expectRejectedUntouched(
-                (f) => f.service.reRegisterAll(aumid: r'Kallr\Test'),
-              );
-            });
+            expect(report.registered.map((r) => r.tag), [oldTag]);
+            expect(report.exitCode, 0);
+            expect(f.env.checked, ['Kallr_Test-1.0']);
           });
         });
       });
+    });
 
-      group(
-        'Given: a re-registration aumid has every allowed symbol and spaces',
-        () {
-          group('When: reRegisterAll is called', () {
-            group('Then: [T-18-21] - the trimmed aumid is accepted', () {
-              test('[Normal] T-WDV-SVN-29: a report is returned', () {
-                final f = _Fixture();
+    group('Given: batchId or alarmId is blank', () {
+      group('When: add or cancel is called', () {
+        group('Then: [T-18-07] [T-18-08] [T-18-09] [T-18-10] [T-18-11] [T-18-12] [T-18-13] [T-18-14] - it is rejected before any side effect', () {
+          for (final (:branch, :op, :name, :value) in _blankIds) {
+            test(
+              '[Error] T-WDV-SVN-08-$branch: $op($name: ${jsonEncode(value)}) -> UsageException',
+              () {
+                _expectRejectedUntouched((f) {
+                  final batchId = name == 'batchId' ? value : 'b1';
+                  final alarmId = name == 'alarmId' ? value : 'a1';
+                  op == 'add'
+                      ? f.add(batchId: batchId, alarmId: alarmId)
+                      : f.cancel(batchId: batchId, alarmId: alarmId);
+                }, equals('$name must not be empty'));
+              },
+            );
+          }
+        });
+      });
+    });
 
-                final report = f.service.reRegisterAll(
-                  aumid: ' Kallr_Test-1.0 ',
+    group('Given: aumid is blank', () {
+      group('When: add or reRegisterAll is called', () {
+        group('Then: [T-18-15] [T-18-16] - it is rejected before any side effect', () {
+          for (final (:branch, :op, :value, :call) in _blankAumids) {
+            test(
+              '[Error] T-WDV-SVN-09-$branch: $op(aumid: ${jsonEncode(value)}) -> UsageException',
+              () {
+                _expectRejectedUntouched(
+                  (f) => call(f, value),
+                  equals('AUMID must not be empty'),
                 );
+              },
+            );
+          }
+        });
+      });
+    });
 
-                expect(report.exitCode, 0);
-                expect(f.env.checked, ['Kallr_Test-1.0']);
-              });
-            });
-          });
-        },
-      );
-    }); // T-WDV-SVN
+    group('Given: aumid has a disallowed character', () {
+      group('When: add or reRegisterAll is called', () {
+        group('Then: [T-18-18] [T-18-19] - it is rejected before any side effect', () {
+          for (final (:branch, :op, :value, :call) in _badAumids) {
+            test(
+              '[Error] T-WDV-SVN-10-$branch: $op(aumid: $value) -> UsageException',
+              () {
+                _expectRejectedUntouched(
+                  (f) => call(f, value),
+                  equals('AUMID may contain only A-Z a-z 0-9 _ . -: $value'),
+                );
+              },
+            );
+          }
+        });
+      });
+    });
   });
 }

@@ -342,3 +342,47 @@ class FixedMachineId implements MachineIdProvider {
   @override
   String machineId() => id;
 }
+
+/// [MockToastScheduler] that also logs each addition and removal with its arguments.
+///
+/// The arguments entry is logged first; the base class still logs its entry without
+/// arguments, so checks on either form work.
+class ArgLoggingScheduler extends MockToastScheduler {
+  /// Creates an empty scheduler; see [MockToastScheduler.new].
+  ArgLoggingScheduler(super.log);
+
+  /// Logs `scheduler.add(<tag>)`, then adds the toast as the base class does.
+  @override
+  void add({
+    required String tag,
+    required String group,
+    required DateTime at,
+    required String title,
+  }) {
+    log.add('scheduler.add($tag)');
+    super.add(tag: tag, group: group, at: at, title: title);
+  }
+
+  /// Logs `scheduler.remove(<tag>,<group>)`, then removes the toast as the base class
+  /// does and returns its result.
+  @override
+  bool remove(String tag, String group) {
+    log.add('scheduler.remove($tag,$group)');
+    return super.remove(tag, group);
+  }
+}
+
+/// [FakeMappingTable] that also logs each removal with its key.
+///
+/// The base class still logs its entry without arguments.
+class ArgLoggingTable extends FakeMappingTable {
+  /// Creates an empty table; see [FakeMappingTable.new].
+  ArgLoggingTable(super.log, {super.firstQueueId});
+
+  /// Logs `table.remove(<batchId>,<alarmId>)`, then removes the row as the base class does.
+  @override
+  void remove(String batchId, String alarmId) {
+    log.add('table.remove($batchId,$alarmId)');
+    super.remove(batchId, alarmId);
+  }
+}

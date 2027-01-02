@@ -16,14 +16,36 @@ import 'package:w1_w7_verify/errors.dart';
 
 // internal helpers
 
+// # constants
+
+/// Values the OS defines, with the setting each converts to.
+const _defined = [
+  ('01', 0, NotificationSetting.enabled),
+  ('02', 1, NotificationSetting.disabledForApplication),
+  ('03', 2, NotificationSetting.disabledForUser),
+  ('04', 3, NotificationSetting.disabledByGroupPolicy),
+  ('05', 4, NotificationSetting.disabledByManifest),
+];
+
+/// Values the OS does not define (branch, category, label, value).
+const _unknown = [
+  ('01', '[Error]', '未知の', 99),
+  ('02', '[Error]', '範囲のすぐ上の', 5),
+  ('03', '[Error]', '範囲のすぐ下の', -1),
+];
+
+// # functions
+
 /// Matches a thrown [RegistryException] for the unknown setting [value]: no
-/// Win32 code, and a message that contains the value.
-///
-/// Returns the matcher for a closure that converts [value].
+/// Win32 code, and a message naming the value.
 Matcher _throwsUnknownSetting(int value) => throwsA(
   isA<RegistryException>()
       .having((e) => e.win32Code, 'win32Code', isNull)
-      .having((e) => e.message, 'message', contains('$value')),
+      .having(
+        (e) => e.message,
+        'message',
+        'unknown notification setting: $value',
+      ),
 );
 
 void main() {
@@ -33,69 +55,28 @@ void main() {
     group('T-WDV-NSV: notificationSettingFromValue', () {
       group('Given: OS が定める数値', () {
         group('When: notificationSettingFromValue を呼ぶ', () {
-          test('[Normal] T-WDV-NSV-01: 値 0 は enabled になる', () {
-            expect(
-              notificationSettingFromValue(0),
-              NotificationSetting.enabled,
+          for (final (branch, value, setting) in _defined) {
+            test(
+              '[Normal] T-WDV-NSV-01-$branch: 値 $value は ${setting.name} になる',
+              () {
+                expect(notificationSettingFromValue(value), setting);
+              },
             );
-          });
-
-          test('[Normal] T-WDV-NSV-02: 値 1 は disabledForApplication になる', () {
-            expect(
-              notificationSettingFromValue(1),
-              NotificationSetting.disabledForApplication,
-            );
-          });
-
-          test('[Normal] T-WDV-NSV-03: 値 2 は disabledForUser になる', () {
-            expect(
-              notificationSettingFromValue(2),
-              NotificationSetting.disabledForUser,
-            );
-          });
-
-          test('[Normal] T-WDV-NSV-04: 値 3 は disabledByGroupPolicy になる', () {
-            expect(
-              notificationSettingFromValue(3),
-              NotificationSetting.disabledByGroupPolicy,
-            );
-          });
-
-          test('[Normal] T-WDV-NSV-05: 値 4 は disabledByManifest になる', () {
-            expect(
-              notificationSettingFromValue(4),
-              NotificationSetting.disabledByManifest,
-            );
-          });
+          }
         });
       });
 
-      group('Given: 未知の数値', () {
+      group('Given: OS が定めない数値', () {
         group('When: notificationSettingFromValue を呼ぶ', () {
-          test('[Error] T-WDV-NSV-06: 値 99 は win32Code が null の RegistryException とする', () {
-            expect(
-              () => notificationSettingFromValue(99),
-              _throwsUnknownSetting(99),
-            );
-          });
-        });
-      });
-
-      group('Given: 定義の範囲のすぐ外の数値', () {
-        group('When: notificationSettingFromValue を呼ぶ', () {
-          test('[Edge] T-WDV-NSV-07: 値 5 は win32Code が null の RegistryException とする', () {
-            expect(
-              () => notificationSettingFromValue(5),
-              _throwsUnknownSetting(5),
-            );
-          });
-
-          test('[Edge] T-WDV-NSV-08: 値 -1 は win32Code が null の RegistryException とする', () {
-            expect(
-              () => notificationSettingFromValue(-1),
-              _throwsUnknownSetting(-1),
-            );
-          });
+          for (final (branch, category, label, value) in _unknown) {
+            test('$category T-WDV-NSV-02-$branch: $label値 $value は'
+                ' win32Code が null の RegistryException とする', () {
+              expect(
+                () => notificationSettingFromValue(value),
+                _throwsUnknownSetting(value),
+              );
+            });
+          }
         });
       });
     });

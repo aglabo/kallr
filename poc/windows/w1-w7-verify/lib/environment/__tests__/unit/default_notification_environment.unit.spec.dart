@@ -16,8 +16,11 @@ import 'package:w1_w7_verify/errors.dart';
 
 // helpers
 import '../fakes.dart';
+import '../matchers.dart';
 
 // internal helpers
+
+// # constants
 
 /// DisplayName of the seeded registration; passed to `register` in the cases
 /// that do not check the written value.
@@ -26,30 +29,100 @@ const _displayName = '名前';
 /// DisplayName differing from the seeded one; used to check the written value.
 const _newDisplayName = '新しい名前';
 
-/// Matches a call rejected as a usage error.
-final _throwsUsageException = throwsA(isA<UsageException>());
+/// The four operations, each passing an AUMID to the environment.
+const _register = ('register', _callRegister);
+const _unregister = ('unregister', _callUnregister);
+const _isRegistered = ('isRegistered', _callIsRegistered);
+const _check = ('check', _callCheck);
 
-/// Asserts that [call] is rejected as a usage error without any registry access.
+/// Blank AUMIDs for each operation (branch, task, operation, AUMID).
+const _blankRows = [
+  ('01', '[T-13-06] ', _register, ''),
+  ('02', '[T-13-05] ', _register, '   '),
+  ('03', '', _unregister, ''),
+  ('04', '[T-13-07] ', _unregister, '   '),
+  ('05', '', _isRegistered, ''),
+  ('06', '[T-13-08] ', _isRegistered, '   '),
+  ('07', '', _check, ''),
+  ('08', '[T-13-09] ', _check, '   '),
+];
+
+/// AUMIDs with a disallowed character for each operation (branch, task,
+/// operation, AUMID, AUMID after trimming).
+const _disallowedRows = [
+  ('01', '[T-13-14] ', _register, ' app x ', 'app x'),
+  ('02', '[T-13-11] ', _register, 'app.あ', 'app.あ'),
+  ('03', '[T-13-11] ', _register, r'app\x', r'app\x'),
+  ('04', '[T-13-14] ', _unregister, ' app x ', 'app x'),
+  ('05', '[T-13-12] ', _unregister, 'app.あ', 'app.あ'),
+  ('06', '[T-13-12] ', _unregister, r'app\x', r'app\x'),
+  ('07', '[T-13-14] ', _isRegistered, ' app x ', 'app x'),
+  ('08', '[T-13-13] ', _isRegistered, 'app.あ', 'app.あ'),
+  ('09', '[T-13-13] ', _isRegistered, r'app\x', r'app\x'),
+  ('10', '', _check, ' app x ', 'app x'),
+  ('11', '', _check, 'app.あ', 'app.あ'),
+  ('12', '', _check, r'app\x', r'app\x'),
+];
+
+/// DisplayNames that count as empty (branch, task, label, value).
+const _blankDisplayNames = [
+  ('01', '[T-23-01] ', '空文字', ''),
+  ('02', '[T-22-01] ', '半角空白', ' '),
+  ('03', '', '全角空白', '\u3000'),
+  ('04', '', 'タブ', '\t'),
+];
+
+// # functions
+
+/// Calls `register` with [aumid].
+void _callRegister(DefaultNotificationEnvironment env, String aumid) =>
+    env.register(aumid, _displayName);
+
+/// Calls `unregister` with [aumid].
+void _callUnregister(DefaultNotificationEnvironment env, String aumid) =>
+    env.unregister(aumid);
+
+/// Calls `isRegistered` with [aumid].
+void _callIsRegistered(DefaultNotificationEnvironment env, String aumid) =>
+    env.isRegistered(aumid);
+
+/// Calls `check` with [aumid].
+void _callCheck(DefaultNotificationEnvironment env, String aumid) =>
+    env.check(aumid);
+
+/// Asserts that [call] satisfies [matcher] without any registry or setting
+/// access.
 ///
 /// The environment is built over a registry holding [registered], so that
 /// [call] would succeed if the AUMID were not checked.
 void _expectRejectedUntouched(
   String registered,
   void Function(DefaultNotificationEnvironment environment) call,
+  Matcher matcher,
 ) {
   final registry = FakeAumidRegistry({registered: _displayName});
-  final environment = DefaultNotificationEnvironment(
-    registry,
-    RecordingNotificationSettingSource(NotificationSetting.enabled),
+  final settings = RecordingNotificationSettingSource(
+    NotificationSetting.enabled,
   );
+  final environment = DefaultNotificationEnvironment(registry, settings);
 
-  expect(() => call(environment), _throwsUsageException);
+  expect(() => call(environment), matcher);
 
   expect(registry.existsArgs, isEmpty);
   expect(registry.readDisplayNameArgs, isEmpty);
   expect(registry.writeArgs, isEmpty);
   expect(registry.deleteArgs, isEmpty);
+  expect(settings.readArgs, isEmpty);
 }
+
+/// Matches a thrown [NotFoundException] for the unregistered AUMID [id].
+Matcher _throwsNotRegistered(String id) => throwsA(
+  isA<NotFoundException>().having(
+    (e) => e.message,
+    'message',
+    'AUMID is not registered: $id',
+  ),
+);
 
 void main() {
   group('DefaultNotificationEnvironment', () {
@@ -85,6 +158,7 @@ void main() {
               environment.unregister(' app.x ');
 
               expect(registry.deleteArgs, ['app.x']);
+              expect(registry.exists('app.x'), isFalse);
             });
           });
         });
@@ -112,278 +186,157 @@ void main() {
         });
       });
 
-      group('Given: aumid が空白だけ', () {
-        group('When: register を呼ぶ', () {
-          group('Then: [T-13-05] - UsageException を投げ下層を呼ばない', () {
-            test('[Error] T-WDV-NEV-05: UsageException を投げる', () {
-              expect(
-                () => environment.register('   ', _displayName),
-                _throwsUsageException,
+      group('Given: aumid が空文字または空白だけ', () {
+        group('When: 各操作を呼ぶ', () {
+          for (final (branch, task, (operation, call), aumid) in _blankRows) {
+            test('[Error] T-WDV-NEV-05-$branch: $task$operation("$aumid") は'
+                ' UsageException を投げ下層を呼ばない', () {
+              _expectRejectedUntouched(
+                'app.x',
+                (env) => call(env, aumid),
+                throwsEmptyAumid,
               );
             });
-
-            test('[Error] T-WDV-NEV-06: 下層を呼ばない', () {
-              expect(
-                () => environment.register('   ', _displayName),
-                _throwsUsageException,
-              );
-
-              expect(registry.writeArgs, isEmpty);
-            });
-          });
-        });
-
-        group('When: unregister を呼ぶ', () {
-          group('Then: [T-13-07] - UsageException を投げ下層を呼ばない', () {
-            test('[Error] T-WDV-NEV-08: UsageException を投げる', () {
-              expect(
-                () => environment.unregister('   '),
-                _throwsUsageException,
-              );
-            });
-
-            test('[Error] T-WDV-NEV-09: 下層を呼ばない', () {
-              expect(
-                () => environment.unregister('   '),
-                _throwsUsageException,
-              );
-
-              expect(registry.deleteArgs, isEmpty);
-            });
-          });
-        });
-
-        group('When: isRegistered を呼ぶ', () {
-          group('Then: [T-13-08] - UsageException を投げ下層を呼ばない', () {
-            test(
-              '[Error] T-WDV-NEV-10: UsageException を投げ registry.exists を呼ばない',
-              () {
-                expect(
-                  () => environment.isRegistered('   '),
-                  _throwsUsageException,
-                );
-                expect(registry.existsArgs, isEmpty);
-              },
-            );
-          });
-        });
-
-        group('When: check を呼ぶ', () {
-          group('Then: [T-13-09] - UsageException を投げ下層を呼ばない', () {
-            test('[Error] T-WDV-NEV-11: UsageException を投げる', () {
-              expect(() => environment.check('   '), _throwsUsageException);
-            });
-
-            test('[Error] T-WDV-NEV-12: 下層を呼ばない', () {
-              expect(() => environment.check('   '), _throwsUsageException);
-
-              expect(registry.existsArgs, isEmpty);
-              expect(registry.readDisplayNameArgs, isEmpty);
-              expect(registry.writeArgs, isEmpty);
-              expect(registry.deleteArgs, isEmpty);
-              expect(settings.readArgs, isEmpty);
-            });
-          });
+          }
         });
       });
 
-      group('Given: aumid が空文字', () {
-        group('When: register を呼ぶ', () {
-          group('Then: [T-13-06] - UsageException を投げる', () {
-            test('[Error] T-WDV-NEV-07: UsageException を投げる', () {
-              expect(
-                () => environment.register('', _displayName),
-                _throwsUsageException,
+      group('Given: aumid に使えない文字がある', () {
+        group('When: 各操作を呼ぶ', () {
+          for (final (branch, task, (operation, call), aumid, id)
+              in _disallowedRows) {
+            test('[Error] T-WDV-NEV-06-$branch: $task$operation("$aumid") は'
+                '拒否して下層に触れない', () {
+              _expectRejectedUntouched(
+                id,
+                (env) => call(env, aumid),
+                throwsDisallowedAumid(id),
               );
             });
-          });
+          }
         });
       });
 
-      group('Given: displayName が空白だけ', () {
+      group('Given: displayName が空とみなされる値', () {
         group('When: register を呼ぶ', () {
-          group('Then: [T-22-01] - UsageException を投げ書き込まない', () {
-            test('[Error] T-WDV-NEV-14: UsageException を投げる', () {
+          for (final (branch, task, label, displayName) in _blankDisplayNames) {
+            test('[Error] T-WDV-NEV-07-$branch: $task$labelの displayName は'
+                ' UsageException を投げ書き込まない', () {
               expect(
-                () => environment.register('app.x', ' '),
-                _throwsUsageException,
-              );
-            });
-
-            test('[Error] T-WDV-NEV-15: 書き込まない', () {
-              expect(
-                () => environment.register('app.x', ' '),
-                _throwsUsageException,
+                () => environment.register('app.x', displayName),
+                throwsUsage('DisplayName must not be empty'),
               );
 
               expect(registry.writeArgs, isEmpty);
             });
-          });
-        });
-      });
-
-      group('Given: displayName が空文字', () {
-        group('When: register を呼ぶ', () {
-          group('Then: [T-23-01] - UsageException を投げ書き込まない', () {
-            test('[Edge] T-WDV-NEV-17: UsageException を投げ書き込まない', () {
-              expect(
-                () => environment.register('app.x', ''),
-                _throwsUsageException,
-              );
-
-              expect(registry.writeArgs, isEmpty);
-            });
-          });
+          }
         });
       });
 
       group('Given: aumid が登録されている', () {
         group('When: 別の displayName で register を呼ぶ', () {
           group('Then: [T-23-01] - DisplayName を上書きする', () {
-            test('[Normal] T-WDV-NEV-18: DisplayName を新しい値に上書きする', () {
+            test('[Normal] T-WDV-NEV-08: DisplayName を新しい値に上書きする', () {
               environment.register('app.x', _newDisplayName);
 
               expect(registry.readDisplayName('app.x'), _newDisplayName);
             });
           });
         });
-      });
 
-      group('Given: registry.write が失敗する', () {
-        group('When: register を呼ぶ', () {
-          group('Then: [T-23-01] - RegistryException を伝播する', () {
-            test(
-              '[Error] T-WDV-NEV-19: win32Code を保った RegistryException を投げる',
-              () {
-                registry.writeError = const RegistryException(
-                  'access denied',
-                  win32Code: 5,
-                );
+        group('When: unregister の後にもう一度呼ぶ', () {
+          test('[Edge] T-WDV-NEV-09: isRegistered は偽になり、2 回目は NotFoundException を投げる', () {
+            environment.unregister('app.x');
 
-                expect(
-                  () => environment.register('app.x', _displayName),
-                  throwsA(
-                    isA<RegistryException>().having(
-                      (e) => e.win32Code,
-                      'win32Code',
-                      5,
-                    ),
-                  ),
-                );
-              },
+            expect(environment.isRegistered('app.x'), isFalse);
+            expect(
+              () => environment.unregister('app.x'),
+              _throwsNotRegistered('app.x'),
             );
           });
         });
       });
 
+      group('Given: DisplayName が空の登録がある', () {
+        group('When: isRegistered を呼ぶ', () {
+          test('[Edge] T-WDV-NEV-10: 真を返す', () {
+            registry.write('app.empty', '');
+
+            expect(environment.isRegistered('app.empty'), isTrue);
+          });
+        });
+      });
+
       group('Given: aumid が登録されていない', () {
+        group('When: isRegistered を呼ぶ', () {
+          test('[Normal] T-WDV-NEV-11: 偽を返す', () {
+            expect(environment.isRegistered('app.none'), isFalse);
+          });
+        });
+
         group('When: unregister を呼ぶ', () {
           group('Then: [T-22-01] - NotFoundException を投げる', () {
-            test('[Error] T-WDV-NEV-16: NotFoundException を投げる', () {
+            test('[Error] T-WDV-NEV-12: NotFoundException を投げる', () {
               expect(
                 () => environment.unregister('app.none'),
-                throwsA(isA<NotFoundException>()),
+                _throwsNotRegistered('app.none'),
+              );
+            });
+
+            test('[Error] T-WDV-NEV-13: メッセージには前後の空白を削除した aumid を含める', () {
+              expect(
+                () => environment.unregister(' app.none '),
+                _throwsNotRegistered('app.none'),
               );
             });
           });
         });
       });
 
-      group('Given: aumid の内側に空白がある', () {
+      group('Given: registry の操作が失敗する', () {
         group('When: register を呼ぶ', () {
-          group('Then: [T-13-14] - 拒否して registry に触れない', () {
-            test('[Edge] T-WDV-NEV-13: 前後の空白を削除しても残る内側の空白を拒否する', () {
-              _expectRejectedUntouched(
-                'app x',
-                (env) => env.register(' app x ', 'Kallr'),
-              );
-            });
-          });
-        });
+          group('Then: [T-23-01] - RegistryException を伝播する', () {
+            test('[Error] T-WDV-NEV-14: write の win32Code を保った RegistryException を投げる', () {
+              registry.writeError = accessDeniedError;
 
-        group('When: unregister を呼ぶ', () {
-          group('Then: [T-13-14] - 拒否して registry に触れない', () {
-            test('[Edge] T-WDV-NEV-24: 前後の空白を削除しても残る内側の空白を拒否する', () {
-              _expectRejectedUntouched(
-                'app x',
-                (env) => env.unregister(' app x '),
+              expect(
+                () => environment.register('app.x', _displayName),
+                throwsA(same(accessDeniedError)),
               );
             });
           });
         });
 
         group('When: isRegistered を呼ぶ', () {
-          group('Then: [T-13-14] - 拒否して registry に触れない', () {
-            test('[Edge] T-WDV-NEV-27: 前後の空白を削除しても残る内側の空白を拒否する', () {
-              _expectRejectedUntouched(
-                'app x',
-                (env) => env.isRegistered(' app x '),
-              );
-            });
-          });
-        });
-      });
+          test('[Error] T-WDV-NEV-15: exists の RegistryException をそのまま投げる', () {
+            registry.existsError = accessDeniedError;
 
-      group('Given: aumid に使えない文字がある', () {
-        group('When: register を呼ぶ', () {
-          group('Then: [T-13-11] - 拒否して registry に触れない', () {
-            test('[Error] T-WDV-NEV-20: ASCII 以外の文字を拒否する', () {
-              _expectRejectedUntouched(
-                'app.あ',
-                (env) => env.register('app.あ', 'Kallr'),
-              );
-            });
-
-            test('[Error] T-WDV-NEV-21: バックスラッシュを拒否する', () {
-              _expectRejectedUntouched(
-                r'app\x',
-                (env) => env.register(r'app\x', 'Kallr'),
-              );
-            });
+            expect(
+              () => environment.isRegistered('app.x'),
+              throwsA(same(accessDeniedError)),
+            );
           });
         });
 
         group('When: unregister を呼ぶ', () {
-          group('Then: [T-13-12] - 拒否して registry に触れない', () {
-            test('[Error] T-WDV-NEV-22: ASCII 以外の文字を拒否する', () {
-              _expectRejectedUntouched(
-                'app.あ',
-                (env) => env.unregister('app.あ'),
-              );
-            });
+          test(
+            '[Error] T-WDV-NEV-16: delete の失敗は NotFoundException にせずそのまま投げる',
+            () {
+              registry.deleteError = accessDeniedError;
 
-            test('[Error] T-WDV-NEV-23: バックスラッシュを拒否する', () {
-              _expectRejectedUntouched(
-                r'app\x',
-                (env) => env.unregister(r'app\x'),
+              expect(
+                () => environment.unregister('app.x'),
+                throwsA(same(accessDeniedError)),
               );
-            });
-          });
-        });
-
-        group('When: isRegistered を呼ぶ', () {
-          group('Then: [T-13-13] - 拒否して registry に触れない', () {
-            test('[Error] T-WDV-NEV-25: ASCII 以外の文字を拒否する', () {
-              _expectRejectedUntouched(
-                'app.あ',
-                (env) => env.isRegistered('app.あ'),
-              );
-            });
-
-            test('[Error] T-WDV-NEV-26: バックスラッシュを拒否する', () {
-              _expectRejectedUntouched(
-                r'app\x',
-                (env) => env.isRegistered(r'app\x'),
-              );
-            });
-          });
+            },
+          );
         });
       });
 
-      group('Given: 使える文字だけの aumid と非 ASCII の displayName', () {
+      group('Given: 使える文字だけの aumid と任意の displayName', () {
         group('When: register を呼ぶ', () {
           group('Then: [T-13-15] - displayName を変えずに書き込む', () {
-            test('[Edge] T-WDV-NEV-28: 日本語と絵文字の displayName をそのまま書き込む', () {
+            test('[Edge] T-WDV-NEV-17: 日本語と絵文字の displayName をそのまま書き込む', () {
               const aumid = 'Kallr.PoC_w1-w7';
               const displayName = 'Kallr 通知テスト 🔔';
 
@@ -391,6 +344,12 @@ void main() {
 
               expect(registry.writeArgs, [aumid]);
               expect(registry.readDisplayName(aumid), displayName);
+            });
+
+            test('[Edge] T-WDV-NEV-18: 前後に空白がある displayName は削除せず書き込む', () {
+              environment.register('app.x', ' a ');
+
+              expect(registry.readDisplayName('app.x'), ' a ');
             });
           });
         });

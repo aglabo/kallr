@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
 based-on: specifications-schedule.md v2.0.1
 status: Draft
-version: 2.1.0
+version: 2.2.0
 created: "2026-11-22"
 ---
 
@@ -49,12 +49,17 @@ DB の設計は db-migration.md が正本。共通の前提、ファイル構成
 
 `SqliteStore.open(String path)` が 1 つの `Database` を開き、`MappingTable` と `MachineIdProvider` の両方を返す。
 
+パスが空、または空白だけの場合は、何も開かず、何も作らずに `StorageException`。
+
 1. ファイルが存在する場合:
    - 開く。`SqliteException` は `StorageException` に変える。
    - `PRAGMA quick_check` を実行し、結果が `ok` でなければ `StorageException` (壊れている。作り直さない。SCH-R-027)。
-   - `PRAGMA user_version` が 0 で、テーブルが 1 つも無い (`sqlite_master` が空) 場合は、`empty` とみなす。
+   - `PRAGMA user_version` が 0 で、テーブルが 1 つも無い (`sqlite_master` が空。0 バイトのファイルを含む) 場合は、`empty` とみなす。
      新規作成と同じ初期化を行う (スキーマの作成と `user_version = 1`。db-migration.md §3.1)。
    - 上記以外で `PRAGMA user_version` が 1 以外なら `StorageException` (別のアプリの DB を初期化しない。ファイルは変えない)。
+   - `PRAGMA user_version` が 1 の場合は、`notifications`、`replacement_queue`、`settings` の 3 テーブルを確認する。
+     どれかが無ければ `StorageException` (ファイルは変えない)。列と index の定義は調べない。
+   - スキーマを作る SQL (DDL) は `empty` のときだけ実行する。版 1 のファイルには実行しない。
 2. ファイルが存在しない場合: ファイルを作り、`user_version = 1` とスキーマを作成する。
 3. 書き込みはすべて `BEGIN` … `COMMIT` で囲み、例外時は `ROLLBACK` して `StorageException` に変える (SCH-R-026)。
    この囲みと変換は `SqliteAccess.transact` が行う (§2.5)。
@@ -408,3 +413,4 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | 2026-12-31 | 2.0.1   | Fetch the OS schedule per pending row on resume; note that neither notification can fire                                         |
 | 2026-12-31 | 2.0.2   | reRegisterAll steps show the resume before the schedule is listed; only its additions leave the table unchanged (clarification)  |
 | 2026-12-31 | 2.1.0   | Fix the order and separators of the re-register-all record lines; also replace tab, CR and LF in the Tag (4.2)                   |
+| 2027-01-02 | 2.2.0   | Run the DDL only on an empty file; reject a version-1 file without the three tables, and an empty or blank path (2.3)            |

@@ -12,8 +12,8 @@ w1-w7-verify の spec テストの見直しで見つかった、仕様の判断�
 
 | No. | 内容                                                  | 対象                             | 状態 |
 | --- | ----------------------------------------------------- | -------------------------------- | ---- |
-| 1   | AUMID の長さに上限がない                              | `environment/require_aumid.dart` | 未決 |
-| 2   | 版が 1 の他アプリの DB と、空のパスを受け入れる       | `store/schema.dart`              | 未決 |
+| 1   | AUMID の長さに上限がない                              | `environment/require_aumid.dart` | 解決 |
+| 2   | 版が 1 の他アプリの DB と、空のパスを受け入れる       | `store/schema.dart`              | 解決 |
 | 3   | `defaultDbPath` が空白だけの値を受け入れる            | `store/default_db_path.dart`     | 未決 |
 | 4   | レジストリの値の型を確認しない                        | `windows/win_registry.dart`      | 未決 |
 | 5   | 負の HRESULT の表示が崩れる                           | `errors.dart`                    | 未決 |
@@ -22,17 +22,15 @@ w1-w7-verify の spec テストの見直しで見つかった、仕様の判断�
 
 ## 1. AUMID の長さに上限がない
 
-- 現状: `requireAumid` は空と使えない文字だけを拒否する。129 文字以上もそのまま通る。
-- 確認が必要: Windows の AUMID の上限は 128 文字とされるが、公式の資料では未確認。
-- 決めること: 上限を設けるか。設ける場合は、値と、超えたときの例外 (`UsageException`)。
+- 決定 (2027-01-02): 前後の空白を除いた値で 128 文字を上限にする。129 文字以上は `UsageException`。
+- 根拠: Microsoft の Application User Model IDs は、128 文字以下で空白を含められないとしている。
+- 反映: `requireAumid` と、environment の仕様 v1.4.0 (ENV-E-31)。
 
 ## 2. 版が 1 の他アプリの DB と、空のパスを受け入れる
 
-- 現状: `openDatabase` は `user_version` が 1 なら、中のテーブルを確認せずに受け入れる。
-  足りないテーブルは作る。互換性のない `notifications` テーブルがあっても、開くときには気付かない。
-- 現状: `openDatabase('')` は、SQLite の一時 DB を開いて成功すると見込まれる (未実行)。
-  CLI は空の `--db` を拒否する (IDX-DD-14) ので、影響はライブラリを直接呼ぶ場合だけ。
-- 決めること: 版が 1 のときにスキーマを検査するか。空のパスを拒否するか。
+- 決定 (2027-01-02): スキーマを作る SQL は空のファイルでだけ実行する。版 1 で 3 テーブルのどれかが無ければ `StorageException`。
+  列と index の定義は調べない。空、または空白だけのパスも `StorageException`。
+- 反映: `openDatabase`、db-migration.md 1.2.0、implementation-schedule.md 2.2.0。
 
 ## 3. `defaultDbPath` が空白だけの値を受け入れる
 

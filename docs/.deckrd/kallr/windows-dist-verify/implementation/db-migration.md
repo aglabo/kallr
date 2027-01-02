@@ -2,7 +2,7 @@
 title: "DB Migration: Windows Distribution Verify"
 based-on: implementation-index.md v1.0.1
 status: Draft
-version: 1.1.2
+version: 1.2.0
 created: "2026-11-22"
 ---
 
@@ -145,6 +145,8 @@ CREATE UNIQUE INDEX settings_key ON settings (key);
 |                   2〜 | (未定義)  | 予約 | 将来の変更に使う。定義するまで読み込まない                          |
 
 - `empty` は保存されません。新規作成のときに `initial` へ直接進みます。
+- `user_version` が 1 で 3 テーブルのどれかが無いファイルは、`initial` とみなさず、`StorageException` にします。
+  足りないテーブルは作りません。テーブルを作るのは `empty` のときだけです。
 - 名前は、ログやエラーメッセージで版を示すためのものです。保存する値は code だけです。
 
 ### 3.2 Notify Status Code
@@ -204,3 +206,4 @@ CREATE UNIQUE INDEX settings_key ON settings (key);
 | 1.1.0   | 2026-11-22 | `settings` の追加、`notify_status` と `pending` (DR-07)                                         |
 | 1.1.1   | 2026-11-22 | `pending` が段階 4 まで続く根拠として DR-08 を引用                                              |
 | 1.1.2   | 2026-11-22 | `settings` の値は、`id` を引かずに key で直接読む (明確化。`id` 経由の規則は、更新と削除に限る) |
+| 1.2.0   | 2027-01-02 | 版 1 で 3 テーブルが揃わないファイルは拒否し、テーブルは `empty` のときだけ作る (§3.1)          |

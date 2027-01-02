@@ -14,7 +14,7 @@ w1-w7-verify の spec テストの見直しで見つかった、仕様の判断�
 | --- | ----------------------------------------------------- | -------------------------------- | ---- |
 | 1   | AUMID の長さに上限がない                              | `environment/require_aumid.dart` | 解決 |
 | 2   | 版が 1 の他アプリの DB と、空のパスを受け入れる       | `store/schema.dart`              | 解決 |
-| 3   | `defaultDbPath` が空白だけの値を受け入れる            | `store/default_db_path.dart`     | 未決 |
+| 3   | `defaultDbPath` が空白だけの値を受け入れる            | `store/default_db_path.dart`     | 解決 |
 | 4   | レジストリの値の型を確認しない                        | `windows/win_registry.dart`      | 未決 |
 | 5   | 負の HRESULT の表示が崩れる                           | `errors.dart`                    | 未決 |
 | 6   | 範囲外の日時と、`Z` 付きの `registered_at` を受理する | `store/sqlite_store.dart`        | 未決 |
@@ -34,8 +34,8 @@ w1-w7-verify の spec テストの見直しで見つかった、仕様の判断�
 
 ## 3. `defaultDbPath` が空白だけの値を受け入れる
 
-- 現状: `LOCALAPPDATA` が未設定か空なら失敗する。空白だけなら、その値を含むパスを返す。
-- 決めること: 空白だけの値を、未設定と同じ扱いにするか。
+- 決定 (2027-01-02): 空白だけの `LOCALAPPDATA` は、未設定や空と同じく `StorageException`。
+- 反映: `defaultDbPath`、implementation-schedule.md 2.3.0。
 
 ## 4. レジストリの値の型を確認しない
 

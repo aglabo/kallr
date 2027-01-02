@@ -2,7 +2,7 @@
 title: "Implementation Specification: Windows Distribution Verify (Schedule)"
 based-on: specifications-schedule.md v2.0.1
 status: Draft
-version: 2.2.0
+version: 2.3.0
 created: "2026-11-22"
 ---
 
@@ -23,7 +23,7 @@ DB の設計は db-migration.md が正本。共通の前提、ファイル構成
 
 - 既定のパス: `%LOCALAPPDATA%/kallr/w1-w7-verify/mappings.sqlite3` (SCH-DD-12 の「実装で決める」を、ここで決める)。
   `LOCALAPPDATA` の後ろの区切りは `/` に統一する (Windows API も `/` を受け付ける)。
-  `LOCALAPPDATA` が無い、または空の場合は `StorageException`。
+  `LOCALAPPDATA` が無い、空、または空白だけの場合は `StorageException`。
   この解決は、`default_db_path.dart` の次の関数が行う。
   `environment` には `Platform.environment` を渡す。
   `String defaultDbPath(Map<String, String> environment)`
@@ -414,3 +414,4 @@ AUMID をコンストラクタで受け取り、`ToastNotifier` を 1 つ保持�
 | 2026-12-31 | 2.0.2   | reRegisterAll steps show the resume before the schedule is listed; only its additions leave the table unchanged (clarification)  |
 | 2026-12-31 | 2.1.0   | Fix the order and separators of the re-register-all record lines; also replace tab, CR and LF in the Tag (4.2)                   |
 | 2027-01-02 | 2.2.0   | Run the DDL only on an empty file; reject a version-1 file without the three tables, and an empty or blank path (2.3)            |
+| 2027-01-02 | 2.3.0   | A blank LOCALAPPDATA is rejected like an absent or empty one (2.1)                                                               |

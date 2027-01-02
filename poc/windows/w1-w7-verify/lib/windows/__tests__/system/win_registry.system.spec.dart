@@ -1,4 +1,4 @@
-// src: test/windows/win_registry.spec.dart
+// src: lib/windows/__tests__/system/win_registry.system.spec.dart
 // @(#) : real-machine tests for WinRegistry (HKCU)
 //
 // Copyright (c) 2026 atsushifx <http://github.com/atsushifx>
@@ -7,6 +7,7 @@
 // https://opensource.org/licenses/MIT
 
 @TestOn('windows')
+@Tags(['system'])
 library;
 
 // test framework

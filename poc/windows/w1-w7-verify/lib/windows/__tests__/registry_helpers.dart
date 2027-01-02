@@ -1,4 +1,4 @@
-// src: test/registry_helpers.dart
+// src: lib/windows/__tests__/registry_helpers.dart
 // @(#) : helpers for the real-machine registry tests
 //
 // Copyright (c) 2026 atsushifx <http://github.com/atsushifx>

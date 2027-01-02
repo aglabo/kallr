@@ -13,6 +13,7 @@ Kallr
 kcov
 MSIX
 PATHCONV
+realio
 textconv
 vtable
 winrt

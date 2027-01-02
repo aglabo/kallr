@@ -60,6 +60,9 @@ class MockToastScheduler implements ToastScheduler {
   /// Titles passed to [add], in call order (recorded even when the call then fails).
   final List<String> addedTitles = [];
 
+  /// Groups passed to [list], in call order.
+  final List<String> listedGroups = [];
+
   final List<ScheduledToast> _toasts = [];
   final Map<ToastOp, int> _failures = {};
   final Map<ToastOp, Object> _errors = {};
@@ -121,6 +124,7 @@ class MockToastScheduler implements ToastScheduler {
   @override
   List<ScheduledToast> list(String group) {
     log.add('scheduler.list');
+    listedGroups.add(group);
     _throwIfFailing(ToastOp.list);
     return _toasts.where((t) => t.group == group).toList();
   }

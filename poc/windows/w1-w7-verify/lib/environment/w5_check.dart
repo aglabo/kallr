@@ -103,7 +103,8 @@ final class W5Report {
 /// registered is a `mismatch`, observed as `登録なし`; otherwise the AUMID is
 /// reported as `match` without an observed value. A [UsageException] that [env]
 /// throws for the AUMID is passed on, so no report is returned; an environment
-/// that checks it with `requireAumid` throws one for a disallowed character.
+/// that checks it with `requireAumid` throws one for a disallowed character
+/// or an AUMID over 128 characters.
 /// A clear permission other than exactly `user` or `administrator`
 /// (case-sensitive) throws a [UsageException], so no report is returned.
 /// An allowed permission that differs from the one [probe] observes is a

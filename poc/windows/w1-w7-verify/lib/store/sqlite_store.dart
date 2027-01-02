@@ -52,8 +52,9 @@ final List<Object?> _currentRowParams = [
 /// Store backed by one SQLite [Database].
 ///
 /// Implements [MappingTable] (`notifications` table) and [MachineIdProvider]
-/// (`settings` table). [SqliteStore.open] rejects a corrupt file through
-/// [openDatabase]; the store does not check `user_version`. A [SqliteException]
+/// (`settings` table). [SqliteStore.open] rejects a corrupt file and an
+/// unacceptable schema through [openDatabase]; the store itself does not check
+/// `user_version` or the tables. A [SqliteException]
 /// while reading or writing is thrown as a [StorageException], and so is a
 /// corrupt stored value found by a read (see [get]).
 class SqliteStore implements MappingTable, MachineIdProvider {
@@ -63,8 +64,8 @@ class SqliteStore implements MappingTable, MachineIdProvider {
   /// of [db] ([close] closes it). Mainly a seam for injecting a test double.
   SqliteStore.fromDatabase(Database db) : _access = SqliteAccess(db);
 
-  /// Opens (creating if needed) the database at [path] and ensures the schema
-  /// (see [openDatabase]).
+  /// Opens (creating if needed) the database at [path]; the schema is created
+  /// only in an empty file (see [openDatabase]).
   factory SqliteStore.open(String path) =>
       SqliteStore.fromDatabase(openDatabase(path));
 

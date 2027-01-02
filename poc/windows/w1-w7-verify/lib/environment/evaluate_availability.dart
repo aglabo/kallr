@@ -16,9 +16,9 @@ import 'require_aumid.dart';
 /// [aumid] is normalized first. Reads only; never writes to [registry].
 /// An unregistered AUMID, or a missing or blank DisplayName, is reported as a
 /// result, without reading [settings].
-/// Throws [UsageException] when the normalized AUMID is empty or has a
-/// disallowed character (see [requireAumid]), before any read of [registry] or
-/// [settings].
+/// Throws [UsageException] when the normalized AUMID is empty, has a
+/// disallowed character or is too long (see [requireAumid]), before any read of
+/// [registry] or [settings].
 /// A read failure of [registry] or [settings] propagates unchanged; it is never
 /// turned into an unavailable result.
 Availability evaluateAvailability(

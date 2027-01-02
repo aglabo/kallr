@@ -74,11 +74,12 @@ _nonTextValueCases = [
   (
     '02',
     'NULL in an existing nullable settings table',
-    // The table exists before open, so CREATE TABLE IF NOT EXISTS keeps this
-    // nullable `value` column. user_version 1 marks it as this code's own
-    // database (version 0 with tables is rejected).
+    // user_version 1 with all three tables: open runs no DDL, so this nullable
+    // `value` column stays. The other two tables only need to exist.
     [
       'PRAGMA user_version = 1',
+      'CREATE TABLE notifications (id INTEGER PRIMARY KEY)',
+      'CREATE TABLE replacement_queue (id INTEGER PRIMARY KEY)',
       'CREATE TABLE settings (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, value TEXT)',
       'CREATE UNIQUE INDEX settings_key ON settings(key)',
       "INSERT INTO settings (key, value) VALUES ('machine_id', NULL)",

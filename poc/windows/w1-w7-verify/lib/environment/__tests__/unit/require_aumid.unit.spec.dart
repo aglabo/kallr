@@ -64,6 +64,12 @@ const _empty = [
   ('03', '', '全角空白だけ', '\u3000'),
 ];
 
+/// An AUMID of the longest accepted length.
+final _atLimit = 'a' * 128;
+
+/// An AUMID one character over the longest accepted length.
+final _overLimit = 'a' * 129;
+
 // # functions
 
 /// [value] with its control characters escaped, so a test name stays one line.
@@ -99,6 +105,75 @@ void main() {
               },
             );
           }
+        });
+      });
+
+      group('Given: 長さが上限の 128 文字の AUMID', () {
+        group('When: requireAumid を呼ぶ', () {
+          group('Then: [N-030-01] - そのまま返す', () {
+            test('[Normal] T-WDV-RAU-05: 128 文字をそのまま返す', () {
+              expect(requireAumid(_atLimit), _atLimit);
+            });
+          });
+        });
+      });
+
+      group('Given: 上限を超える 129 文字の AUMID', () {
+        group('When: requireAumid を呼ぶ', () {
+          group('Then: [N-030-01] - UsageException を投げる', () {
+            test('[Error] T-WDV-RAU-06: 129 文字を拒否する', () {
+              expect(
+                () => requireAumid(_overLimit),
+                throwsUsage('AUMID must be at most 128 characters: 129'),
+              );
+            });
+          });
+        });
+      });
+
+      group('Given: 前後に空白がある 128 文字の AUMID', () {
+        group('When: requireAumid を呼ぶ', () {
+          group('Then: [N-030-01] - 空白を除いた長さで判定する', () {
+            test('[Edge] T-WDV-RAU-07: 空白を削除した 128 文字を返す', () {
+              expect(requireAumid(' $_atLimit '), _atLimit);
+            });
+          });
+        });
+      });
+
+      group('Given: 前後に空白がある 129 文字の AUMID', () {
+        group('When: requireAumid を呼ぶ', () {
+          group('Then: [N-030-01] - 空白を除いた長さを報告する', () {
+            test('[Edge] T-WDV-RAU-08: 空白を除いた長さ 129 を付けて拒否する', () {
+              expect(
+                () => requireAumid(' $_overLimit '),
+                throwsUsage('AUMID must be at most 128 characters: 129'),
+              );
+            });
+          });
+        });
+      });
+
+      group('Given: 上限を超え、使えない文字も含む AUMID', () {
+        group('When: requireAumid を呼ぶ', () {
+          group('Then: [N-030-01] - 文字の検査を長さより先に行う', () {
+            test('[Edge] T-WDV-RAU-09: 使えない文字として拒否する', () {
+              expect(
+                () => requireAumid('$_atLimit!'),
+                throwsDisallowedAumid('$_atLimit!'),
+              );
+            });
+          });
+        });
+      });
+
+      group('Given: 128 文字を超える空白だけの AUMID', () {
+        group('When: requireAumid を呼ぶ', () {
+          group('Then: [N-030-01] - 長さではなく空として扱う', () {
+            test('[Edge] T-WDV-RAU-10: 空として拒否する', () {
+              expect(() => requireAumid(' ' * 129), throwsEmptyAumid);
+            });
+          });
         });
       });
 

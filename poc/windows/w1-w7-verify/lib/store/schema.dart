@@ -20,8 +20,19 @@ const int _schemaVersion = 1;
 const String _userVersionSql = 'PRAGMA user_version';
 
 /// Finds any schema object, internal `sqlite_*` ones included; no row means
-/// the database file is empty (brand new, or a 0-byte file).
+/// the database holds none (e.g. a brand new or a 0-byte file).
 const String _anyObjectSql = 'SELECT 1 FROM sqlite_master LIMIT 1';
+
+/// Names the tables of the database; views and indexes are not listed.
+const String _tableNamesSql =
+    "SELECT name FROM sqlite_master WHERE type = 'table'";
+
+/// Tables a database of [_schemaVersion] holds, sorted by name.
+const List<String> _requiredTables = [
+  'notifications',
+  'replacement_queue',
+  'settings',
+];
 
 /// Integrity check that only reads; a healthy database yields one row `ok`.
 const String _quickCheckSql = 'PRAGMA quick_check';
@@ -57,20 +68,34 @@ const String _schemaDdl = '''
   CREATE UNIQUE INDEX IF NOT EXISTS settings_key ON settings (key);
 ''';
 
-/// Opens (creating if needed) the database at [path] and ensures the schema.
+/// Opens (creating if needed) the database at [path].
+///
+/// The schema is created, and `user_version` written, only in an empty file:
+/// no file, a 0-byte file, or `user_version` 0 with no schema object. A
+/// `user_version` 1 file is opened without any DDL and must already hold every
+/// table of the schema ([_requireSchemaTables]); columns and indexes are not
+/// inspected.
+///
+/// An empty or whitespace-only [path] throws a [StorageException] before
+/// anything is opened or created (SQLite would open '' as a temporary
+/// database).
 ///
 /// Missing parent directories of [path] are created first (SCH-R-029); a failure
 /// to create them is thrown as a [StorageException]
 /// ([_createParentDirectories]).
 ///
-/// Before any write, `PRAGMA quick_check` and the version gate
-/// ([_requireKnownVersion]) run, so a corrupt file, a file with an undefined
-/// `user_version`, and another application's database (tables but version 0)
-/// are never modified or recreated (SCH-R-027). A [SqliteException] while opening or
-/// initializing (e.g. the file is not an SQLite database) and a failed check
-/// close the [Database] and are thrown as a [StorageException]; any other
-/// exception also closes it and is rethrown unchanged.
+/// Before any write, `PRAGMA quick_check`, the version gate
+/// ([_requireKnownVersion]) and the table check run, so a corrupt file, a file
+/// with an undefined `user_version`, another application's database (tables but
+/// version 0), and a version 1 file missing tables are never modified or
+/// recreated (SCH-R-027). A [SqliteException] while opening or initializing
+/// (e.g. the file is not an SQLite database) and a failed check close the
+/// [Database] and are thrown as a [StorageException]; any other exception also
+/// closes it and is rethrown unchanged.
 Database openDatabase(String path) {
+  if (path.trim().isEmpty) {
+    throw StorageException('The database path is empty or blank: "$path"');
+  }
   Database? db;
   try {
     _createParentDirectories(path);
@@ -79,13 +104,19 @@ Database openDatabase(String path) {
     // Per connection, and a no-op inside a transaction: set it before any DDL.
     opened.execute('PRAGMA foreign_keys = ON');
     _requireIntact(opened, path);
-    // No object in sqlite_master: brand new, or a 0-byte file (see _anyObjectSql).
+    // No object in sqlite_master (see _anyObjectSql).
     final bool isEmpty = opened.select(_anyObjectSql).isEmpty;
-    _requireKnownVersion(opened, path, isEmpty: isEmpty);
-    runInTransaction(opened, () {
-      opened.execute(_schemaDdl);
-      if (isEmpty) opened.execute('PRAGMA user_version = $_schemaVersion');
-    });
+    final int version = _requireKnownVersion(opened, path, isEmpty: isEmpty);
+    // The gate returns version 0 only for an empty file, the one state that
+    // gets the DDL.
+    if (version == _schemaVersion) {
+      _requireSchemaTables(opened, path);
+    } else {
+      runInTransaction(opened, () {
+        opened.execute(_schemaDdl);
+        opened.execute('PRAGMA user_version = $_schemaVersion');
+      });
+    }
     return opened;
   } on SqliteException catch (e) {
     db?.close();
@@ -121,15 +152,34 @@ void _createParentDirectories(String path) {
 /// else is reserved and is not read until it is defined. Version 0 with any
 /// object is another application's database and is rejected too.
 /// - [isEmpty]: whether `sqlite_master` of [db] holds no object.
-void _requireKnownVersion(Database db, String path, {required bool isEmpty}) {
+///
+/// Returns the accepted version.
+int _requireKnownVersion(Database db, String path, {required bool isEmpty}) {
   final int version = db.select(_userVersionSql).single.values.first as int;
-  if (version == _schemaVersion || (version == 0 && isEmpty)) return;
+  if (version == _schemaVersion || (version == 0 && isEmpty)) return version;
   throw StorageException(
     version == 0
         ? 'The database at "$path" has tables but no known schema version '
               '(user_version 0); it is not created by this code.'
         : 'The database at "$path" has undefined schema version $version '
               '(this code defines versions 0 and $_schemaVersion).',
+  );
+}
+
+/// Throws a [StorageException] naming the missing tables unless [db] has every
+/// table of [_requiredTables]. Reads only.
+void _requireSchemaTables(Database db, String path) {
+  final Set<Object?> existing = db
+      .select(_tableNamesSql)
+      .map((Row r) => r.values.first)
+      .toSet();
+  final List<String> missing = _requiredTables
+      .where((String name) => !existing.contains(name))
+      .toList();
+  if (missing.isEmpty) return;
+  throw StorageException(
+    'The database at "$path" has schema version $_schemaVersion but is '
+    'missing tables: ${missing.join(', ')}',
   );
 }
 

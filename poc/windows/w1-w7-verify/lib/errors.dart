@@ -26,7 +26,8 @@ class DuplicateTagException implements Exception {
 }
 
 /// Thrown when an argument is invalid: a bad argument, an uninterpretable
-/// `--at` string, or an AUMID that is empty or has a disallowed character.
+/// `--at` string, or an AUMID that is empty, has a disallowed character or is
+/// longer than 128 characters.
 class UsageException implements Exception {
   /// Creates the exception with the usage error [message].
   const UsageException(this.message);

@@ -53,8 +53,12 @@ _initialStateCases = [
   (
     '03',
     'Edge',
-    'スキーマオブジェクトが無く user_version が 1 のファイル',
-    (String path) => rawExecute(path, 'PRAGMA user_version = 1'),
+    '0 バイトでなく、スキーマオブジェクトが無い user_version 0 のファイル',
+    (String path) {
+      rawExecute(path, 'CREATE TABLE dropped (id INTEGER PRIMARY KEY)');
+      rawExecute(path, 'DROP TABLE dropped');
+      expect(File(path).lengthSync(), greaterThan(0));
+    },
   ),
 ];
 
@@ -148,15 +152,25 @@ void _createVersionedDb(String path, int version, String? table) {
   rawExecute(path, 'PRAGMA user_version = $version');
 }
 
-/// Creates a DB at [path] that makes the DDL of [openDatabase] fail part way.
+/// Returns the DDL of a table [name] that has only an `id` column.
+String _idTableSql(String name) =>
+    'CREATE TABLE $name (id INTEGER PRIMARY KEY)';
+
+/// Creates a DB at [path] with `user_version` 1 and runs [statements] on it.
 ///
-/// Precondition: [path] does not exist yet. `user_version` is 1, so the DDL is
-/// reached (version 0 with tables is rejected earlier); the only table,
-/// `settings`, has no `key` column, so creating its index fails.
-void _createConflictingSettingsDb(String path) {
-  rawExecute(path, 'PRAGMA user_version = 1');
-  rawExecute(path, 'CREATE TABLE settings (x TEXT)');
+/// Precondition: [path] does not exist yet.
+void _createVersionOneDb(String path, List<String> statements) {
+  for (final String sql in ['PRAGMA user_version = 1', ...statements]) {
+    rawExecute(path, sql);
+  }
 }
+
+/// Creates a `user_version` 1 DB at [path] whose only table is `settings`,
+/// with a column unrelated to the schema.
+///
+/// Precondition: [path] does not exist yet.
+void _createSettingsOnlyDb(String path) =>
+    _createVersionOneDb(path, ['CREATE TABLE settings (x TEXT)']);
 
 /// Reads the sorted names of the tables in [path] (internal `sqlite_*` tables
 /// excluded). No connection from [openDatabase] on it may be open.
@@ -170,6 +184,23 @@ List<String> _readTableNames(String path) => rawSelect(
 /// both [path] and [text].
 Matcher _throwsOpenFailure(String path, String text) =>
     throwsA(isStorageException(allOf(contains(path), contains(text))));
+
+/// Matches a function that throws the [StorageException] of a blank path.
+final Matcher _throwsBlankPath = throwsA(
+  isStorageException(contains('path is empty or blank')),
+);
+
+/// Expects [openDatabase] on [path] to throw a [StorageException] containing
+/// [path] and [text], and to leave the bytes of the file unchanged.
+///
+/// Precondition: [path] is an existing file that no connection holds open.
+void _expectRejectedUnchanged(String path, String text) {
+  final Uint8List before = File(path).readAsBytesSync();
+
+  expect(() => openDatabase(path), _throwsOpenFailure(path, text));
+
+  expect(File(path).readAsBytesSync(), before);
+}
 
 /// Runs [body] with a DB path whose parent is an existing regular file.
 ///
@@ -373,31 +404,126 @@ void main() {
       });
     });
 
-    group('Given: settings テーブルに key 列が無い DB ファイル', () {
-      group('When: 異常系 (スキーマの作成中に失敗する)', () {
-        test('[Error] T-WDV-SCH-09: "no such column" を示す StorageException を投げ、ハンドルを解放する', () async {
-          await withDbPath((String path) async {
-            _createConflictingSettingsDb(path);
+    group('Given: 版 1 で 3 テーブルが揃っていない DB ファイル', () {
+      group('When: 異常系 (openDatabase する)', () {
+        group('Then: [N-031-01] - 何も書かずに拒否する', () {
+          test('[Error] T-WDV-SCH-14: settings だけが無ければ、パスと "missing tables: settings" を示す '
+              'StorageException になり、バイト列を変えず -journal / -wal / -shm も残さずハンドルを解放する', () async {
+            await withDbPath((String path) async {
+              _createVersionOneDb(path, [
+                _idTableSql('notifications'),
+                _idTableSql('replacement_queue'),
+              ]);
 
-            expect(
-              () => openDatabase(path),
-              _throwsOpenFailure(path, 'no such column'),
-            );
+              _expectRejectedUnchanged(path, 'missing tables: settings');
 
-            // A leaked handle keeps the file locked on Windows. This assertion
-            // can only fail on Windows (POSIX allows deleting open files).
-            expect(() => File(path).deleteSync(), returnsNormally);
+              expect(_siblingNames(path), ['mappings.sqlite3']);
+              // A leaked handle keeps the file locked on Windows. This assertion
+              // can only fail on Windows (POSIX allows deleting open files).
+              expect(() => File(path).deleteSync(), returnsNormally);
+            });
+          });
+
+          test('[Error] T-WDV-SCH-09: settings だけがあれば、パスと残り 2 テーブルの不足を示す StorageException を投げ、ハンドルを解放する', () async {
+            await withDbPath((String path) async {
+              _createSettingsOnlyDb(path);
+
+              expect(
+                () => openDatabase(path),
+                _throwsOpenFailure(
+                  path,
+                  'missing tables: notifications, replacement_queue',
+                ),
+              );
+
+              // A leaked handle keeps the file locked on Windows. This assertion
+              // can only fail on Windows (POSIX allows deleting open files).
+              expect(() => File(path).deleteSync(), returnsNormally);
+            });
+          });
+
+          test(
+            '[Error] T-WDV-SCH-10: 拒否した後も settings テーブルと user_version 1 だけが残る',
+            () async {
+              await withDbPath((String path) async {
+                _createSettingsOnlyDb(path);
+
+                expect(
+                  () => openDatabase(path),
+                  throwsA(isA<StorageException>()),
+                );
+
+                expect(_readTableNames(path), ['settings']);
+                expect(readUserVersion(path), 1);
+              });
+            },
+          );
+
+          test('[Edge] T-WDV-SCH-15: スキーマオブジェクトが無ければ、パスと 3 テーブルの不足を示す StorageException を投げ、バイト列を変えない', () async {
+            await withDbPath((String path) async {
+              _createVersionOneDb(path, []);
+
+              _expectRejectedUnchanged(
+                path,
+                'missing tables: ${_schemaTables.join(', ')}',
+              );
+            });
+          });
+
+          test('[Edge] T-WDV-SCH-16: settings がビューならテーブルと数えず、"missing tables: settings" を示す StorageException を投げ、バイト列を変えない', () async {
+            await withDbPath((String path) async {
+              _createVersionOneDb(path, [
+                _idTableSql('notifications'),
+                _idTableSql('replacement_queue'),
+                'CREATE VIEW settings AS SELECT 1 AS id',
+              ]);
+
+              _expectRejectedUnchanged(path, 'missing tables: settings');
+            });
           });
         });
+      });
+    });
 
-        test('[Error] T-WDV-SCH-10: 失敗した DDL は巻き戻り、settings テーブルと user_version 1 だけが残る', () async {
-          await withDbPath((String path) async {
-            _createConflictingSettingsDb(path);
+    group('Given: 版 1 で 3 テーブルが揃う DB ファイル', () {
+      group('When: 正常系 (openDatabase する)', () {
+        group('Then: [N-031-01] - DDL を実行せずに開く', () {
+          test(
+            '[Normal] T-WDV-SCH-17: 列が id だけで索引が無くても例外を投げず、バイト列を変えない',
+            () async {
+              await withDbPath((String path) async {
+                _createVersionOneDb(
+                  path,
+                  _schemaTables.map(_idTableSql).toList(),
+                );
+                final Uint8List before = File(path).readAsBytesSync();
 
-            expect(() => openDatabase(path), throwsA(isA<StorageException>()));
+                expect(() => openDatabase(path).close(), returnsNormally);
 
-            expect(_readTableNames(path), ['settings']);
-            expect(readUserVersion(path), 1);
+                expect(File(path).readAsBytesSync(), before);
+              });
+            },
+          );
+        });
+      });
+    });
+
+    group('Given: 空か空白だけの DB パス', () {
+      group('When: 異常系 (openDatabase する)', () {
+        group('Then: [N-031-02] - 何も開かず作らずに拒否する', () {
+          test('[Error] T-WDV-SCH-18: 空文字なら "path is empty or blank" を示す StorageException を投げる', () {
+            expect(() => openDatabase(''), _throwsBlankPath);
+          });
+
+          test('[Edge] T-WDV-SCH-19: 空白・タブ・改行だけなら "path is empty or blank" を示す StorageException を投げ、その名前の項目を作らない', () {
+            const String path = ' \t\n ';
+
+            expect(() => openDatabase(path), _throwsBlankPath);
+
+            expect(
+              FileSystemEntity.typeSync(path),
+              FileSystemEntityType.notFound,
+            );
           });
         });
       });

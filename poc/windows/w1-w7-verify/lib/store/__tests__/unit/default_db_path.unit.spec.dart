@@ -43,6 +43,13 @@ const List<(String, String, String, String, String)> _acceptedCases = [
     r'C:\Users\山田 太郎\AppData\Local',
     r'C:\Users\山田 太郎\AppData\Local/kallr/w1-w7-verify/mappings.sqlite3',
   ),
+  (
+    '04',
+    'Edge',
+    '前後の空白は取り除かずに連結する',
+    r'  C:\Local  ',
+    r'  C:\Local  /kallr/w1-w7-verify/mappings.sqlite3',
+  ),
 ];
 
 /// Environments without a usable LOCALAPPDATA: (ID branch, title, environment).
@@ -51,6 +58,7 @@ const List<(String, String, Map<String, String>)> _rejectedCases = [
   ('02', 'LOCALAPPDATA が空文字列', {'LOCALAPPDATA': ''}),
   ('03', 'APPDATA だけがある', {'APPDATA': r'C:\Users\tester\AppData\Roaming'}),
   ('04', 'USERPROFILE だけがある', {'USERPROFILE': r'C:\Users\tester'}),
+  ('05', 'LOCALAPPDATA が空白だけ', {'LOCALAPPDATA': '   '}),
 ];
 
 // test body
@@ -64,38 +72,42 @@ void main() {
   group('T-WDV-DDP: defaultDbPath', () {
     group('Given: LOCALAPPDATA がある環境', () {
       group('When: 正常系 (defaultDbPath を呼ぶ)', () {
-        for (final (branch, category, title, value, expected)
-            in _acceptedCases) {
-          test(
-            '[$category] T-WDV-DDP-01-$branch: $title ("$value" -> "$expected")',
-            () {
-              expect(defaultDbPath({'LOCALAPPDATA': value}), expected);
-            },
-          );
-        }
+        group('Then: [N-032-01] - 値を加工せず連結したパスを返す', () {
+          for (final (branch, category, title, value, expected)
+              in _acceptedCases) {
+            test(
+              '[$category] T-WDV-DDP-01-$branch: $title ("$value" -> "$expected")',
+              () {
+                expect(defaultDbPath({'LOCALAPPDATA': value}), expected);
+              },
+            );
+          }
+        });
       });
     });
 
-    /// LOCALAPPDATA is absent or empty: fail first, no fallback path.
+    /// LOCALAPPDATA is absent or blank: fail first, no fallback path.
     group('Given: LOCALAPPDATA が使えない環境', () {
       group('When: 異常系 (defaultDbPath を呼ぶ)', () {
-        for (final (branch, title, environment) in _rejectedCases) {
-          test(
-            '[Error] T-WDV-DDP-02-$branch: $title -> LOCALAPPDATA を示す StorageException を投げる',
-            () {
-              expect(
-                () => defaultDbPath(environment),
-                throwsA(
-                  isA<StorageException>().having(
-                    (StorageException e) => e.message,
-                    'message',
-                    'LOCALAPPDATA is not set or empty; cannot resolve the default DB path',
+        group('Then: [N-032-01] - StorageException を投げる', () {
+          for (final (branch, title, environment) in _rejectedCases) {
+            test(
+              '[Error] T-WDV-DDP-02-$branch: $title -> LOCALAPPDATA を示す StorageException を投げる',
+              () {
+                expect(
+                  () => defaultDbPath(environment),
+                  throwsA(
+                    isA<StorageException>().having(
+                      (StorageException e) => e.message,
+                      'message',
+                      'LOCALAPPDATA is not set or blank; cannot resolve the default DB path',
+                    ),
                   ),
-                ),
-              );
-            },
-          );
-        }
+                );
+              },
+            );
+          }
+        });
       });
     });
   });

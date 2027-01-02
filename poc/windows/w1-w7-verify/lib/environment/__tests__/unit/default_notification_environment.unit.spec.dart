@@ -291,7 +291,7 @@ void main() {
 
       group('Given: aumid の内側に空白がある', () {
         group('When: register を呼ぶ', () {
-          group('Then: [T-01-02-01] - 拒否して registry に触れない', () {
+          group('Then: [T-13-14] - 拒否して registry に触れない', () {
             test('[Edge] T-WDV-NEV-13: 前後の空白を削除しても残る内側の空白を拒否する', () {
               _expectRejectedUntouched(
                 'app x',
@@ -302,7 +302,7 @@ void main() {
         });
 
         group('When: unregister を呼ぶ', () {
-          group('Then: [T-02-02-01] - 拒否して registry に触れない', () {
+          group('Then: [T-13-14] - 拒否して registry に触れない', () {
             test('[Edge] T-WDV-NEV-24: 前後の空白を削除しても残る内側の空白を拒否する', () {
               _expectRejectedUntouched(
                 'app x',
@@ -313,7 +313,7 @@ void main() {
         });
 
         group('When: isRegistered を呼ぶ', () {
-          group('Then: [T-03-02-01] - 拒否して registry に触れない', () {
+          group('Then: [T-13-14] - 拒否して registry に触れない', () {
             test('[Edge] T-WDV-NEV-27: 前後の空白を削除しても残る内側の空白を拒否する', () {
               _expectRejectedUntouched(
                 'app x',
@@ -326,7 +326,7 @@ void main() {
 
       group('Given: aumid に使えない文字がある', () {
         group('When: register を呼ぶ', () {
-          group('Then: [T-01-01-01] - 拒否して registry に触れない', () {
+          group('Then: [T-13-11] - 拒否して registry に触れない', () {
             test('[Error] T-WDV-NEV-20: ASCII 以外の文字を拒否する', () {
               _expectRejectedUntouched(
                 'app.あ',
@@ -344,7 +344,7 @@ void main() {
         });
 
         group('When: unregister を呼ぶ', () {
-          group('Then: [T-02-01-01] - 拒否して registry に触れない', () {
+          group('Then: [T-13-12] - 拒否して registry に触れない', () {
             test('[Error] T-WDV-NEV-22: ASCII 以外の文字を拒否する', () {
               _expectRejectedUntouched(
                 'app.あ',
@@ -362,7 +362,7 @@ void main() {
         });
 
         group('When: isRegistered を呼ぶ', () {
-          group('Then: [T-03-01-01] - 拒否して registry に触れない', () {
+          group('Then: [T-13-13] - 拒否して registry に触れない', () {
             test('[Error] T-WDV-NEV-25: ASCII 以外の文字を拒否する', () {
               _expectRejectedUntouched(
                 'app.あ',
@@ -382,7 +382,7 @@ void main() {
 
       group('Given: 使える文字だけの aumid と非 ASCII の displayName', () {
         group('When: register を呼ぶ', () {
-          group('Then: [T-01-01] - displayName を変えずに書き込む', () {
+          group('Then: [T-13-15] - displayName を変えずに書き込む', () {
             test('[Edge] T-WDV-NEV-28: 日本語と絵文字の displayName をそのまま書き込む', () {
               const aumid = 'Kallr.PoC_w1-w7';
               const displayName = 'Kallr 通知テスト 🔔';

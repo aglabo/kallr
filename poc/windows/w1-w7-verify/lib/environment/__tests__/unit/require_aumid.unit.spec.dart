@@ -33,7 +33,7 @@ void main() {
     group('T-WDV-RAU: requireAumid', () {
       group('Given: 使える文字だけの AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-01-01-01] - そのまま返す', () {
+          group('Then: [T-24-02] - そのまま返す', () {
             test('[Normal] T-WDV-RAU-01: ドット区切りの AUMID をそのまま返す', () {
               expect(requireAumid('com.kallr.app'), 'com.kallr.app');
             });
@@ -43,7 +43,7 @@ void main() {
 
       group('Given: 使える文字の範囲の端と記号を並べた AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-01-02-01] - そのまま返す', () {
+          group('Then: [T-24-04] - そのまま返す', () {
             test('[Edge] T-WDV-RAU-02: AZaz09_.- をそのまま返す', () {
               expect(requireAumid('AZaz09_.-'), 'AZaz09_.-');
             });
@@ -53,7 +53,7 @@ void main() {
 
       group('Given: 1 文字の AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-01-02-02] - そのまま返す', () {
+          group('Then: [T-24-05] - そのまま返す', () {
             test('[Edge] T-WDV-RAU-03: 1 文字の AUMID をそのまま返す', () {
               expect(requireAumid('a'), 'a');
             });
@@ -63,7 +63,7 @@ void main() {
 
       group('Given: 前後に空白がある AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-01-02-03] - 空白を削除した値を返す', () {
+          group('Then: [T-24-06] - 空白を削除した値を返す', () {
             test('[Edge] T-WDV-RAU-04: 前後の空白を削除した AUMID を返す', () {
               expect(requireAumid(' com.kallr.app '), 'com.kallr.app');
             });
@@ -73,7 +73,7 @@ void main() {
 
       group('Given: 使えない文字を含む AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-01-01-01] - UsageException を投げる', () {
+          group('Then: [T-24-01] - UsageException を投げる', () {
             test('[Error] T-WDV-RAU-05: ASCII 以外の文字を拒否する', () {
               expect(() => requireAumid('かるる.通知'), _throwsUsageException);
             });
@@ -94,7 +94,7 @@ void main() {
 
       group('Given: 空文字の AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-01-01-01] - 空として拒否する', () {
+          group('Then: [T-24-03] - 空として拒否する', () {
             test('[Error] T-WDV-RAU-08: 空文字を拒否する', () {
               expect(() => requireAumid(''), _throwsEmptyAumid);
             });
@@ -104,7 +104,7 @@ void main() {
 
       group('Given: 空白だけの AUMID', () {
         group('When: requireAumid を呼ぶ', () {
-          group('Then: [T-01-02-01] - 空として拒否する', () {
+          group('Then: [T-24-07] - 空として拒否する', () {
             test('[Edge] T-WDV-RAU-09: 空白だけの文字列を拒否する', () {
               expect(() => requireAumid('   '), _throwsEmptyAumid);
             });

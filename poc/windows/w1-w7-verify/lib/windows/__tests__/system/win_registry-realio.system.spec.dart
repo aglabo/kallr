@@ -22,10 +22,29 @@ import '../registry_helpers.dart';
 
 // internal helpers
 
-/// Matches a registry call refused by the ACL (ERROR_ACCESS_DENIED).
-final _throwsAccessDenied = throwsA(
-  isA<RegistryException>().having((e) => e.win32Code, 'win32Code', 5),
+/// Matches [api] refused by the ACL or the OS (ERROR_ACCESS_DENIED).
+Matcher _throwsAccessDenied(String api) => throwsA(
+  isA<RegistryException>()
+      .having((e) => e.message, 'message', '$api failed')
+      .having((e) => e.win32Code, 'win32Code', 5),
 );
+
+/// One read operation on a registration, with its ID branch and name.
+typedef _ReadCase = ({
+  String branch,
+  String name,
+  Object? Function(WinRegistry registry, String aumid) read,
+});
+
+/// Operations that open the key to read it.
+final List<_ReadCase> _readCases = [
+  (branch: '01', name: 'exists', read: (r, aumid) => r.exists(aumid)),
+  (
+    branch: '02',
+    name: 'readDisplayName',
+    read: (r, aumid) => r.readDisplayName(aumid),
+  ),
+];
 
 void main() {
   setUpAll(sweepStaleTestKeys);
@@ -54,7 +73,7 @@ void main() {
 
         group('When: delete を呼ぶ', () {
           group('Then: [N-003-04] - 何もしない', () {
-            test('[Edge] T-WDV-WRG-04: 例外を投げず false を返す', () {
+            test('[Edge] T-WDV-WRG-02: 例外を投げず false を返す', () {
               final aumid = newTestAumid('delete-missing');
 
               expect(registry.delete(aumid), isFalse);
@@ -64,7 +83,7 @@ void main() {
 
         group('When: 存在と DisplayName を問い合わせる', () {
           group('Then: [N-003-09] - 未登録を報告する', () {
-            test('[Normal] T-WDV-WRG-10: exists は false、readDisplayName は null を返す', () {
+            test('[Normal] T-WDV-WRG-03: exists は false、readDisplayName は null を返す', () {
               final aumid = newTestAumid('missing');
 
               expect(registry.exists(aumid), isFalse);
@@ -77,7 +96,7 @@ void main() {
       group('Given: 登録済みのテスト用 AUMID', () {
         group('When: write を呼ぶ', () {
           group('Then: [N-003-02] - DisplayName を上書きする', () {
-            test('[Normal] T-WDV-WRG-02: 後から書いた DisplayName を返す', () {
+            test('[Normal] T-WDV-WRG-04: 後から書いた DisplayName を返す', () {
               final aumid = newTestAumid('overwrite');
               registry.write(aumid, 'kallr before');
 
@@ -91,7 +110,7 @@ void main() {
 
         group('When: delete を呼ぶ', () {
           group('Then: [N-003-03] - 登録を削除する', () {
-            test('[Normal] T-WDV-WRG-03: true を返し、キーがなくなる', () {
+            test('[Normal] T-WDV-WRG-05: true を返し、キーがなくなる', () {
               final aumid = newTestAumid('delete');
               registry.write(aumid, 'Kallr Test');
 
@@ -108,20 +127,17 @@ void main() {
       group('Given: SetValue を拒否した登録済みのテスト用 AUMID', () {
         group('When: write を呼ぶ', () {
           group('Then: [N-003-05] - 失敗して値を変えない', () {
-            test(
-              '[Error] T-WDV-WRG-05: win32Code 5 の RegistryException を投げる',
-              () {
-                final aumid = newTestAumid('deny-set');
-                registry.write(aumid, 'Before');
-                denyOnTestKey(aumid, 'SetValue');
+            test('[Error] T-WDV-WRG-06: RegCreateKeyExW の RegistryException (win32Code 5) を投げる', () {
+              final aumid = newTestAumid('deny-set');
+              registry.write(aumid, 'Before');
+              denyOnTestKey(aumid, 'SetValue');
 
-                expect(
-                  () => registry.write(aumid, 'After'),
-                  _throwsAccessDenied,
-                );
-                expect(registry.readDisplayName(aumid), 'Before');
-              },
-            );
+              expect(
+                () => registry.write(aumid, 'After'),
+                _throwsAccessDenied('RegCreateKeyExW'),
+              );
+              expect(registry.readDisplayName(aumid), 'Before');
+            });
           });
         });
       });
@@ -135,28 +151,17 @@ void main() {
           denyOnTestKey(aumid, 'QueryValues');
         });
 
-        group('When: exists を呼ぶ', () {
+        group('When: 登録を読み取る操作を呼ぶ', () {
           group('Then: [N-003-06] - 失敗する', () {
-            test(
-              '[Error] T-WDV-WRG-06: win32Code 5 の RegistryException を投げる',
-              () {
-                expect(() => registry.exists(aumid), _throwsAccessDenied);
-              },
-            );
-          });
-        });
-
-        group('When: readDisplayName を呼ぶ', () {
-          group('Then: [N-003-06] - 失敗する', () {
-            test(
-              '[Error] T-WDV-WRG-07: win32Code 5 の RegistryException を投げる',
-              () {
+            for (final c in _readCases) {
+              test('[Error] T-WDV-WRG-07-${c.branch}: ${c.name} は '
+                  'RegOpenKeyExW の RegistryException (win32Code 5) を投げる', () {
                 expect(
-                  () => registry.readDisplayName(aumid),
-                  _throwsAccessDenied,
+                  () => c.read(registry, aumid),
+                  _throwsAccessDenied('RegOpenKeyExW'),
                 );
-              },
-            );
+              });
+            }
           });
         });
       });
@@ -164,17 +169,35 @@ void main() {
       group('Given: Delete を拒否した登録済みのテスト用 AUMID', () {
         group('When: delete を呼ぶ', () {
           group('Then: [N-003-07] - 失敗してキーを残す', () {
-            test(
-              '[Error] T-WDV-WRG-08: win32Code 5 の RegistryException を投げる',
-              () {
-                final aumid = newTestAumid('deny-delete');
-                registry.write(aumid, 'kallr test app');
-                denyOnTestKey(aumid, 'Delete');
+            test('[Error] T-WDV-WRG-08: RegDeleteKeyW の RegistryException (win32Code 5) を投げる', () {
+              final aumid = newTestAumid('deny-delete');
+              registry.write(aumid, 'kallr test app');
+              denyOnTestKey(aumid, 'Delete');
 
-                expect(() => registry.delete(aumid), _throwsAccessDenied);
-                expect(registry.exists(aumid), isTrue);
-              },
-            );
+              expect(
+                () => registry.delete(aumid),
+                _throwsAccessDenied('RegDeleteKeyW'),
+              );
+              expect(registry.exists(aumid), isTrue);
+            });
+          });
+        });
+      });
+
+      group('Given: サブキーを持つ登録済みのテスト用 AUMID', () {
+        group('When: delete を呼ぶ', () {
+          group('Then: 失敗してキーを残す', () {
+            test('[Error] T-WDV-WRG-09: RegDeleteKeyW の RegistryException (win32Code 5) を投げる', () {
+              final aumid = newTestAumid('subkey');
+              registry.write(aumid, 'kallr test app');
+              createTestSubKey(aumid);
+
+              expect(
+                () => registry.delete(aumid),
+                _throwsAccessDenied('RegDeleteKeyW'),
+              );
+              expect(registry.exists(aumid), isTrue);
+            });
           });
         });
       });
@@ -183,10 +206,28 @@ void main() {
         group('When: 存在と DisplayName を問い合わせる', () {
           group('Then: [N-003-10] - 空の名前で登録済みと報告する', () {
             test(
-              '[Edge] T-WDV-WRG-11: exists は true、readDisplayName は空文字を返す',
+              '[Edge] T-WDV-WRG-10: exists は true、readDisplayName は空文字を返す',
               () {
                 final aumid = newTestAumid('no-name');
                 createEmptyTestKey(aumid);
+
+                expect(registry.exists(aumid), isTrue);
+                expect(registry.readDisplayName(aumid), '');
+              },
+            );
+          });
+        });
+      });
+
+      group('Given: 空の DisplayName', () {
+        group('When: write して読み戻す', () {
+          group('Then: 空文字の名前で登録する', () {
+            test(
+              '[Edge] T-WDV-WRG-11: exists は true、readDisplayName は空文字を返す',
+              () {
+                final aumid = newTestAumid('empty-name');
+
+                registry.write(aumid, '');
 
                 expect(registry.exists(aumid), isTrue);
                 expect(registry.readDisplayName(aumid), '');

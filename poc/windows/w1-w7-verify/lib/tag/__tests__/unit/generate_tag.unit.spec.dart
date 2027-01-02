@@ -50,6 +50,15 @@ String _gen({
   random: random,
 );
 
+/// Matches a call that throws an [ArgumentError] whose `name` is [name]; used by all error tables.
+///
+/// Precondition: the actual value is a zero-argument closure.
+/// - [name]: the rejected argument name expected in `ArgumentError.name`.
+///
+/// Returns the matcher.
+Matcher _throwsArgumentErrorNamed(String name) =>
+    throwsA(isA<ArgumentError>().having((e) => e.name, 'name', name));
+
 /// Datetime-part cases: (ID branch, title, local input, expected 14-digit part).
 final List<(String, String, DateTime, String)> _datetimePartCases = [
   (
@@ -130,6 +139,14 @@ final List<(String, String, DateTime, String, String, String)> _validTagCases =
         _random,
         '20261122090503-ffffffff-0123456789abcdef',
       ),
+      (
+        '07',
+        '乱数 0000000000000000 は有効な値として受け入れる',
+        DateTime(2026, 11, 22, 9, 5, 3),
+        _machineId,
+        '0000000000000000',
+        '20261122090503-a1b2c3d4-0000000000000000',
+      ),
     ];
 
 /// Out-of-range year cases: (ID branch, title, input whose year is outside 0..9999).
@@ -163,100 +180,124 @@ final List<(String, String, String)> _invalidRandomCases = [
   ('06', '乱数に `/` (`0` の直前の文字) があれば ArgumentError を投げる', '0123456789abcde/'),
   ('07', '乱数に `:` (`9` の直後の文字) があれば ArgumentError を投げる', '0123456789abcde:'),
   ('08', '乱数にバッククォート (`a` の直前の文字) があれば ArgumentError を投げる', '0123456789abcde`'),
+  ('09', '乱数が空文字なら ArgumentError を投げる', ''),
+  ('10', '乱数の末尾に空白があれば ArgumentError を投げる', '0123456789abcdef '),
 ];
 
-/// Tests for generateTag: format, length, zero padding and local-time use.
+/// Tests for generateTag: format, zero padding, local-time use and argument validation.
 void main() {
-  group('generateTag', () {
-    /// generateTag builds a 40-character Tag from valid input (normal and
-    /// boundary-value edge cases) and rejects malformed input with ArgumentError.
-    group('T-WDV-TAG: generateTag', () {
-      group('When: 正常系', () {
-        test('[Normal] T-WDV-TAG-01: 有効な 3 入力から決められた書式の Tag を返す', () {
-          expect(_gen(), '20261122090503-a1b2c3d4-0123456789abcdef');
-        });
-
-        test('[Normal] T-WDV-TAG-02: 返した Tag は 40 文字で、上限 64 文字以下である', () {
-          final tag = _gen();
-          expect(tag.length, 40);
-          expect(tag.length, lessThanOrEqualTo(64));
-        });
-
-        for (final (branch, title, input, expected) in _datetimePartCases) {
-          test('[Normal] T-WDV-TAG-03-$branch: $title ($expected)', () {
-            expect(_gen(registeredAt: input).substring(0, 14), expected);
+  /// generateTag builds a 40-character Tag from valid input (normal and
+  /// boundary-value edge cases) and rejects malformed input with ArgumentError.
+  group('T-WDV-TAG: generateTag', () {
+    group('Given: 有効な入力', () {
+      group('When: generateTag を呼ぶ', () {
+        group('Then: [N-023-01] - 決められた書式の Tag を返す', () {
+          test('[Normal] T-WDV-TAG-01: 有効な 3 入力から決められた書式の Tag を返す', () {
+            expect(_gen(), '20261122090503-a1b2c3d4-0123456789abcdef');
           });
-        }
 
-        test('[Normal] T-WDV-TAG-05: 同じ入力で 2 回呼ぶと同じ Tag を返す', () {
-          final registeredAt = DateTime(2026, 11, 22, 9, 5, 3);
-          expect(
-            _gen(registeredAt: registeredAt),
-            _gen(registeredAt: registeredAt),
-          );
-        });
-      });
-
-      group('When: エッジケース (有効な境界値)', () {
-        for (final (branch, title, registeredAt, machineId, random, expected)
-            in _validTagCases) {
-          test('[Edge] T-WDV-TAG-17-$branch: $title ($expected)', () {
-            expect(
-              _gen(
-                registeredAt: registeredAt,
-                machineId: machineId,
-                random: random,
-              ),
-              expected,
+          for (final (branch, title, input, expected) in _datetimePartCases) {
+            test(
+              '[Normal] T-WDV-TAG-02-$branch: $title ($input -> $expected)',
+              () {
+                expect(_gen(registeredAt: input).substring(0, 14), expected);
+              },
             );
-          });
-        }
-      });
-
-      // Nothing here depends on the time zone or DST: the same local time twice
-      // (as at a DST fall-back) only needs the random part to tell the Tags apart.
-      group('When: エッジケース (同じ登録時刻が重なる)', () {
-        test('[Edge] T-WDV-TAG-22: 同じ登録時刻でも乱数が違えば日時部分は等しく Tag は異なる', () {
-          final registeredAt = DateTime(2026, 11, 1, 1, 30, 0);
-          final tag1 = _gen(
-            registeredAt: registeredAt,
-            random: '0000000000000001',
-          );
-          final tag2 = _gen(
-            registeredAt: registeredAt,
-            random: '0000000000000002',
-          );
-          expect(tag1.substring(0, 14), tag2.substring(0, 14));
-          expect(tag1, isNot(tag2));
+          }
         });
       });
+    });
 
-      group('When: 異常系 (年が範囲外)', () {
-        for (final (branch, title, input) in _outOfRangeYearCases) {
-          test('[Error] T-WDV-TAG-06-$branch: $title', () {
-            expect(() => _gen(registeredAt: input), throwsArgumentError);
-          });
-        }
+    group('Given: 有効な境界値の入力', () {
+      group('When: generateTag を呼ぶ', () {
+        group('Then: [N-023-01] - 切り捨てやゼロ埋めをした Tag を返す', () {
+          for (final (branch, title, registeredAt, machineId, random, expected)
+              in _validTagCases) {
+            test('[Edge] T-WDV-TAG-03-$branch: $title '
+                '($registeredAt, $machineId, $random -> $expected)', () {
+              expect(
+                _gen(
+                  registeredAt: registeredAt,
+                  machineId: machineId,
+                  random: random,
+                ),
+                expected,
+              );
+            });
+          }
+        });
       });
+    });
 
-      group('When: 異常系 (マシン ID の書式が不正)', () {
-        for (final (branch, title, machineId) in _invalidMachineIdCases) {
-          // Escape the value so a control character (the trailing-newline case) cannot split the test name.
-          test('[Error] T-WDV-TAG-08-$branch: $title '
-              '("${_escaped(machineId)}")', () {
-            expect(() => _gen(machineId: machineId), throwsArgumentError);
+    // Nothing here depends on the time zone or DST: the same local time twice
+    // (as at a DST fall-back) only needs the random part to tell the Tags apart.
+    group('Given: 同じ登録時刻と異なる 2 つの乱数', () {
+      group('When: generateTag を 2 回呼ぶ', () {
+        group('Then: [N-023-01] - 日時部分が等しく異なる Tag を返す', () {
+          test('[Edge] T-WDV-TAG-04: 同じ登録時刻でも乱数が違えば日時部分は等しく Tag は異なる', () {
+            final registeredAt = DateTime(2026, 11, 1, 1, 30, 0);
+            final tag1 = _gen(
+              registeredAt: registeredAt,
+              random: '0000000000000001',
+            );
+            final tag2 = _gen(
+              registeredAt: registeredAt,
+              random: '0000000000000002',
+            );
+            expect(tag1.substring(0, 14), tag2.substring(0, 14));
+            expect(tag1, isNot(tag2));
           });
-        }
+        });
       });
+    });
 
-      group('When: 異常系 (乱数の書式が不正)', () {
-        for (final (branch, title, random) in _invalidRandomCases) {
-          // Escape the value so a control character (the trailing-newline case) cannot split the test name.
-          test('[Error] T-WDV-TAG-13-$branch: $title '
-              '("${_escaped(random)}")', () {
-            expect(() => _gen(random: random), throwsArgumentError);
-          });
-        }
+    group('Given: 年が 0..9999 の範囲外', () {
+      group('When: generateTag を呼ぶ', () {
+        group('Then: [N-023-01] - registeredAt の ArgumentError を投げる', () {
+          for (final (branch, title, input) in _outOfRangeYearCases) {
+            test('[Error] T-WDV-TAG-05-$branch: $title '
+                '($input -> ArgumentError registeredAt)', () {
+              expect(
+                () => _gen(registeredAt: input),
+                _throwsArgumentErrorNamed('registeredAt'),
+              );
+            });
+          }
+        });
+      });
+    });
+
+    group('Given: 書式が不正なマシン ID', () {
+      group('When: generateTag を呼ぶ', () {
+        group('Then: [N-023-01] - machineId の ArgumentError を投げる', () {
+          for (final (branch, title, machineId) in _invalidMachineIdCases) {
+            // Escape the value so a control character (the trailing-newline case) cannot split the test name.
+            test('[Error] T-WDV-TAG-06-$branch: $title '
+                '("${_escaped(machineId)}" -> ArgumentError machineId)', () {
+              expect(
+                () => _gen(machineId: machineId),
+                _throwsArgumentErrorNamed('machineId'),
+              );
+            });
+          }
+        });
+      });
+    });
+
+    group('Given: 書式が不正な乱数', () {
+      group('When: generateTag を呼ぶ', () {
+        group('Then: [N-023-01] - random の ArgumentError を投げる', () {
+          for (final (branch, title, random) in _invalidRandomCases) {
+            // Escape the value so a control character (the trailing-newline case) cannot split the test name.
+            test('[Error] T-WDV-TAG-07-$branch: $title '
+                '("${_escaped(random)}" -> ArgumentError random)', () {
+              expect(
+                () => _gen(random: random),
+                _throwsArgumentErrorNamed('random'),
+              );
+            });
+          }
+        });
       });
     });
   });

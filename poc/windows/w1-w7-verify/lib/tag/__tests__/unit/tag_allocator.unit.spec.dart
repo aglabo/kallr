@@ -86,6 +86,52 @@ class _FailingMachineId implements MachineIdProvider {
   String machineId() => throw const StorageException('cannot open SQLite');
 }
 
+/// Fake random source whose [randomHex64] always throws [StateError] and counts calls.
+class _ThrowingRandomSource implements RandomSourceProvider {
+  /// Creates a source that fails on every call.
+  _ThrowingRandomSource();
+
+  /// Number of times [randomHex64] has been called.
+  int callCount = 0;
+
+  /// Counts the call, then throws [StateError].
+  @override
+  String randomHex64() {
+    callCount++;
+    throw StateError('random source failed');
+  }
+}
+
+/// Matches an [ArgumentError] thrown by a closure whose `name` is [name].
+///
+/// Precondition: the actual value is a zero-argument closure.
+/// - [name]: the rejected argument name expected in `ArgumentError.name`.
+///
+/// Returns the matcher.
+Matcher _throwsArgumentErrorNamed(String name) =>
+    throwsA(isA<ArgumentError>().having((e) => e.name, 'name', name));
+
+/// Invalid random cases: (ID branch, title, queued randoms, existingTags, expected call count).
+final List<(String, String, List<String>, Set<String>, int)>
+_invalidRandomCases = [
+  ('01', '1 回目の乱数が不正なら再生成しない', ['xyz', _secondRandom], const {}, 1),
+  (
+    '02',
+    '重複後の 2 回目の乱数が不正ならそれ以上再生成しない',
+    [_dupRandoms.first, 'xyz', _secondRandom],
+    {for (final r in _dupRandoms) _tagFor(r)},
+    2,
+  ),
+];
+
+/// Cases where one existing Tag differs from the first Tag in a single part (TAG-R-006):
+/// (ID branch, title, the existing Tag).
+const List<(String, String, String)> _onePartDifferentCases = [
+  ('01', '乱数だけ違う', '20261122090503-a1b2c3d4-fedcba9876543210'),
+  ('02', '日時だけ違う', '20260101000000-a1b2c3d4-0123456789abcdef'),
+  ('03', 'マシン ID だけ違う', '20261122090503-ffffffff-0123456789abcdef'),
+];
+
 /// Calls allocateTag with the defaults shared by most cases.
 ///
 /// Precondition: none; [existingTags] is read-only for allocateTag, so the const default is safe
@@ -95,8 +141,8 @@ class _FailingMachineId implements MachineIdProvider {
 /// - [existingTags]: Tags already registered; defaults to empty.
 /// - [registeredAt]: registration time; defaults to [_registeredAt].
 ///
-/// Returns the allocated Tag. Cases that count machineId calls, use failing providers, or
-/// assert on the call itself (throwsA closures) call allocateTag directly.
+/// Returns the allocated Tag. Errors from allocateTag propagate, so error cases wrap the
+/// call in a closure. Cases that inspect the machine id provider call allocateTag directly.
 String _allocate({
   required RandomSourceProvider random,
   MachineIdProvider? machineId,
@@ -111,256 +157,292 @@ String _allocate({
 
 /// Tests for allocateTag.
 void main() {
-  group('allocateTag', () {
-    /// allocateTag contract: the first Tag is adopted when it is free, only the random part
-    /// is regenerated on a duplicate, retries are bounded (DuplicateTagException at the limit),
-    /// ArgumentError / StorageException from the providers propagate, and existingTags is untouched.
-    group('T-WDV-TAL: allocateTag', () {
-      group('When: 正常系', () {
-        test('[Normal] T-WDV-TAL-01: existingTags が空なら 1 回目の乱数の Tag を返す', () {
-          final tag = _allocate(random: _FakeRandomSource([_firstRandom]));
-          expect(tag, '20261122090503-a1b2c3d4-0123456789abcdef');
-        });
+  /// allocateTag contract: the first Tag is adopted when it is free, only the random part
+  /// is regenerated on a duplicate, retries are bounded (DuplicateTagException at the limit),
+  /// errors from the providers and from generateTag propagate, and existingTags is untouched.
+  group('T-WDV-TAL: allocateTag', () {
+    group('Given: existingTags が空', () {
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - 1 回目の乱数の Tag を返す', () {
+          test('[Normal] T-WDV-TAL-01: existingTags が空なら 1 回目の乱数の Tag を返す', () {
+            final tag = _allocate(random: _FakeRandomSource([_firstRandom]));
+            expect(tag, '20261122090503-a1b2c3d4-0123456789abcdef');
+          });
 
-        test('[Normal] T-WDV-TAL-02: 重複がなければ randomHex64 を 1 回だけ呼ぶ', () {
-          final random = _FakeRandomSource([_firstRandom, _secondRandom]);
-          _allocate(random: random);
-          expect(random.callCount, 1);
-        });
-      });
-
-      /// Duplicate cases: only the random part is regenerated.
-      group('When: 1 回目の Tag が重複', () {
-        final firstTag = _tagFor(_firstRandom);
-
-        test('[Normal] T-WDV-TAL-03: 1 回目の Tag が existingTags にあれば 2 回目の乱数の Tag を返す', () {
-          final tag = _allocate(
-            random: _FakeRandomSource([_firstRandom, _secondRandom]),
-            existingTags: {firstTag},
-          );
-          expect(tag, '20261122090503-a1b2c3d4-$_secondRandom');
-        });
-
-        test('[Normal] T-WDV-TAL-04: 再生成しても machineId() を呼ぶのは 1 回だけである', () {
-          final machineId = _FakeMachineId();
-          allocateTag(
-            random: _FakeRandomSource([_firstRandom, _secondRandom]),
-            machineId: machineId,
-            existingTags: {firstTag},
-            registeredAt: _registeredAt,
-          );
-          expect(machineId.callCount, 1);
-        });
-      });
-
-      /// Side-effect cases: existingTags is read-only for allocateTag.
-      group('When: existingTags を変更しない', () {
-        test('[Normal] T-WDV-TAL-05: 呼び出し後も existingTags の内容が変わらない', () {
-          final existing = _tagFor(_secondRandom);
-          final existingTags = <String>{existing};
-          final tag = _allocate(
-            random: _FakeRandomSource([_firstRandom]),
-            existingTags: existingTags,
-          );
-          expect(existingTags, {existing});
-          expect(existingTags.contains(tag), isFalse);
-        });
-      });
-
-      /// Error cases: retry limit (every attempt a duplicate) and invalid or failing providers.
-      group('When: 異常系', () {
-        final existingTags = {for (final r in _dupRandoms) _tagFor(r)};
-
-        test('[Error] T-WDV-TAL-06: 4 回とも重複したら DuplicateTagException を attempts: 4 で投げる', () {
-          expect(
-            () => allocateTag(
-              random: _FakeRandomSource(_dupRandoms),
-              machineId: _FakeMachineId(),
-              existingTags: existingTags,
-              registeredAt: _registeredAt,
-            ),
-            throwsA(
-              isA<DuplicateTagException>().having(
-                (e) => e.attempts,
-                'attempts',
-                4,
-              ),
-            ),
-          );
-        });
-
-        test('[Error] T-WDV-TAL-07: 上限に達したら 5 回目の乱数を取得しない', () {
-          final random = _FakeRandomSource([
-            ..._dupRandoms,
-            '0000000000000005',
-            '0000000000000006',
-          ]);
-          expect(
-            () => allocateTag(
-              random: random,
-              machineId: _FakeMachineId(),
-              existingTags: existingTags,
-              registeredAt: _registeredAt,
-            ),
-            throwsA(isA<DuplicateTagException>()),
-          );
-          expect(random.callCount, 4);
-        });
-
-        test('[Error] T-WDV-TAL-08: 乱数が不正なら ArgumentError を投げ、再生成せず randomHex64 を 1 回だけ呼ぶ', () {
-          final random = _FakeRandomSource(['xyz', _secondRandom]);
-          expect(
-            () => allocateTag(
-              random: random,
-              machineId: _FakeMachineId(),
-              existingTags: <String>{},
-              registeredAt: _registeredAt,
-            ),
-            throwsArgumentError,
-          );
-          expect(random.callCount, 1);
-        });
-
-        test('[Error] T-WDV-TAL-09: machineId() が StorageException を投げたらそのまま伝え、乱数を取得しない', () {
-          final random = _FakeRandomSource([_firstRandom]);
-          expect(
-            () => allocateTag(
-              random: random,
-              machineId: _FailingMachineId(),
-              existingTags: <String>{},
-              registeredAt: _registeredAt,
-            ),
-            throwsA(isA<StorageException>()),
-          );
-          expect(random.callCount, 0);
-        });
-
-        test('[Error] T-WDV-TAL-10: machineId() が ZZZZZZZZ を返したら補正せず ArgumentError を投げる', () {
-          expect(
-            () => allocateTag(
-              random: _FakeRandomSource([_firstRandom]),
-              machineId: _FakeMachineId('ZZZZZZZZ'),
-              existingTags: <String>{},
-              registeredAt: _registeredAt,
-            ),
-            throwsArgumentError,
-          );
-        });
-
-        test('[Error] T-WDV-TAL-19: 重複後の 2 回目の乱数が不正なら ArgumentError を投げ、それ以上再生成しない', () {
-          final random = _FakeRandomSource([
-            _dupRandoms.first,
-            'xyz',
-            _secondRandom,
-          ]);
-          expect(
-            () => allocateTag(
-              random: random,
-              machineId: _FakeMachineId(),
-              existingTags: existingTags,
-              registeredAt: _registeredAt,
-            ),
-            throwsArgumentError,
-          );
-          expect(random.callCount, 2);
-        });
-      });
-
-      /// Boundary cases: success on the last allowed attempt (the 4th).
-      group('When: エッジケース (3 回重複して 4 回目で成功)', () {
-        final randoms = [..._dupRandoms, '0000000000000005'];
-        final existingTags = {for (final r in randoms.take(3)) _tagFor(r)};
-
-        test('[Edge] T-WDV-TAL-11: 最初の 3 回が重複し 4 回目で空きなら 4 回目の Tag を返す', () {
-          final tag = _allocate(
-            random: _FakeRandomSource(randoms),
-            existingTags: existingTags,
-          );
-          expect(tag, '20261122090503-a1b2c3d4-0000000000000004');
-        });
-
-        test(
-          '[Edge] T-WDV-TAL-12: 3 回目の再生成で成功したときの randomHex64 の呼び出しは 4 回である',
-          () {
-            final random = _FakeRandomSource(randoms);
-            _allocate(random: random, existingTags: existingTags);
-            expect(random.callCount, 4);
-          },
-        );
-      });
-
-      /// Edge case: a Tag differing only in the random part is not a duplicate.
-      group('When: エッジケース (乱数だけ違う既存の Tag)', () {
-        test('[Edge] T-WDV-TAL-13: 乱数だけ違う既存の Tag があっても 1 回目の Tag を採用し randomHex64 は 1 回だけ呼ぶ', () {
-          final random = _FakeRandomSource([_firstRandom, _secondRandom]);
-          final tag = _allocate(
-            random: random,
-            existingTags: {_tagFor(_secondRandom)},
-          );
-          expect(tag, '20261122090503-a1b2c3d4-$_firstRandom');
-          expect(random.callCount, 1);
-        });
-      });
-
-      /// Edge case: allocateTag does not limit the size of existingTags.
-      group('When: エッジケース (上限相当の件数)', () {
-        test(
-          '[Edge] T-WDV-TAL-14: existingTags が 4096 件でも重複しなければ 1 回目の Tag を返す',
-          () {
-            final existingTags = <String>{
-              for (var i = 0; i < 4096; i++)
-                _tagFor(i.toRadixString(16).padLeft(16, '0')),
-            };
-            final random = _FakeRandomSource([_firstRandom]);
-
-            final tag = _allocate(random: random, existingTags: existingTags);
-
-            expect(tag, '20261122090503-a1b2c3d4-$_firstRandom');
+          test('[Normal] T-WDV-TAL-02: 重複がなければ randomHex64 を 1 回だけ呼ぶ', () {
+            final random = _FakeRandomSource([_firstRandom, _secondRandom]);
+            _allocate(random: random);
             expect(random.callCount, 1);
-          },
-        );
-      });
-
-      /// Edge case: replacing goes through the same steps as adding.
-      group('When: エッジケース (置換でも追加と同じ手順)', () {
-        test('[Edge] T-WDV-TAL-15: 同じ登録時刻で 2 回目に呼び、1 回目の Tag が existingTags にあれば別の Tag を返す', () {
-          final existingTags = <String>{};
-          final tag1 = _allocate(
-            random: _FakeRandomSource([_firstRandom]),
-            existingTags: existingTags,
-          );
-          existingTags.add(tag1);
-
-          final random = _FakeRandomSource([_firstRandom, _secondRandom]);
-          final tag2 = _allocate(random: random, existingTags: existingTags);
-
-          expect(tag2, isNot(tag1));
-          expect(tag2, '20261122090503-a1b2c3d4-$_secondRandom');
-          expect(random.callCount, 2);
+          });
         });
       });
+    });
 
-      /// Edge cases: a Tag differing from the first one in only one part is not a duplicate
-      /// (TAG-R-006). Kills comparisons that leave out the registration time or the machine id.
-      group('When: エッジケース (日時またはマシン ID の片方だけ違う既存の Tag)', () {
-        test('[Edge] T-WDV-TAL-17: 乱数とマシン ID が同じで日時だけ違う既存の Tag だけなら 1 回目の Tag を返し randomHex64 は 1 回だけ呼ぶ', () {
-          final random = _FakeRandomSource([_firstRandom, _secondRandom]);
-          final tag = _allocate(
-            random: random,
-            existingTags: {'20260101000000-$_machineId-$_firstRandom'},
+    /// Duplicate cases: only the random part is regenerated.
+    group('Given: 1 回目の Tag が existingTags にある', () {
+      final firstTag = _tagFor(_firstRandom);
+
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - 乱数だけを再生成した Tag を返す', () {
+          test(
+            '[Normal] T-WDV-TAL-03: 2 回目の乱数の Tag を返し randomHex64 は 2 回だけ呼ぶ',
+            () {
+              // The third value is spare, so an extra call is counted instead of exhausting the queue.
+              final random = _FakeRandomSource([
+                _firstRandom,
+                _secondRandom,
+                '0000000000000001',
+              ]);
+              final tag = _allocate(random: random, existingTags: {firstTag});
+              expect(tag, '20261122090503-a1b2c3d4-$_secondRandom');
+              expect(random.callCount, 2);
+            },
           );
-          expect(tag, '20261122090503-a1b2c3d4-$_firstRandom');
-          expect(random.callCount, 1);
+
+          test('[Normal] T-WDV-TAL-04: 再生成しても machineId() を呼ぶのは 1 回だけである', () {
+            final machineId = _FakeMachineId();
+            allocateTag(
+              random: _FakeRandomSource([_firstRandom, _secondRandom]),
+              machineId: machineId,
+              existingTags: {firstTag},
+              registeredAt: _registeredAt,
+            );
+            expect(machineId.callCount, 1);
+          });
         });
+      });
+    });
 
-        test('[Edge] T-WDV-TAL-18: 乱数と日時が同じでマシン ID だけ違う既存の Tag だけなら 1 回目の Tag を返し randomHex64 は 1 回だけ呼ぶ', () {
-          final random = _FakeRandomSource([_firstRandom, _secondRandom]);
-          final tag = _allocate(
-            random: random,
-            existingTags: {'20261122090503-ffffffff-$_firstRandom'},
+    /// Side-effect cases: existingTags is read-only for allocateTag.
+    group('Given: 別の Tag を持つ existingTags', () {
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - existingTags を変更しない', () {
+          test('[Normal] T-WDV-TAL-05: 呼び出し後も existingTags の内容が変わらない', () {
+            final existing = _tagFor(_secondRandom);
+            final existingTags = <String>{existing};
+            final tag = _allocate(
+              random: _FakeRandomSource([_firstRandom]),
+              existingTags: existingTags,
+            );
+            expect(existingTags, {existing});
+            expect(existingTags.contains(tag), isFalse);
+          });
+        });
+      });
+    });
+
+    /// Boundary cases: success on the last allowed attempt (the 4th).
+    group('Given: 最初の 3 回分の Tag が existingTags にある', () {
+      final randoms = [..._dupRandoms, '0000000000000005'];
+      final existingTags = {for (final r in randoms.take(3)) _tagFor(r)};
+
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - 4 回目の Tag を返す', () {
+          test('[Edge] T-WDV-TAL-06: 最初の 3 回が重複し 4 回目で空きなら 4 回目の Tag を返す', () {
+            final tag = _allocate(
+              random: _FakeRandomSource(randoms),
+              existingTags: existingTags,
+            );
+            expect(tag, '20261122090503-a1b2c3d4-0000000000000004');
+          });
+
+          test(
+            '[Edge] T-WDV-TAL-07: 3 回目の再生成で成功したときの randomHex64 の呼び出しは 4 回である',
+            () {
+              final random = _FakeRandomSource(randoms);
+              _allocate(random: random, existingTags: existingTags);
+              expect(random.callCount, 4);
+            },
           );
-          expect(tag, '20261122090503-a1b2c3d4-$_firstRandom');
-          expect(random.callCount, 1);
+        });
+      });
+    });
+
+    /// Edge cases: a Tag differing from the first one in only one part is not a duplicate.
+    /// Kills comparisons that leave out the random part, the registration time or the machine id.
+    group('Given: 1 要素だけ違う Tag が existingTags にある', () {
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - 重複とみなさず 1 回目の Tag を返す', () {
+          for (final (branch, title, existing) in _onePartDifferentCases) {
+            test('[Edge] T-WDV-TAL-08-$branch: $title 既存の Tag は重複とみなさない '
+                '($existing -> 20261122090503-a1b2c3d4-$_firstRandom)', () {
+              final random = _FakeRandomSource([_firstRandom, _secondRandom]);
+              final tag = _allocate(random: random, existingTags: {existing});
+              expect(tag, '20261122090503-a1b2c3d4-$_firstRandom');
+              expect(random.callCount, 1);
+            });
+          }
+        });
+      });
+    });
+
+    /// Edge case: allocateTag does not limit the size of existingTags.
+    group('Given: 4096 件の existingTags', () {
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - 件数を制限せず 1 回目の Tag を返す', () {
+          test(
+            '[Edge] T-WDV-TAL-09: existingTags が 4096 件でも重複しなければ 1 回目の Tag を返す',
+            () {
+              final existingTags = <String>{
+                for (var i = 0; i < 4096; i++)
+                  _tagFor(i.toRadixString(16).padLeft(16, '0')),
+              };
+              final random = _FakeRandomSource([_firstRandom]);
+
+              final tag = _allocate(random: random, existingTags: existingTags);
+
+              expect(tag, '20261122090503-a1b2c3d4-$_firstRandom');
+              expect(random.callCount, 1);
+            },
+          );
+        });
+      });
+    });
+
+    /// Retry limit: every attempt is a duplicate.
+    group('Given: 4 回分の Tag がすべて existingTags にある', () {
+      final existingTags = {for (final r in _dupRandoms) _tagFor(r)};
+
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - DuplicateTagException を投げる', () {
+          test('[Error] T-WDV-TAL-10: 4 回とも重複したら DuplicateTagException を attempts: 4 で投げる', () {
+            expect(
+              () => allocateTag(
+                random: _FakeRandomSource(_dupRandoms),
+                machineId: _FakeMachineId(),
+                existingTags: existingTags,
+                registeredAt: _registeredAt,
+              ),
+              throwsA(
+                isA<DuplicateTagException>().having(
+                  (e) => e.attempts,
+                  'attempts',
+                  4,
+                ),
+              ),
+            );
+          });
+
+          test('[Error] T-WDV-TAL-11: 上限に達したら 5 回目の乱数を取得しない', () {
+            final random = _FakeRandomSource([
+              ..._dupRandoms,
+              '0000000000000005',
+              '0000000000000006',
+            ]);
+            expect(
+              () => allocateTag(
+                random: random,
+                machineId: _FakeMachineId(),
+                existingTags: existingTags,
+                registeredAt: _registeredAt,
+              ),
+              throwsA(
+                isA<DuplicateTagException>().having(
+                  (e) => e.attempts,
+                  'attempts',
+                  4,
+                ),
+              ),
+            );
+            expect(random.callCount, 4);
+          });
+        });
+      });
+    });
+
+    group('Given: 不正な乱数を返す乱数源', () {
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - random の ArgumentError を投げる', () {
+          for (final (branch, title, randoms, existingTags, calls)
+              in _invalidRandomCases) {
+            test('[Error] T-WDV-TAL-12-$branch: $title '
+                '($randoms -> ArgumentError random, calls: $calls)', () {
+              final random = _FakeRandomSource(randoms);
+              expect(
+                () => _allocate(random: random, existingTags: existingTags),
+                _throwsArgumentErrorNamed('random'),
+              );
+              expect(random.callCount, calls);
+            });
+          }
+        });
+      });
+    });
+
+    group('Given: 失敗する、または不正な値を返すマシン ID の提供元', () {
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - 例外をそのまま伝える', () {
+          test('[Error] T-WDV-TAL-13: machineId() が StorageException を投げたらそのまま伝え、乱数を取得しない', () {
+            final random = _FakeRandomSource([_firstRandom]);
+            expect(
+              () => _allocate(random: random, machineId: _FailingMachineId()),
+              throwsA(
+                isA<StorageException>().having(
+                  (e) => e.message,
+                  'message',
+                  'cannot open SQLite',
+                ),
+              ),
+            );
+            expect(random.callCount, 0);
+          });
+
+          test('[Error] T-WDV-TAL-14: machineId() が ZZZZZZZZ を返したら補正せず ArgumentError を投げ、再生成しない', () {
+            final random = _FakeRandomSource([_firstRandom, _secondRandom]);
+            expect(
+              () => _allocate(
+                random: random,
+                machineId: _FakeMachineId('ZZZZZZZZ'),
+              ),
+              _throwsArgumentErrorNamed('machineId'),
+            );
+            expect(random.callCount, 1);
+          });
+        });
+      });
+    });
+
+    group('Given: 年が 10000 の登録時刻', () {
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - registeredAt の ArgumentError を伝える', () {
+          test(
+            '[Error] T-WDV-TAL-15: 年が 10000 なら ArgumentError を投げ、再生成しない',
+            () {
+              final random = _FakeRandomSource([_firstRandom, _secondRandom]);
+              expect(
+                () => _allocate(
+                  random: random,
+                  registeredAt: DateTime(10000, 1, 1),
+                ),
+                _throwsArgumentErrorNamed('registeredAt'),
+              );
+              expect(random.callCount, 1);
+            },
+          );
+        });
+      });
+    });
+
+    group('Given: 例外を投げる乱数源', () {
+      group('When: allocateTag を呼ぶ', () {
+        group('Then: [N-024-01] - 例外を伝え再試行しない', () {
+          test(
+            '[Error] T-WDV-TAL-16: randomHex64 が StateError を投げたらそのまま伝え、再試行しない',
+            () {
+              final random = _ThrowingRandomSource();
+              expect(
+                () => _allocate(random: random),
+                throwsA(
+                  isA<StateError>().having(
+                    (e) => e.message,
+                    'message',
+                    'random source failed',
+                  ),
+                ),
+              );
+              expect(random.callCount, 1);
+            },
+          );
         });
       });
     });

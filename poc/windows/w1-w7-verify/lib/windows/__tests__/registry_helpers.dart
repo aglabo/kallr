@@ -88,6 +88,13 @@ void createEmptyTestKey(String aumid) => _runOnTestKey(
   r'$hkcu.CreateSubKey("$baseKey\$env:KALLR_TEST_KEY").Close()',
 );
 
+/// Creates the subkey `child` under the test key of [aumid]. [removeTestKey]
+/// deletes it with the key.
+void createTestSubKey(String aumid) => _runOnTestKey(
+  aumid,
+  r'$hkcu.CreateSubKey("$baseKey\$env:KALLR_TEST_KEY\child").Close()',
+);
+
 /// Removes the test keys left by earlier runs.
 void sweepStaleTestKeys() => _powershell(
   r'''

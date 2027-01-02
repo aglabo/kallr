@@ -42,25 +42,37 @@ final MappingRecord _record = _buildRecord();
 /// (ID branch, title, record).
 final List<({String branch, String title, MappingRecord other})>
 _differingRecords = [
-  (branch: '01', title: 'batchId', other: _buildRecord(batchId: 'batch-b')),
-  (branch: '02', title: 'alarmId', other: _buildRecord(alarmId: 'alarm-b')),
-  (branch: '03', title: 'tag', other: _buildRecord(tag: 'tag-b')),
+  (
+    branch: '01',
+    title: "batchId='batch-b'",
+    other: _buildRecord(batchId: 'batch-b'),
+  ),
+  (
+    branch: '02',
+    title: "alarmId='alarm-b'",
+    other: _buildRecord(alarmId: 'alarm-b'),
+  ),
+  (branch: '03', title: "tag='tag-b'", other: _buildRecord(tag: 'tag-b')),
   (
     branch: '04',
-    title: 'at',
+    title: 'at=2026-01-01T10:00Z',
     other: _buildRecord(at: DateTime.utc(2026, 1, 1, 10)),
   ),
-  (branch: '05', title: 'title', other: _buildRecord(title: 'title-b')),
+  (
+    branch: '05',
+    title: "title='title-b'",
+    other: _buildRecord(title: 'title-b'),
+  ),
   (
     branch: '06',
-    title: 'registeredAt',
+    title: 'registeredAt=2026-01-01T07:00',
     other: _buildRecord(registeredAt: DateTime(2026, 1, 1, 7)),
   ),
 ];
 
 /// Objects that are not a [MappingRecord]: (ID branch, title, object).
 final List<({String branch, String title, Object other})> _nonRecords = [
-  (branch: '01', title: 'String', other: 'tag-a'),
+  (branch: '01', title: "String 'tag-a'", other: 'tag-a'),
   (
     branch: '02',
     title: '同じフィールド値の Record',
@@ -98,19 +110,27 @@ final PendingRemoval _removal = _buildRemoval();
 /// (ID branch, title, pending removal).
 final List<({String branch, String title, PendingRemoval other})>
 _differingRemovals = [
-  (branch: '01', title: 'queueId', other: _buildRemoval(queueId: 2)),
-  (branch: '02', title: 'oldTag', other: _buildRemoval(oldTag: 'old-tag-b')),
-  (branch: '03', title: 'group', other: _buildRemoval(group: 'group-b')),
+  (branch: '01', title: 'queueId=2', other: _buildRemoval(queueId: 2)),
+  (
+    branch: '02',
+    title: "oldTag='old-tag-b'",
+    other: _buildRemoval(oldTag: 'old-tag-b'),
+  ),
+  (
+    branch: '03',
+    title: "group='group-b'",
+    other: _buildRemoval(group: 'group-b'),
+  ),
   (
     branch: '04',
-    title: 'record',
+    title: "record.title='title-b'",
     other: _buildRemoval(record: _buildRecord(title: 'title-b')),
   ),
 ];
 
 /// Objects that are not a [PendingRemoval]: (ID branch, title, object).
 final List<({String branch, String title, Object other})> _nonRemovals = [
-  (branch: '01', title: 'String', other: 'old-tag-a'),
+  (branch: '01', title: "String 'old-tag-a'", other: 'old-tag-a'),
   (
     branch: '02',
     title: '同じフィールド値の Record',
@@ -138,24 +158,73 @@ ReRegisterReport _buildReport({
   alreadyPresent: alreadyPresent,
 );
 
-/// Reports with exactly one non-empty list other than failed:
-/// (ID branch, list name, report).
-final List<({String branch, String title, ReRegisterReport report})>
-_reportsWithoutFailure = [
+/// One report with its ID branch, label, condition (title) and exit code.
+typedef _ExitCodeCase = ({
+  String branch,
+  String label,
+  String title,
+  ReRegisterReport report,
+  int expected,
+});
+
+/// Reports per list content; only a non-empty failed list gives 2.
+final List<_ExitCodeCase> _exitCodeCases = [
   (
     branch: '01',
-    title: 'registered',
-    report: _buildReport(registered: [_record]),
+    label: 'Edge',
+    title: 'すべてのリストが空',
+    report: _buildReport(),
+    expected: 0,
   ),
   (
     branch: '02',
-    title: 'skippedPast',
-    report: _buildReport(skippedPast: [_record]),
+    label: 'Error',
+    title: 'failed だけが 1 件',
+    report: _buildReport(failed: [(record: _record, reason: 'rejected')]),
+    expected: 2,
   ),
   (
     branch: '03',
-    title: 'alreadyPresent',
+    label: 'Normal',
+    title: 'registered だけが空でない',
+    report: _buildReport(registered: [_record]),
+    expected: 0,
+  ),
+  (
+    branch: '04',
+    label: 'Normal',
+    title: 'skippedPast だけが空でない',
+    report: _buildReport(skippedPast: [_record]),
+    expected: 0,
+  ),
+  (
+    branch: '05',
+    label: 'Normal',
+    title: 'alreadyPresent だけが空でない',
     report: _buildReport(alreadyPresent: [_record]),
+    expected: 0,
+  ),
+  (
+    branch: '06',
+    label: 'Error',
+    title: 'failed と registered が空でない',
+    report: _buildReport(
+      registered: [_record],
+      failed: [(record: _record, reason: 'rejected')],
+    ),
+    expected: 2,
+  ),
+  (
+    branch: '07',
+    label: 'Error',
+    title: 'failed が 2 件',
+    report: _buildReport(
+      failed: [
+        (record: _record, reason: 'rejected'),
+        (record: _buildRecord(alarmId: 'alarm-b'), reason: 'rejected'),
+      ],
+    ),
+    expected: 2,
   ),
 ];
 
@@ -187,7 +256,7 @@ void main() {
       }
 
       for (final (:branch, :title, :other) in _nonRecords) {
-        test('[Edge] T-WDV-MPR-04-$branch: 別の型 ($title) とは等しくない', () {
+        test('[Edge] T-WDV-MPR-03-$branch: 別の型 ($title) とは等しくない', () {
           expect(_record == other, isFalse);
         });
       }
@@ -195,7 +264,7 @@ void main() {
 
     /// hashCode: equal values give equal hash codes.
     group('hashCode', () {
-      test('[Normal] T-WDV-MPR-03: 同一値なら hashCode が一致する', () {
+      test('[Normal] T-WDV-MPR-04: 同一値なら hashCode が一致する', () {
         expect(_record.hashCode, _buildRecord().hashCode);
       });
     });
@@ -216,7 +285,7 @@ void main() {
       }
 
       for (final (:branch, :title, :other) in _nonRemovals) {
-        test('[Edge] T-WDV-PRM-04-$branch: 別の型 ($title) とは等しくない', () {
+        test('[Edge] T-WDV-PRM-03-$branch: 別の型 ($title) とは等しくない', () {
           expect(_removal == other, isFalse);
         });
       }
@@ -224,7 +293,7 @@ void main() {
 
     /// hashCode: equal values give equal hash codes.
     group('hashCode', () {
-      test('[Normal] T-WDV-PRM-03: 同一値なら hashCode が一致する', () {
+      test('[Normal] T-WDV-PRM-04: 同一値なら hashCode が一致する', () {
         expect(_removal.hashCode, _buildRemoval().hashCode);
       });
     });
@@ -234,20 +303,10 @@ void main() {
   group('T-WDV-RRR: ReRegisterReport', () {
     /// exitCode: decided only by whether failed is empty.
     group('exitCode', () {
-      test('[Edge] T-WDV-RRR-01: すべてのリストが空なら 0 である', () {
-        expect(_buildReport().exitCode, 0);
-      });
-
-      test('[Error] T-WDV-RRR-02: failed が空でなければ 2 である', () {
-        final report = _buildReport(
-          failed: [(record: _record, reason: 'rejected')],
-        );
-        expect(report.exitCode, 2);
-      });
-
-      for (final (:branch, :title, :report) in _reportsWithoutFailure) {
-        test('[Normal] T-WDV-RRR-03-$branch: $title だけが空でなければ 0 である', () {
-          expect(report.exitCode, 0);
+      for (final c in _exitCodeCases) {
+        test('[${c.label}] T-WDV-RRR-01-${c.branch}: ${c.title}なら '
+            '${c.expected} である', () {
+          expect(c.report.exitCode, c.expected);
         });
       }
     });

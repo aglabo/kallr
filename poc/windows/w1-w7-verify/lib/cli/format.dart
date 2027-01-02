@@ -41,7 +41,7 @@ String formatListLine(ScheduleEntry entry) {
   ].join('\t');
 }
 
-/// Returns [value] as one field of a tab separated line: every [_separator]
+/// Returns [value] as one value of an output line: every [_separator]
 /// replaced by a space, or [_noValue] when [value] is null.
 String _listField(String? value) =>
     value?.replaceAll(_separator, ' ') ?? _noValue;
@@ -99,7 +99,8 @@ String _formatRecord(MappingRecord record) => [
 /// [W5Report.fields], in that order.
 ///
 /// The status is written as [_w5StatusText] does, and a null recorded or
-/// observed value is `-`.
+/// observed value is `-`. Each tab, CR and LF in a recorded or observed value
+/// is written as one space. [report] itself is not changed.
 String formatW5Report(W5Report report) =>
     report.fields.map(_formatW5Field).join('\n');
 
@@ -107,7 +108,7 @@ String formatW5Report(W5Report report) =>
 String _formatW5Field(W5FieldResult result) {
   final W5FieldResult(:field, :status, :recorded, :observed) = result;
   return '$field: ${_w5StatusText(status)} '
-      '(recorded=${recorded ?? _noValue}, observed=${observed ?? _noValue})';
+      '(recorded=${_listField(recorded)}, observed=${_listField(observed)})';
 }
 
 /// Returns [status] as `w5-check` writes it: `not checked` for `notChecked`,

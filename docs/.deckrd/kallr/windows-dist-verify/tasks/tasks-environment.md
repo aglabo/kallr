@@ -229,17 +229,17 @@ version: 1.0.0
 
 #### T-08-16: Given AUMID に使えない文字がある, When evaluateAvailability を呼ぶ
 
-- [x] **T-08-16-01**: 非 ASCII を含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVL-24, ENV-E-30, ENV-R-001)
+- [x] **T-08-16-01**: 非 ASCII を含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVI-02-01, ENV-E-30, ENV-R-001)
   - Target: `evaluateAvailability`
   - Scenario: Given AUMID が `かるる.通知`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource, When `evaluateAvailability` を呼ぶ
   - Expected: Then `UsageException` を投げ、registry と settings は 1 度も呼ばれない
 
-- [x] **T-08-16-02**: 内側の空白を含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVL-29, ENV-E-30, ENV-R-001)
+- [x] **T-08-16-02**: 内側の空白を含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVI-02-02, ENV-E-30, ENV-R-001)
   - Target: `evaluateAvailability`
   - Scenario: Given AUMID が `com.kallr app`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource, When `evaluateAvailability` を呼ぶ
   - Expected: Then `UsageException` を投げ、registry と settings は 1 度も呼ばれない
 
-- [x] **T-08-16-03**: バックスラッシュを含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVL-30, ENV-E-30, ENV-R-001)
+- [x] **T-08-16-03**: バックスラッシュを含む AUMID は UsageException で拒否し、確認を始めない (T-WDV-AVI-02-03, ENV-E-30, ENV-R-001)
   - Target: `evaluateAvailability`
   - Scenario: Given AUMID が `com.kallr\app`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource, When `evaluateAvailability` を呼ぶ
   - Expected: Then `UsageException` を投げ、registry と settings は 1 度も呼ばれない
@@ -283,7 +283,7 @@ version: 1.0.0
   - Target: `evaluateAvailability`
   - Scenario: Given AUMID が `かるる.通知`、その AUMID の登録と DisplayName `Kallr` を持つ Fake AumidRegistry、`enabled` を返す Fake NotificationSettingSource, When `evaluateAvailability('かるる.通知', registry, settings)` を呼ぶ
   - Expected: Then `exists`、`readDisplayName`、`read` が `かるる.通知` を変更なしで受け取り、`ok=true` を返す
-  - Note: ENV-E-30 により廃止 (置き換えるテスト: T-WDV-AVL-24)
+  - Note: ENV-E-30 により廃止 (置き換えるテスト: T-WDV-AVI-02-01)
 
 - [x] **T-08-12-02**: 非 ASCII の DisplayName を空と誤判定しない (ENV-E-14)
   - Target: `evaluateAvailability`
@@ -502,22 +502,22 @@ version: 1.0.0
 
 #### T-09-17: Given 記録した AUMID に使えない文字がある, When w5Check を呼ぶ
 
-- [x] **T-09-17-01**: 非 ASCII の文字を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5C-52, ENV-E-30, ENV-R-015, ENV-R-001)
+- [x] **T-09-17-01**: 非 ASCII の文字を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5A-08-01, ENV-E-30, ENV-R-015, ENV-R-001)
   - Target: `w5Check`
   - Scenario: Given 記録の AUMID が `かるる.通知`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
   - Expected: Then `UsageException` を投げて欄の結果を返さず、registry は 1 度も呼ばれない
 
-- [x] **T-09-17-02**: 内側の空白を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5C-53, ENV-E-30, ENV-R-015, ENV-R-001)
+- [x] **T-09-17-02**: 内側の空白を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5A-08-02, ENV-E-30, ENV-R-015, ENV-R-001)
   - Target: `w5Check`
   - Scenario: Given 記録の AUMID が `com.kallr app`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
   - Expected: Then `UsageException` を投げて欄の結果を返さず、registry は 1 度も呼ばれない
 
-- [x] **T-09-17-03**: バックスラッシュを含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5C-54, ENV-E-30, ENV-R-015, ENV-R-001)
+- [x] **T-09-17-03**: バックスラッシュを含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5A-08-03, ENV-E-30, ENV-R-015, ENV-R-001)
   - Target: `w5Check`
   - Scenario: Given 記録の AUMID が `com.kallr\app`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
   - Expected: Then `UsageException` を投げて欄の結果を返さず、registry は 1 度も呼ばれない
 
-- [x] **T-09-17-04**: そのほかの ASCII 記号を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5C-55, ENV-E-30, ENV-R-015, ENV-R-001)
+- [x] **T-09-17-04**: そのほかの ASCII 記号を含む記録の AUMID は UsageException で拒否し、registry に触れない (T-WDV-W5A-08-04, ENV-E-30, ENV-R-015, ENV-R-001)
   - Target: `w5Check`
   - Scenario: Given 記録の AUMID が `com.kallr.app!`、呼び出しを数える Fake AumidRegistry と NotificationSettingSource を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
   - Expected: Then `UsageException` を投げて欄の結果を返さず、registry は 1 度も呼ばれない
@@ -593,12 +593,12 @@ version: 1.0.0
 
 #### T-09-18: Given AUMID 欄が空白か 記載なし, When 実際の環境で w5Check を呼ぶ
 
-- [x] **T-09-18-01**: 空白の記録は unclear とし、registry に触れない (T-WDV-W5C-56, ENV-E-16, ENV-R-019)
+- [x] **T-09-18-01**: 空白の記録は unclear とし、registry に触れない (T-WDV-W5U-03-06, ENV-E-16, ENV-R-019)
   - Target: `w5Check`
   - Scenario: Given 記録の AUMID が `   `、呼び出しを数える Fake AumidRegistry を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
   - Expected: Then 例外を投げず、`field=aumid` が `status=unclear` で、registry は 1 度も呼ばれない
 
-- [x] **T-09-18-02**: 非 ASCII の `記載なし` は使い方の誤りにせず unclear とする (T-WDV-W5C-57, ENV-E-29, ENV-E-30, ENV-R-019)
+- [x] **T-09-18-02**: 非 ASCII の `記載なし` は使い方の誤りにせず unclear とする (T-WDV-W5U-03-02, ENV-E-29, ENV-E-30, ENV-R-019)
   - Target: `w5Check`
   - Scenario: Given 記録の AUMID が `記載なし`、呼び出しを数える Fake AumidRegistry を持つ `DefaultNotificationEnvironment`, When `w5Check` を呼ぶ
   - Expected: Then 例外を投げず、`field=aumid` が `status=unclear` で、registry は 1 度も呼ばれない
@@ -692,36 +692,36 @@ version: 1.0.0
 
 #### T-13-11: register の aumid に使えない文字がある
 
-- [x] **T-13-11-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-20, ENV-E-30, ENV-R-001)
+- [x] **T-13-11-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-02, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given aumid が `app.あ`、呼び出しを記録する Fake AumidRegistry, When `register` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
 
-- [x] **T-13-11-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-21, ENV-E-30, ENV-R-001)
+- [x] **T-13-11-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-03, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given aumid が `app\x`、呼び出しを記録する Fake AumidRegistry, When `register` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
 
 #### T-13-12: unregister の aumid に使えない文字がある
 
-- [x] **T-13-12-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-22, ENV-E-30, ENV-R-001)
+- [x] **T-13-12-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-05, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.unregister`
   - Scenario: Given aumid が `app.あ`、呼び出しを記録する Fake AumidRegistry, When `unregister` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
 
-- [x] **T-13-12-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-23, ENV-E-30, ENV-R-001)
+- [x] **T-13-12-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-06, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.unregister`
   - Scenario: Given aumid が `app\x`、呼び出しを記録する Fake AumidRegistry, When `unregister` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
 
 #### T-13-13: isRegistered の aumid に使えない文字がある
 
-- [x] **T-13-13-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-25, ENV-E-30, ENV-R-001)
+- [x] **T-13-13-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-08, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.isRegistered`
   - Scenario: Given aumid が `app.あ`、呼び出しを記録する Fake AumidRegistry, When `isRegistered` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
 
-- [x] **T-13-13-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-26, ENV-E-30, ENV-R-001)
+- [x] **T-13-13-02**: バックスラッシュを含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-09, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.isRegistered`
   - Scenario: Given aumid が `app\x`、呼び出しを記録する Fake AumidRegistry, When `isRegistered` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
@@ -734,28 +734,28 @@ version: 1.0.0
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given aumid が `" app x "`、表示名が `名前`, When `register` を呼ぶ
   - Expected: Then `registry.write` が aumid `app x` で呼ばれる
-  - Note: ENV-E-30 により廃止 (置き換えるテスト: T-WDV-NEV-13)
+  - Note: ENV-E-30 により廃止 (置き換えるテスト: T-WDV-NEV-06-01)
 
 #### T-13-14: 前後の空白を削除しても aumid の内側に空白が残る
 
-- [x] **T-13-14-01**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-13, ENV-E-30, ENV-R-001)
+- [x] **T-13-14-01**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-01, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given aumid が `" app x "`、呼び出しを記録する Fake AumidRegistry, When `register` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
 
-- [x] **T-13-14-02**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-24, ENV-E-30, ENV-R-001)
+- [x] **T-13-14-02**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-04, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.unregister`
   - Scenario: Given aumid が `" app x "`、呼び出しを記録する Fake AumidRegistry, When `unregister` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
 
-- [x] **T-13-14-03**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-27, ENV-E-30, ENV-R-001)
+- [x] **T-13-14-03**: 削除後も残る内側の空白を含む aumid は UsageException で拒否し、registry に触れない (T-WDV-NEV-06-07, ENV-E-30, ENV-R-001)
   - Target: `DefaultNotificationEnvironment.isRegistered`
   - Scenario: Given aumid が `" app x "`、呼び出しを記録する Fake AumidRegistry, When `isRegistered` を呼ぶ
   - Expected: Then `UsageException` を投げ、`registry` は 1 度も呼ばれない
 
 #### T-13-15: 使える文字だけの aumid と非 ASCII の displayName で register する
 
-- [x] **T-13-15-01**: 日本語と絵文字の displayName をそのまま書き込む (T-WDV-NEV-28, ENV-E-14)
+- [x] **T-13-15-01**: 日本語と絵文字の displayName をそのまま書き込む (T-WDV-NEV-17, ENV-E-14)
   - Target: `DefaultNotificationEnvironment.register`
   - Scenario: Given aumid が `Kallr.PoC_w1-w7`、表示名が `Kallr 通知テスト 🔔`, When `register` を呼ぶ
   - Expected: Then `registry.write` がその aumid で呼ばれ、表示名は変わらない
@@ -889,7 +889,7 @@ version: 1.0.0
 
 #### T-24-02: Given 使える文字だけの AUMID, When requireAumid を呼ぶ
 
-- [x] **T-24-02-01**: ドット区切りの AUMID をそのまま返す (T-WDV-RAU-01, ENV-R-001)
+- [x] **T-24-02-01**: ドット区切りの AUMID をそのまま返す (T-WDV-RAU-01-01, ENV-R-001)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `com.kallr.app`, When `requireAumid` を呼ぶ
   - Expected: Then `com.kallr.app` を返す
@@ -898,24 +898,24 @@ version: 1.0.0
 
 #### T-24-01: Given AUMID に使えない文字がある, When requireAumid を呼ぶ
 
-- [x] **T-24-01-01**: 非 ASCII の文字を含む AUMID を UsageException で拒否する (T-WDV-RAU-05, ENV-E-30, ENV-R-001)
+- [x] **T-24-01-01**: 非 ASCII の文字を含む AUMID を UsageException で拒否する (T-WDV-RAU-03-01, ENV-E-30, ENV-R-001)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `かるる.通知`, When `requireAumid` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [x] **T-24-01-02**: 内側の空白を含む AUMID を UsageException で拒否する (T-WDV-RAU-06, ENV-E-30, ENV-R-001)
+- [x] **T-24-01-02**: 内側の空白を含む AUMID を UsageException で拒否する (T-WDV-RAU-03-02, ENV-E-30, ENV-R-001)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `Kallr App`, When `requireAumid` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
-- [x] **T-24-01-03**: バックスラッシュを含む AUMID を UsageException で拒否する (T-WDV-RAU-07, ENV-E-30, ENV-R-001)
+- [x] **T-24-01-03**: バックスラッシュを含む AUMID を UsageException で拒否する (T-WDV-RAU-03-03, ENV-E-30, ENV-R-001)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `Kallr\Notify`, When `requireAumid` を呼ぶ
   - Expected: Then `UsageException` を投げる
 
 #### T-24-03: Given 空文字の AUMID, When requireAumid を呼ぶ
 
-- [x] **T-24-03-01**: 空文字は空の AUMID として拒否する (T-WDV-RAU-08, ENV-E-08, ENV-R-001)
+- [x] **T-24-03-01**: 空文字は空の AUMID として拒否する (T-WDV-RAU-04-01, ENV-E-08, ENV-R-001)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `''`, When `requireAumid` を呼ぶ
   - Expected: Then `AUMID must not be empty` の `UsageException` を投げる
@@ -924,28 +924,28 @@ version: 1.0.0
 
 #### T-24-04: Given 使える文字の範囲の端と記号を並べた AUMID, When requireAumid を呼ぶ
 
-- [x] **T-24-04-01**: 範囲の端の文字と記号をそのまま返す (T-WDV-RAU-02, ENV-R-001)
+- [x] **T-24-04-01**: 範囲の端の文字と記号をそのまま返す (T-WDV-RAU-01-02, ENV-R-001)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `AZaz09_.-`, When `requireAumid` を呼ぶ
   - Expected: Then `AZaz09_.-` を返す
 
 #### T-24-05: Given 1 文字の AUMID, When requireAumid を呼ぶ
 
-- [x] **T-24-05-01**: 1 文字の AUMID をそのまま返す (T-WDV-RAU-03, ENV-R-001)
+- [x] **T-24-05-01**: 1 文字の AUMID をそのまま返す (T-WDV-RAU-01-03, ENV-R-001)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `a`, When `requireAumid` を呼ぶ
   - Expected: Then `a` を返す
 
 #### T-24-06: Given 前後に空白がある AUMID, When requireAumid を呼ぶ
 
-- [x] **T-24-06-01**: 前後の空白を削除した値を返す (T-WDV-RAU-04, ENV-R-001, specifications-index 3.1)
+- [x] **T-24-06-01**: 前後の空白を削除した値を返す (T-WDV-RAU-02-01, ENV-R-001, specifications-index 3.1)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `' com.kallr.app '`, When `requireAumid` を呼ぶ
   - Expected: Then `com.kallr.app` を返す
 
 #### T-24-07: Given 空白だけの AUMID, When requireAumid を呼ぶ
 
-- [x] **T-24-07-01**: 空白だけの文字列は空の AUMID として拒否する (T-WDV-RAU-09, ENV-E-08, ENV-R-001)
+- [x] **T-24-07-01**: 空白だけの文字列は空の AUMID として拒否する (T-WDV-RAU-04-02, ENV-E-08, ENV-R-001)
   - Target: `requireAumid`
   - Scenario: Given AUMID が `   `, When `requireAumid` を呼ぶ
   - Expected: Then `AUMID must not be empty` の `UsageException` を投げる

@@ -709,7 +709,7 @@ version: 1.0.0
 
 #### T-11-30: 使える文字だけの `--aumid` はそのまま渡る
 
-- [x] **T-11-30-01**: show は `--aumid` を変えずに確認して終了コード 0 になる (T-WDV-CLI-102, ENV-R-001)
+- [x] **T-11-30-01**: show は `--aumid` を変えずに確認して終了コード 0 になる (T-WDV-CLD-14, ENV-R-001)
   - Target: `run`
   - Scenario: Given `--aumid` が `AZaz09_.-`、`MockNotificationEnvironment`, When show の引数で `run` を呼ぶ
   - Expected: Then 終了コードは 0 で、`env.check` が `AZaz09_.-` で呼ばれる
@@ -961,12 +961,12 @@ version: 1.0.0
 
 #### T-11-29: `--aumid` に使えない文字がある
 
-- [x] **T-11-29-01**: 使えない文字を含む `--aumid` は、どのコマンドでも終了コード 1 になり、何も呼ばない (T-WDV-CLI-100, ENV-E-30, ENV-R-001)
+- [x] **T-11-29-01**: 使えない文字を含む `--aumid` は、どのコマンドでも終了コード 1 になり、何も呼ばない (T-WDV-CLD-12, ENV-E-30, ENV-R-001)
   - Target: `run`
   - Scenario: Given `--aumid` に使えない文字 (非 ASCII、内側の空白、`\`) を含む 8 つの引数の組 (全コマンド)、呼び出しを記録する Fake / Mock, When 各引数で `run` を呼ぶ (1 つの `it()` を 8 行で繰り返す)
   - Expected: Then 終了コードは 1 で、`openStore`、`schedulerFor`、`env`、`permissionProbe` は呼ばれず、対応表は変わらない
 
-- [x] **T-11-29-02**: `err` に使えない AUMID を示す (T-WDV-CLI-101, ENV-E-30, ENV-R-001)
+- [x] **T-11-29-02**: `err` に使えない AUMID を示す (T-WDV-CLD-13, ENV-E-30, ENV-R-001)
   - Target: `run`
   - Scenario: Given `--aumid` が `Kallr App`, When show の引数で `run` を呼ぶ
   - Expected: Then `err` は `AUMID may contain only A-Z a-z 0-9 _ . -: Kallr App` の 1 行になる
@@ -1078,7 +1078,7 @@ version: 1.0.0
 
 #### T-11-31: `--recorded-aumid` に使えない文字があり、`--aumid` は使える
 
-- [x] **T-11-31-01**: 入口の検査は `--recorded-aumid` を対象にしない (T-WDV-CLI-103, ENV-R-015)
+- [x] **T-11-31-01**: 入口の検査は `--recorded-aumid` を対象にしない (T-WDV-CLD-15, ENV-R-015)
   - Target: `run`
   - Scenario: Given `--recorded-aumid` が `かるる`、`MockNotificationEnvironment`, When w5-check の引数で `run` を呼ぶ
   - Expected: Then 終了コードは 0 で、`env.isRegistered` が `かるる` で呼ばれる

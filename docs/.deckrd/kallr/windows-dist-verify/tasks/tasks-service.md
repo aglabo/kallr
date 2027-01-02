@@ -1020,14 +1020,14 @@ version: 1.0.0
 
 #### T-18-20: Given: add の aumid が使える記号をすべて含み、前後に空白がある (契約。ENV-R-001)
 
-- [x] **T-18-20-01**: 空白を削除した aumid を受け付け、レコードを返す (T-WDV-SVN-25, ENV-R-001, specifications-index 3.1)
+- [x] **T-18-20-01**: 空白を削除した aumid を受け付け、レコードを返す (T-WDV-SVN-06, ENV-R-001, specifications-index 3.1)
   - Target: `SchedulingService.add`
   - Scenario: Given `aumid` が `" Kallr_Test-1.0 "`, When `add` を呼ぶ
   - Expected: Then `b1`/`a1` のレコードを返し、`env.check` が `Kallr_Test-1.0` で呼ばれる
 
 #### T-18-21: Given: reRegisterAll の aumid が使える記号をすべて含み、前後に空白がある (契約。ENV-R-001)
 
-- [x] **T-18-21-01**: 空白を削除した aumid を受け付け、報告を返す (T-WDV-SVN-29, ENV-R-001, specifications-index 3.1)
+- [x] **T-18-21-01**: 空白を削除した aumid を受け付け、報告を返す (T-WDV-SVN-07, ENV-R-001, specifications-index 3.1)
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `aumid` が `" Kallr_Test-1.0 "`, When `reRegisterAll` を呼ぶ
   - Expected: Then `exitCode=0` の報告を返し、`env.check` が `Kallr_Test-1.0` で呼ばれる
@@ -1121,34 +1121,34 @@ version: 1.0.0
 
 #### T-18-18: Given: add の aumid に使えない文字がある (契約。ENV-R-001)
 
-- [x] **T-18-18-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-22, ENV-E-30, ENV-R-001)
+- [x] **T-18-18-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-10-01, ENV-E-30, ENV-R-001)
   - Target: `SchedulingService.add`
   - Scenario: Given `aumid` が `Kallr.テスト`, When `add` を呼ぶ
   - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
 
-- [x] **T-18-18-02**: 内側の空白を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-23, ENV-E-30, ENV-R-001)
+- [x] **T-18-18-02**: 内側の空白を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-10-03, ENV-E-30, ENV-R-001)
   - Target: `SchedulingService.add`
   - Scenario: Given `aumid` が `Kallr Test`, When `add` を呼ぶ
   - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
 
-- [x] **T-18-18-03**: バックスラッシュを含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-24, ENV-E-30, ENV-R-001)
+- [x] **T-18-18-03**: バックスラッシュを含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-10-04, ENV-E-30, ENV-R-001)
   - Target: `SchedulingService.add`
   - Scenario: Given `aumid` が `Kallr\Test`, When `add` を呼ぶ
   - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
 
 #### T-18-19: Given: reRegisterAll の aumid に使えない文字がある (契約。ENV-R-001)
 
-- [x] **T-18-19-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-26, ENV-E-30, ENV-R-001)
+- [x] **T-18-19-01**: 非 ASCII の文字を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-10-02, ENV-E-30, ENV-R-001)
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `aumid` が `Kallr.テスト`, When `reRegisterAll` を呼ぶ
   - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
 
-- [x] **T-18-19-02**: 内側の空白を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-27, ENV-E-30, ENV-R-001)
+- [x] **T-18-19-02**: 内側の空白を含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-10-05, ENV-E-30, ENV-R-001)
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `aumid` が `Kallr Test`, When `reRegisterAll` を呼ぶ
   - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない
 
-- [x] **T-18-19-03**: バックスラッシュを含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-28, ENV-E-30, ENV-R-001)
+- [x] **T-18-19-03**: バックスラッシュを含む aumid は UsageException で拒否し、何も呼ばない (T-WDV-SVN-10-06, ENV-E-30, ENV-R-001)
   - Target: `SchedulingService.reRegisterAll`
   - Scenario: Given `aumid` が `Kallr\Test`, When `reRegisterAll` を呼ぶ
   - Expected: Then `UsageException` を投げ、`env.check`、対応表、scheduler は 1 度も呼ばれない

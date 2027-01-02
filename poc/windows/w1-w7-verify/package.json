@@ -5,7 +5,7 @@
   "description": "kallr PoC W1-W7: scripts for this PoC, independent of the root package.json",
   "scripts": {
     "test": "cross-env MSYS=NOGLOB bash ../../../runners/run-dart-test.sh all",
-    "test:windows": "cross-env MSYS=NOGLOB bash ../../../runners/run-dart-test.sh lib/windows/__tests__/system/win_registry.system.spec.dart",
+    "test:windows": "cross-env MSYS=NOGLOB bash ../../../runners/run-dart-test.sh lib/windows/__tests__/system/win_registry-realio.system.spec.dart",
     "check": "dart format --output=none --set-exit-if-changed .",
     "lint": "dart analyze --fatal-infos .",
     "format": "dart format ."

@@ -22,7 +22,8 @@ import '../fakes.dart';
 /// AUMID `com.kallr.app` with surrounding spaces, for the normalization cases.
 const _paddedAumid = ' com.kallr.app ';
 
-/// AUMID made of non-ASCII characters only (apart from the dot).
+/// AUMID made of non-ASCII characters only (apart from the dot), which is
+/// rejected.
 const _nonAsciiAumid = 'かるる.通知';
 
 /// DisplayName made of non-ASCII characters only, which must not count as empty.
@@ -40,6 +41,20 @@ const _emptyDisplayNames = <(String, String, String?)>[
   ('02', '空文字', ''),
   ('03', '空白だけ', '   '),
 ];
+
+/// Asserts that [aumid] is rejected as a usage error without any read of the
+/// registry or the notification setting.
+void _expectRejectedUnread(String aumid) {
+  final registry = FailingAumidRegistry();
+  final settings = FailingNotificationSettingSource();
+
+  expect(
+    () => evaluateAvailability(aumid, registry, settings),
+    throwsA(isA<UsageException>()),
+  );
+  expect(registry.calls, 0);
+  expect(settings.calls, 0);
+}
 
 void main() {
   group('evaluateAvailability', () {
@@ -502,29 +517,20 @@ void main() {
         });
       });
 
-      group('Given: 非 ASCII の AUMID が登録済みで通知設定が enabled', () {
-        late FakeAumidRegistry registry;
-        late RecordingNotificationSettingSource settings;
-
-        setUp(() {
-          registry = FakeAumidRegistry({_nonAsciiAumid: 'Kallr'});
-          settings = RecordingNotificationSettingSource(
-            NotificationSetting.enabled,
-          );
-        });
-
+      group('Given: AUMID に使えない文字がある', () {
         group('When: evaluateAvailability を呼ぶ', () {
-          test('[Edge] T-WDV-AVL-24: 非 ASCII の AUMID を変えずに registry と設定へ渡し ok=true を返す', () {
-            final result = evaluateAvailability(
-              _nonAsciiAumid,
-              registry,
-              settings,
-            );
+          group('Then: [T-01-01] - registry と設定を読まずに拒否する', () {
+            test('[Error] T-WDV-AVL-24: 非 ASCII の AUMID を拒否する', () {
+              _expectRejectedUnread(_nonAsciiAumid);
+            });
 
-            expect(registry.existsArgs, [_nonAsciiAumid]);
-            expect(registry.readDisplayNameArgs, [_nonAsciiAumid]);
-            expect(settings.readArgs, [_nonAsciiAumid]);
-            expect(result.ok, isTrue);
+            test('[Error] T-WDV-AVL-29: 内側に空白がある AUMID を拒否する', () {
+              _expectRejectedUnread('com.kallr app');
+            });
+
+            test('[Error] T-WDV-AVL-30: バックスラッシュがある AUMID を拒否する', () {
+              _expectRejectedUnread(r'com.kallr\app');
+            });
           });
         });
       });

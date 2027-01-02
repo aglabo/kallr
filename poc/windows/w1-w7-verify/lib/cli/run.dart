@@ -8,6 +8,7 @@
 
 import '../environment/notification_environment.dart';
 import '../environment/permission_probe.dart';
+import '../environment/require_aumid.dart';
 import '../errors.dart';
 import '../schedule/clock_provider.dart';
 import '../schedule/toast_scheduler.dart';
@@ -20,6 +21,11 @@ export 'commands.dart' show SqliteStoreFactory;
 /// Runs the command line [args] with its entry in [commands] and returns the
 /// exit code: that of the report for `re-register-all` and `w5-check`, 3 for a
 /// `show` whose check result is not ok, otherwise 0 when the command succeeds.
+///
+/// The `--aumid` of every command is checked with [requireAumid] right after
+/// [parseArgs]: one it rejects is a [UsageException], thrown before [openStore],
+/// [schedulerFor], [env] or [permissionProbe] is used. `--recorded-aumid` is not
+/// checked here.
 ///
 /// `add`, `cancel`, `list` and `re-register-all` open the store with
 /// [openStore] and use the scheduler [schedulerFor] returns for `--aumid`; see
@@ -35,8 +41,8 @@ export 'commands.dart' show SqliteStoreFactory;
 /// `field: status (recorded=..., observed=...)` line per field of the report.
 /// No other command writes to [out].
 ///
-/// Nothing thrown by [parseArgs] or by the command, an [Error] included,
-/// leaves this function: it is turned into the exit code, 1 for
+/// Nothing thrown by [parseArgs], [requireAumid] or the command, an [Error]
+/// included, leaves this function: it is turned into the exit code, 1 for
 /// [UsageException] and [ArgumentError], 3 for [UnavailableException], and 2
 /// for anything else, including [RangeError] although it is an [ArgumentError].
 /// It also writes one line to [err]: the message of a [UsageException],
@@ -57,6 +63,8 @@ Future<int> run(
 }) async {
   try {
     final ParsedArgs(:command, :options) = parseArgs(args);
+    // Every command requires --aumid, so parseArgs guarantees it.
+    requireAumid(options['aumid']!);
     final context = CommandContext(
       options: options,
       env: env,

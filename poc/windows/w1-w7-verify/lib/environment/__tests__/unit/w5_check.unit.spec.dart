@@ -13,6 +13,7 @@ import 'package:test/test.dart';
 import 'package:w1_w7_verify/environment/w5_check.dart';
 
 // helpers
+import 'package:w1_w7_verify/environment/default_notification_environment.dart';
 import 'package:w1_w7_verify/environment/notification_environment.dart';
 import 'package:w1_w7_verify/environment/permission_probe.dart';
 import 'package:w1_w7_verify/errors.dart';
@@ -217,6 +218,38 @@ Iterable<(W5FieldStatus, String?, String?)> _valuesOf(
   report,
   field,
 ).map((result) => (result.status, result.recorded, result.observed));
+
+/// Asserts that w5Check rejects the recorded AUMID [aumid] as a usage error when
+/// run against a [DefaultNotificationEnvironment], without touching the
+/// registry.
+void _expectAumidRejectedUntouched(String aumid) {
+  final registry = FailingAumidRegistry();
+  final env = DefaultNotificationEnvironment(
+    registry,
+    FailingNotificationSettingSource(),
+  );
+
+  expect(
+    () => _checkAumidRecord(aumid, env: env),
+    throwsA(isA<UsageException>()),
+  );
+  expect(registry.calls, 0);
+}
+
+/// Asserts that w5Check reports the recorded AUMID [aumid] as `unclear` when run
+/// against a [DefaultNotificationEnvironment], without touching the registry.
+void _expectAumidUnclearUntouched(String aumid) {
+  final registry = FailingAumidRegistry();
+  final env = DefaultNotificationEnvironment(
+    registry,
+    FailingNotificationSettingSource(),
+  );
+  late final W5Report report;
+
+  expect(() => report = _checkAumidRecord(aumid, env: env), returnsNormally);
+  expect(_valuesOf(report, 'aumid'), [(W5FieldStatus.unclear, null, null)]);
+  expect(registry.calls, 0);
+}
 
 void main() {
   /// w5Check compares the recorded W5 fields with the observed state.
@@ -796,6 +829,42 @@ void main() {
               ),
               throwsA(same(error)),
             );
+          });
+        });
+      });
+
+      group('Given: 記録した AUMID に使えない文字がある', () {
+        group('When: 実際の環境で w5Check を呼ぶ', () {
+          group('Then: [T-01-01] - registry に触れずに拒否する', () {
+            test('[Error] T-WDV-W5C-52: ASCII 以外の文字を拒否する', () {
+              _expectAumidRejectedUntouched('かるる.通知');
+            });
+
+            test('[Error] T-WDV-W5C-53: 内側の空白を拒否する', () {
+              _expectAumidRejectedUntouched('com.kallr app');
+            });
+
+            test('[Error] T-WDV-W5C-54: バックスラッシュを拒否する', () {
+              _expectAumidRejectedUntouched(r'com.kallr\app');
+            });
+
+            test('[Error] T-WDV-W5C-55: そのほかの ASCII 記号を拒否する', () {
+              _expectAumidRejectedUntouched('com.kallr.app!');
+            });
+          });
+        });
+      });
+
+      group('Given: AUMID 欄が空白か 記載なし', () {
+        group('When: 実際の環境で w5Check を呼ぶ', () {
+          group('Then: [T-01-02] - unclear とし、登録を照合しない', () {
+            test('[Edge] T-WDV-W5C-56: 空白の記録は unclear とする', () {
+              _expectAumidUnclearUntouched('   ');
+            });
+
+            test('[Edge] T-WDV-W5C-57: 非 ASCII の 記載なし は使用法エラーにしない', () {
+              _expectAumidUnclearUntouched('記載なし');
+            });
           });
         });
       });

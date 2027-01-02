@@ -26,7 +26,7 @@
 
 # _AGLA_LIB_DIR: directory of this library; the other libraries are sourced from it.
 # Always taken from this file, so that the environment cannot redirect what is sourced
-_AGLA_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+_AGLA_LIB_DIR="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # _PATH_ENVIRON, init_path_environ()
 # shellcheck source=runners/libs/path.lib.sh disable=SC1091 # path.lib.sh is in the same directory as this file
@@ -39,7 +39,7 @@ _AGLA_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # @exitcode 1 Not a library
 #
 _is_lib_caller() {
-  [[ -n $1 && "$(cd "$(dirname "$1")" && pwd)" == "$_AGLA_LIB_DIR" ]]
+  [[ -n $1 && "$(CDPATH='' cd "$(dirname "$1")" && pwd)" == "$_AGLA_LIB_DIR" ]]
 }
 
 #
@@ -62,11 +62,11 @@ init_vars() {
 
   # shellcheck disable=SC2034 # read by the runner scripts that source this file
   if [[ -z ${SCRIPT_ROOT:-} ]] && ! _is_lib_caller "$__caller"; then
-    SCRIPT_ROOT="$(cd "$(dirname "$__caller")" && pwd)" || return 1
+    SCRIPT_ROOT="$(CDPATH='' cd "$(dirname "$__caller")" && pwd)" || return 1
   fi
 
   if [[ -z ${PROJECT_ROOT:-} ]]; then
-    PROJECT_ROOT="$(cd "${_AGLA_LIB_DIR}/../.." && pwd)" || return 1
+    PROJECT_ROOT="$(CDPATH='' cd "${_AGLA_LIB_DIR}/../.." && pwd)" || return 1
   fi
 
   init_path_environ

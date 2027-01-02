@@ -266,3 +266,79 @@ status: draft
 - 結論: Origin の検査はブラウザからの呼び出しに有効だが、契約が定める認証 (Authorization) の検証とは別の層。
   両方を重ねる設計で、Origin 拒否の応答形式は #6 で決める。
   照合は、この比較までで、『未確認』は残る (契約側も #6 との照合を『未確認』としている)
+
+## Windows 配布検証: `NotificationEnvironment` の登録・上書き・削除
+
+モジュール: `kallr/windows-dist-verify`。
+手順は `implementation-verification.md` §4 の「`NotificationEnvironment` の正規化」による。
+これに DisplayName の上書き (ENV-E-10) を加えた。
+記録のみで、全体の合否には含めない。
+
+### 環境
+
+- Windows 11 Pro 10.0.26300
+- Dart SDK 3.14.4 (JIT 実行。AOT コンパイルした exe は試していない)
+- コード: `poc/windows/w1-w7-verify/lib/windows/win_registry.dart` (実施時点では未コミット)
+- ブランチ: `feat-19/windows-dist-verify/win-registry`
+- 呼び出し: 一時的な Dart スクリプトから `DefaultNotificationEnvironment` と `WinRegistry` を直接呼んだ (CLI は経由していない)
+- テスト用の AUMID: `kallr.verify.overwrite-test` (実施前にキーがないことを確認した)
+
+### 手順と結果
+
+下の表の `<aumid>` はテスト用の AUMID。
+レジストリのキー名と値は、手順 1 から 3 の後に PowerShell でも読んだ。
+
+| # | 内容                                                                                  | 結果                                                                                |
+| - | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 1 | `register(" <aumid> ", "名前")` の後に `isRegistered(" <aumid> ")`                    | 前後の空白を含まないキーができ、`DisplayName` は `名前` (`REG_SZ`)。`true` を返した |
+| 2 | 登録済みの状態で `register(" <aumid> ", "新しい名前")`                                | 同じキーの `DisplayName` が `新しい名前` に上書きされた                             |
+| 3 | `unregister(" <aumid> ")`                                                             | キーが消えた。`exists` は `false`、`readDisplayName` は `null`                      |
+| 4 | 空白だけの AUMID (`"   "`) で `register`、`isRegistered`、`unregister` をそれぞれ呼ぶ | どれも `UsageException` を投げた                                                    |
+
+### 未確認の事項
+
+- 手順 4 の `register` で HKCU に何も作られないこと (レジストリを読んで確かめていない): 記載なし
+- 書き込みの拒否などで `RegistryException` になること
+- `DisplayName` の値がないキーで `readDisplayName` が `''` を返すこと
+- 非 ASCII の AUMID (今回の非 ASCII は `DisplayName` だけ)
+- 上書き後の表示名が通知に出ること
+
+### 後始末
+
+- テスト用の AUMID のキーは、手順 3 の `unregister` で削除済み
+
+## Windows 配布検証: `WinRegistry` のエラー時と境界の動作
+
+前の節の「未確認の事項」のうち、次の 3 点を確かめた。
+記録のみで、全体の合否には含めない。
+
+### 環境
+
+- 前の節と同じ
+- コード: コミット `6f03d66`
+- テスト用の AUMID: `kallr.verify.error-test` (実施前にキーがないことを確認した)
+
+### 手順と結果
+
+エラーは、テスト用のキーに現在のユーザーへの拒否 ACL を一時的に付けて起こした。
+
+| # | 内容                                                 | 結果                                                                                         |
+| - | ---------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1 | 空白だけの AUMID (`"   "`) で `register` を呼ぶ      | `UsageException`。`AppUserModelId` 配下の全キーと全値は、呼び出しの前後で一致した            |
+| 2 | `DisplayName` の値がないキーを読む                   | `isRegistered` は `true`、`readDisplayName` は `''`                                          |
+| 3 | 値の書き込み (`SetValue`) を拒否して `register`      | `RegistryException` (`RegCreateKeyExW`、Win32 コード 5)。`readDisplayName` は `''` のまま    |
+| 4 | 値の読み取り (`QueryValues`) を拒否して読む          | `isRegistered` と `readDisplayName` が `RegistryException` (`RegOpenKeyExW`、Win32 コード 5) |
+| 5 | 削除 (`Delete`) を拒否して `unregister`              | `RegistryException` (`RegDeleteKeyW`、Win32 コード 5)。キーは残った                          |
+| 6 | ACL を戻して `register`、読み取り、`unregister` する | すべて成功した                                                                               |
+
+手順 1 の比較は、キー名、値の名前、値の内容を連結した文字列の SHA-256 による。
+
+### 未確認の事項
+
+- `RegSetValueExW` と `RegQueryValueExW` が失敗する場合 (今回は、その前のキーを開く段階で失敗した)
+- 非 ASCII の AUMID
+- 上書き後の表示名が通知に出ること
+
+### 後始末
+
+- 付けた拒否 ACL は外し、テスト用のキーは削除した

@@ -1,8 +1,8 @@
 ---
 title: "Implementation Specification: Windows Distribution Verify (Index)"
-based-on: specifications-index.md v1.4.0
+based-on: specifications-index.md v1.5.0
 status: Draft
-version: 1.8.2
+version: 1.9.0
 created: "2026-11-22"
 ---
 
@@ -301,7 +301,8 @@ Future<int> run(
   1 つのテストは 1 つの観測できる値 (戻り値、例外、終了コード、DB の内容) だけを確認する (REQ-NF-002)。
 - テストファイルは、対象の実装の隣の `__tests__/<種別>/<対象>.<種別>.spec.dart`。例は `lib/tag/__tests__/unit/generate_tag.unit.spec.dart`。
   `__tests__/` の直下には、複数のテストが使う helper と mock だけを置く。テスト ID は `T-WDV-<略語>-NN`。略語は PoC のラベル (W1 など) と別物とする (REQ-C-003)。
-- `windows/` は自動テストの対象外。手動検証 (implementation-verification.md §4) で確かめる。
+- `windows/` は通常の自動テストの対象外。手動検証 (implementation-verification.md §4) で確かめる。
+  `win_registry.dart` は、専用コマンドによる実機テストでも確かめる (REQ-C-002)。
 - テスト ID の採番と機械検査は `deckrd-rule-testing-guidelines.md` に従う。ID の採番は `tasks` で行う。
 
 ### 5.2 テスト対象の略語 (module.md の略語表を、`MTK` の行を削除して、次に置き換える)
@@ -427,3 +428,4 @@ Future<int> run(
 | 2026-12-01 | 1.8.0   | `ScheduleException` holds only `hresult` (3.1, 4.3); `RangeError` exits with 2, `ArgumentError` without a message prints `toString()`, null `err` (4.3); follow specifications-schedule v1.8.0          |
 | 2026-12-01 | 1.8.1   | Follow specifications-schedule v2.0.0 (`--at` takes local date-times only; implementation-schedule 3.2)                                                                                                 |
 | 2026-12-31 | 1.8.2   | Add the test target abbreviation `CLE` for the error cases of `run()` (clarification)                                                                                                                   |
+| 2027-01-01 | 1.9.0   | Check `win_registry.dart` with real-machine tests (REQ-C-002)                                                                                                                                           |
